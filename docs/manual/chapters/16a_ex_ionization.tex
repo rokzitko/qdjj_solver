@@ -1,0 +1,128 @@
+\chapter{Example: ionization of a trapped quasiparticle}\label{ch:ex-ionization}
+
+In the odd-parity ground state of the junction, the doublet $D$, a quasiparticle is trapped
+in the Andreev level. Trapped quasiparticles live long in superconducting point contacts and
+nanobridges~\cite{zgirski2011evidence,levensonfalk2014singlequasiparticle,olivares2014dynamics}.
+A microwave photon of frequency above
+\begin{equation}\label{eq:ionization-threshold}
+  \omega_c=E_S+\Delta-E_D
+\end{equation}
+can release the quasiparticle into the continuum and leave the junction in the singlet $S$.
+The total parity is unchanged: the escaping quasiparticle remains in the leads. This is the
+superconducting analogue of the photoionization of an atom. For a non-interacting channel the
+threshold is $\Delta-E_A$ (\cref{ch:experiments}), and the absorption above it contributes to
+the admittance of the weak link~\cite{kos2013frequencydependent,riwar2014shooting}. This
+chapter computes the escape spectrum of the interacting junction with the twisted baths of
+\cref{sec:continuum-spectra}, compares the method with the exact result at $U=0$, and obtains
+the decay rate of the doublet under a gate drive.
+
+\section{The escape spectrum}
+
+The reference junction of \cref{ch:practical} is discretized with $\q{ionization.pairs}$
+twisted level pairs per lead. The doublet is computed with the QP cutoff
+$\q{ionization.cutoff}$, and the final states, a singlet complex plus one quasiparticle, with
+$\q{ionization.final_cutoff}$. The doublet lies $E_D-E_S=\q{ionization.andreev}$ above the
+singlet, and the threshold \eqref{eq:ionization-threshold} is at $\omega_c=\q{ionization.threshold}$.
+It varies by $\q{ionization.threshold_spread}$ over the $\q{ionization.twists}$ twists, so the
+bound states are converged in the bath. The final sector has dimension $\q{ionization.final_dimension}$
+at each twist. For the flow boxes it is diagonalized completely; the continued fractions need only
+a few hundred Lanczos steps.
+
+%! omega = np.linspace(.6, 2.6, 401)
+\begin{lstlisting}
+junction = reference_factory(3, u=1., gamma=.5, phi=.8, detuning=.2, bandwidth=10.)
+common = dict(initial_sector=Sector(1, 1), cutoff=2, twists=32)   # final cutoff 3
+flux = twisted_resolvent(junction, "current", omega_max=3., **common)
+spectrum = flux.spectrum(omega, eta=.08)          # Lanczos, no final eigenstates
+# All final states with their velocities, for the flow boxes:
+# twisted_transitions(junction, "current", omega_max=12., dense_dimension=5000,
+#                     **common)
+\end{lstlisting}
+
+\Cref{fig:ionization}(a,b) shows the result for a gate probe, which couples to the dot charge
+$n_d$, and for a flux probe, which couples to the current operator $\partial H/\partial\phi$.
+A single bath, broadened with the same width, gives a few lines above $\omega_c$, whose
+positions and strengths depend on the discretization. The flow boxes \eqref{eq:flow-box} need
+no broadening. The twist-averaged Lorentzians, with $\eta=\q{ionization.eta_charge}$ (gate) and
+$\q{ionization.eta_current}$ (flux) from \code{suggested_eta}, are the same spectrum smoothed
+with $\eta$. They follow the flow boxes where the spectrum varies slowly and smear the
+threshold. The aliasing estimate is $\q{ionization.aliasing}\%$ of the peak. It bounds the
+error of the half-size twist sets and is therefore conservative. The Lanczos continued
+fractions, which need no final eigenstates, agree with the eigenpair Lorentzians to better than
+$\q{ionization.lanczos}$ of the peak. The gate spectrum rises in a step at $\omega_c$, keeps a
+similar height up to $\omega\approx1.6$ and then decreases slowly. The flux spectrum has a sharp
+peak at the threshold, where the density of states of the outgoing quasiparticle diverges, and
+is nearly flat above it. The computed lines carry at least $\q{ionization.completeness}\%$ of the
+sum rule of each probe.
+
+\begin{figure}[htb]
+\centering
+\manualfigure{ionization}
+\caption{Ionization of the trapped quasiparticle. (a,b) Spectrum of the doublet into the
+singlet plus a continuum quasiparticle in the reference junction, $\q{ionization.pairs}$
+twisted level pairs per lead, $\q{ionization.twists}$ twists, for (a) a gate and (b) a flux
+probe: one bath broadened with the same $\eta$ (grey), flow boxes (steps), twist-averaged
+Lorentzians (solid) and Lanczos continued fractions (dashed). The dotted line marks
+$\omega_c$. (c) The $U=0$ spectrum of a dot level coupled to one lead: exact continuum, flow
+boxes of one bath with $\q{ionization.exact_pairs}$ pairs, and of $\q{ionization.exact_twists}$
+twists with $\q{ionization.exact_pairs_coarse}$ and $\q{ionization.exact_pairs}$ pairs. (d) Decay rate of the dressed
+doublet under the gate drive, from the width of its twist-averaged spectral function, and the
+golden rule \eqref{eq:decay-golden}; dotted: $\omega_c$, dashed: onset of the continuum at the common
+QP cutoff.}
+\label{fig:ionization}
+\end{figure}
+
+\section{Comparison with the exact continuum}
+
+At $U=0$ the spectrum follows from the retarded Green's function of the dot,
+$S(\omega)=-\pi^{-1}\operatorname{Im}\Tr[\tau_zR\,\tau_zG_{dd}(E_A+\omega+\ii0)]$, where $R$ is the residue of
+$G_{dd}$ at the Andreev energy $E_A$ and the hybridization function of the continuous band is
+\code{retarded_hybridization_g}. The twisted spectrum follows from the Bogoliubov--de Gennes
+matrix of each bath. \Cref{fig:ionization}(c) compares the two above the threshold
+$\Delta-E_A=\q{ionization.exact_threshold}$. The relative $L^1$ error of the binned spectrum
+is $\q{ionization.exact_single}\%$ for a single bath with $\q{ionization.exact_pairs}$ pairs.
+With $\q{ionization.exact_twists}$ twists it is $\q{ionization.exact_coarse}\%$,
+$\q{ionization.exact_medium}\%$ and $\q{ionization.exact_fine}\%$ for
+$\q{ionization.exact_pairs_coarse}$, $\q{ionization.exact_pairs}$ and
+$\q{ionization.exact_pairs_fine}$ pairs. The twist average removes the discreteness of the
+spectrum; the remaining error is the smooth discretization error of the bound state and the
+matrix elements, which decreases as the grid is refined (\cref{app:twist}).
+
+\section{Decay of the doublet under a gate drive}
+
+A drive $A(n_d-1)\cos\Omega t$ of the gate couples the doublet to the singlet plus a
+quasiparticle when $\Omega>\omega_c$. We consider a dot with $U=\q{ionization.decay_u}$ and
+$\Gamma=\q{ionization.decay_gamma}$, coupled to one lead with $\q{ionization.decay_pairs}$ twisted
+level pairs at particle--hole symmetry, where the
+doublet is the ground state and $\omega_c=\q{ionization.decay_threshold}$. The QP cutoff is
+$\q{ionization.decay_cutoff}$ for all states, and the static basis of the Floquet calculation
+contains the $K\simeq\q{ionization.decay_basis}$ lowest states, extended to the next gap of the
+static spectrum at each twist.
+
+\begin{lstlisting}
+from qdjj_solver import ParameterDrive
+from qdjj_solver.qp_solver import periodic_reference_factory, twisted_dressed_spectrum
+gate = periodic_reference_factory(3, ParameterDrive.cosine("detuning", .2), 2.2, samples=16,
+                                  u=2., gamma=.4, geometry="single", detuning=0.)
+dressed = twisted_dressed_spectrum(gate, 0, sector=Sector(1, 1), window=(-.3, .3), cutoff=3,
+                                   twists=32, options=dict(floquet_cutoff=2, basis="eigen",
+                                                           basis_states=120))
+peak = dressed.resonance(0., .1)            # AC Stark shift and half width of the doublet
+\end{lstlisting}
+
+The spectral function \eqref{eq:dressed-spectral} of the dressed doublet, averaged over
+$\q{ionization.decay_twists}$ twists, is a Lorentzian. \Cref{fig:ionization}(d) shows its width as a function of $\Omega$ for
+$A=\q{ionization.decay_amplitude}$, together with the golden rule \eqref{eq:decay-golden}
+evaluated at the AC Stark-shifted frequency from the static twisted gate spectrum with the
+same QP cutoff. At this cutoff the continuum starts at $\q{ionization.decay_onset}$, slightly
+above $\omega_c$. Below the onset the doublet is stable. Its apparent width, at most
+$\q{ionization.decay_below}$, is the variation of the AC Stark shift with the twist, and it
+decreases as the bath is refined (\cref{app:twist}). Just above the onset the static spectrum
+rises steeply, and a comparison at a single frequency is not meaningful. For
+$\Omega\ge\q{ionization.decay_ratio_from}$ the ratio of the Floquet width to the golden rule
+lies between $\q{ionization.decay_ratio_min}$ and $\q{ionization.decay_ratio_max}$. This holds
+also above $2\Delta$, where the drive can in addition break a pair. A single bath gives instead a
+set of avoided crossings whose positions move with the discretization
+(\cref{sec:continuum,ch:ex-numerics}).
+
+\tutorial{12_ionization}

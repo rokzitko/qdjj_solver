@@ -254,6 +254,7 @@ see [PDF editions and local builds](https://github.com/rokzitko/qdjj_solver/blob
 - [Models, units, sectors, and observables](https://github.com/rokzitko/qdjj_solver/blob/main/docs/models.md)
 - [Python functions, input files, and saved results](https://github.com/rokzitko/qdjj_solver/blob/main/docs/interfaces.md)
 - [Floquet calculations, matrix elements, and spectra](https://github.com/rokzitko/qdjj_solver/blob/main/docs/floquet.md)
+- [Probe spectra, including spectra into the quasiparticle continuum](https://github.com/rokzitko/qdjj_solver/blob/main/docs/spectroscopy.md)
 - [Bath representations: parameters, convergence, and precision/time benchmarks](https://github.com/rokzitko/qdjj_solver/blob/main/docs/bath_representations.md)
 - [Padé chain-expansion reservoirs](https://github.com/rokzitko/qdjj_solver/blob/main/docs/chain_expansion.md)
 - [Numerical methods and convergence](https://github.com/rokzitko/qdjj_solver/blob/main/docs/numerics.md), including a

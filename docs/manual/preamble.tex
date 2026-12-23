@@ -95,6 +95,11 @@
   \emph{\qdjj@use{tut}{#1}{Add the tutorial to examples/catalog.toml and run python tools/gen_docs.py}}
   (\texttt{\detokenize{examples/#1}}).\par}}
 \makeatother
+% Room for three-digit page numbers in the table of contents.
+\makeatletter
+\renewcommand*\@pnumwidth{2em}
+\renewcommand*\@tocrmarg{2.8em}
+\makeatother
 \input{generated/version}
 \input{generated/pointers}
 \InputIfFileExists{generated/quoted}{}{\PackageError{qdjj}{generated/quoted.tex missing}{Run make quoted}}

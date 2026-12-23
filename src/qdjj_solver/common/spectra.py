@@ -249,4 +249,407 @@ class FloquetTransitions:
         return self.lines(**line_options).spectrum(frequencies, width, shape=shape, kind=kind)
 
 
-__all__ = ["FloquetTransitions", "SpectralLines", "degenerate_groups", "line_shape"]
+INCLUDE = ("all", "continuum", "bound")
+
+
+def flow_velocities(energies, derivative, tolerance=1e-8):
+    """Hellmann--Feynman velocities dE/dz of eigenstates and the rotation that defines them.
+
+    ``derivative[i, j]`` is <i|dH/dz|j> between eigenstates of energies ``energies``.
+    Within groups of energies that agree within ``tolerance`` the derivative is
+    diagonalized (degenerate perturbation theory), so that each returned velocity
+    belongs to a state that varies smoothly with z. Returns ``(velocities, rotation)``;
+    column j of ``rotation`` expresses the new state j in the given states, and
+    amplitudes must be transformed with the same rotation.
+    """
+    energies = np.asarray(energies, float)
+    derivative = np.asarray(derivative)
+    if derivative.shape != (len(energies), len(energies)):
+        raise ValueError("the derivative must be a square matrix over the given states")
+    hermitian = (derivative + derivative.conj().T)/2
+    velocities = np.real(np.diag(hermitian)).copy()
+    rotation = np.eye(len(energies), dtype=complex)
+    labels = degenerate_groups(energies, tolerance=tolerance)
+    for label in np.unique(labels):
+        members = np.flatnonzero(labels == label)
+        if len(members) > 1:
+            values, vectors = np.linalg.eigh(hermitian[np.ix_(members, members)])
+            velocities[members] = values
+            rotation[np.ix_(members, members)] = vectors
+    return velocities, rotation
+
+
+def _twist_weights(twists, weights):
+    twists = np.asarray(twists, float)
+    if twists.ndim != 1 or len(twists) == 0 or not np.all(np.isfinite(twists)) \
+            or np.any(twists < 0) or np.any(twists >= 1):
+        raise ValueError("twists must be a nonempty one-dimensional array of values in [0, 1)")
+    if weights is None:
+        weights = np.full(len(twists), 1/len(twists))
+    weights = np.asarray(weights, float)
+    if weights.shape != twists.shape or np.any(weights <= 0) or not np.all(np.isfinite(weights)) \
+            or abs(weights.sum() - 1) > 1e-10:
+        raise ValueError("twist weights must be positive, one per twist, and sum to one")
+    return twists, weights
+
+
+def _halves(twists, weights):
+    """Index sets of the two interleaved halves of an equally spaced, equally weighted twist set."""
+    order = np.argsort(twists)
+    count = len(twists)
+    spacing = np.diff(np.r_[twists[order], twists[order[0]] + 1])
+    if count < 2 or count % 2 or not np.allclose(weights, 1/count, rtol=0, atol=1e-12) \
+            or not np.allclose(spacing, 1/count, rtol=0, atol=1e-9):
+        raise ValueError("the aliasing estimate needs an even number of equally spaced, equally weighted twists")
+    return order[0::2], order[1::2]
+
+
+@dataclass
+class TwistedSpectrum:
+    """Poles omega_f(z), strengths W_f(z) and flow velocities d omega_f/dz of a family of twisted baths.
+
+    The arrays ``frequencies``, ``strengths``, ``velocities``, ``bound``, ``photons``,
+    ``final``, ``initial`` and ``twist_index`` have one entry per pole; ``twist_index``
+    selects the twist in ``twists``. The twist average of the line spectrum,
+    sum_k c_k sum_f W_f delta(omega - omega_f(z_k)), approximates the continuum
+    spectrum. ``density`` spreads each pole uniformly over the interval that it sweeps
+    during its share c_k of the twist period (flow boxes, no broadening parameter);
+    ``resolvent`` and ``broadened`` average broadened lines over the twists.
+    """
+
+    twists: np.ndarray
+    """Twists z_k in [0, 1), shape (n_z,)."""
+    twist_weights: np.ndarray
+    """Quadrature weights c_k of the twists, positive and summing to one; also the twist interval of a pole."""
+    twist_index: np.ndarray
+    """Index into ``twists`` of each pole, shape (n,)."""
+    frequencies: np.ndarray
+    """Transition frequencies omega_f = E_f - E_i (plus q times the drive frequency), shape (n,)."""
+    strengths: np.ndarray
+    """Nonnegative strengths W_f, for example squared probe matrix elements, shape (n,)."""
+    velocities: np.ndarray
+    """Flow velocities d omega_f/dz from the Hellmann--Feynman theorem, shape (n,)."""
+    bound: np.ndarray
+    """True for poles below the continuum threshold (discrete lines), shape (n,)."""
+    photons: np.ndarray
+    """Photon number q of each pole (zero for static transitions), shape (n,)."""
+    final: np.ndarray
+    """Final-state index of each pole within its twist, shape (n,)."""
+    initial: np.ndarray
+    """Initial-state index of each pole within its twist, shape (n,)."""
+    thresholds: np.ndarray
+    """Continuum threshold at each twist, in frequency units; NaN if undetermined; shape (n_z,)."""
+    totals: np.ndarray
+    """Sum-rule total of the strengths at each twist (all final states, not only the computed ones); NaN if
+    unknown; shape (n_z,)."""
+    initial_energies: np.ndarray
+    """Energy (or quasienergy) of the initial state at each twist, shape (n_z,)."""
+    metadata: dict = field(default_factory=dict)
+    """Probe, sectors, cutoffs, bath and solver settings, and diagnostics."""
+
+    def __post_init__(self):
+        self.twists, self.twist_weights = _twist_weights(self.twists, self.twist_weights)
+        count = len(self.twists)
+        self.twist_index = np.asarray(self.twist_index, dtype=int)
+        n = len(self.twist_index)
+        for name, dtype in (("frequencies", float), ("strengths", float), ("velocities", float), ("bound", bool),
+                            ("photons", int), ("final", int), ("initial", int)):
+            value = np.asarray(getattr(self, name), dtype=dtype)
+            if value.shape != (n,):
+                raise ValueError(f"{name} must have one entry per pole")
+            setattr(self, name, value)
+        for name in ("thresholds", "totals", "initial_energies"):
+            value = np.asarray(getattr(self, name), dtype=float)
+            if value.shape != (count,):
+                raise ValueError(f"{name} must have one entry per twist")
+            setattr(self, name, value)
+        if n and (np.any(self.twist_index < 0) or np.any(self.twist_index >= count)):
+            raise ValueError("twist indices must select one of the twists")
+        if not (np.all(np.isfinite(self.frequencies)) and np.all(np.isfinite(self.velocities))
+                and np.all(np.isfinite(self.strengths)) and np.all(self.strengths >= 0)):
+            raise ValueError("frequencies, velocities and nonnegative strengths must be finite")
+
+    def __len__(self):
+        return len(self.frequencies)
+
+    def _selection(self, include):
+        if include not in INCLUDE:
+            raise ValueError(f"include must be one of: {', '.join(INCLUDE)}")
+        if include == "all":
+            return np.ones(len(self), bool)
+        return self.bound if include == "bound" else ~self.bound
+
+    def cumulative(self, omega, include="all"):
+        """Twist-averaged integrated strength below each frequency, with each pole spread over its flow box."""
+        omega = np.asarray(omega, float)
+        selected = np.flatnonzero(self._selection(include))
+        weight = self.twist_weights[self.twist_index[selected]]*self.strengths[selected]
+        width = self.twist_weights[self.twist_index[selected]]*abs(self.velocities[selected])
+        lower = self.frequencies[selected] - width/2
+        result = np.zeros(omega.shape)
+        flat = omega.reshape(-1)
+        out = result.reshape(-1)
+        for start in range(0, len(selected), 2048):
+            part = slice(start, start + 2048)
+            w, lo, mass = width[part], lower[part], weight[part]
+            positive = w > 0
+            fraction = np.where(positive, (flat[:, None] - lo)/np.where(positive, w, 1.),
+                                (flat[:, None] >= lo).astype(float))
+            out += np.clip(fraction, 0, 1) @ mass
+        return result
+
+    def density(self, edges, include="all"):
+        """Bin averages of the twist-averaged spectral density between consecutive ``edges`` (flow boxes)."""
+        edges = np.asarray(edges, float)
+        if edges.ndim != 1 or len(edges) < 2 or np.any(np.diff(edges) <= 0):
+            raise ValueError("edges must be a strictly increasing one-dimensional array")
+        return np.diff(self.cumulative(edges, include))/np.diff(edges)
+
+    def resolvent(self, omega, eta, include="all", twists=None):
+        """Twist average of sum_f W_f/(omega + i*eta - omega_f); ``twists`` restricts the average to some twists."""
+        if not np.isfinite(eta) or eta <= 0:
+            raise ValueError("eta must be positive and finite")
+        omega = np.asarray(omega, float)
+        selected = self._selection(include)
+        weights = self.twist_weights
+        if twists is not None:
+            mask = np.zeros(len(self.twists), bool)
+            mask[np.asarray(twists, int)] = True
+            selected = selected & mask[self.twist_index]
+            weights = weights/weights[mask].sum()
+        index = np.flatnonzero(selected)
+        mass = weights[self.twist_index[index]]*self.strengths[index]
+        flat = omega.reshape(-1)
+        result = np.zeros(flat.shape, complex)
+        for start in range(0, len(index), 2048):
+            part = slice(start, start + 2048)
+            result += (1/(flat[:, None] + 1j*eta - self.frequencies[index[part]])) @ mass[part]
+        return result.reshape(omega.shape)
+
+    def broadened(self, omega, width, shape="lorentzian", include="all"):
+        """Twist-averaged broadened spectrum; for a Lorentzian, -Im(resolvent)/pi with eta = ``width`` (HWHM)."""
+        if shape == "lorentzian":
+            return -self.resolvent(omega, width, include).imag/np.pi
+        omega = np.asarray(omega, float)
+        selected = np.flatnonzero(self._selection(include))
+        mass = self.twist_weights[self.twist_index[selected]]*self.strengths[selected]
+        return (line_shape(omega.reshape(-1)[:, None] - self.frequencies[selected], width, shape) @ mass
+                ).reshape(omega.shape)
+
+    def aliasing_error(self, omega, eta, include="all"):
+        """Half the difference of the Lorentzian spectra of the two interleaved halves of the twist set.
+
+        For equally spaced twists the aliasing error of the half sets decays as
+        exp(-pi N_z eta/v_max); this conservative estimate bounds the error of the full set.
+        """
+        even, odd = _halves(self.twists, self.twist_weights)
+        return abs(self.resolvent(omega, eta, include, even).imag
+                   - self.resolvent(omega, eta, include, odd).imag)/(2*np.pi)
+
+    def max_velocity(self, window=None, include="continuum", relative=1e-8):
+        """Largest ``|d omega/dz|`` among poles with a strength above ``relative`` times the largest, optionally in a window."""
+        selected = self._selection(include)
+        if window is not None:
+            selected = selected & (self.frequencies >= window[0]) & (self.frequencies <= window[1])
+        if not np.any(selected):
+            return 0.
+        strong = selected & (self.strengths >= relative*np.max(self.strengths[selected]))
+        return float(np.max(abs(self.velocities[strong])))
+
+    def suggested_eta(self, accuracy=1e-3, window=None):
+        """Lorentzian HWHM v_max ln(1/accuracy)/(2 pi N_z) at which the twist sum reaches ``accuracy``."""
+        if not 0 < accuracy < 1:
+            raise ValueError("accuracy must lie between zero and one")
+        return self.max_velocity(window)*np.log(1/accuracy)/(2*np.pi*len(self.twists))
+
+    @property
+    def captured(self):
+        """Sum of the computed strengths at each twist."""
+        return np.bincount(self.twist_index, weights=self.strengths, minlength=len(self.twists))
+
+    @property
+    def completeness(self):
+        """``captured/totals`` at each twist: the fraction of the sum rule in the computed poles."""
+        return self.captured/np.maximum(self.totals, np.finfo(float).tiny)
+
+    def lines(self, tolerance=1e-8):
+        """Twist-averaged discrete (bound) lines as ``SpectralLines``.
+
+        Degenerate bound poles of one twist are merged; the k-th line of every twist is
+        averaged, so each twist must have the same number of bound lines. The spread of
+        each line over the twists is recorded in ``metadata['spread']``.
+        """
+        per_twist = []
+        for k in range(len(self.twists)):
+            index = np.flatnonzero(self.bound & (self.twist_index == k))
+            merged = {}
+            for photons in np.unique(self.photons[index]):
+                members = index[self.photons[index] == photons]
+                labels = degenerate_groups(self.frequencies[members], tolerance=tolerance)
+                for label in np.unique(labels):
+                    group = members[labels == label]
+                    merged[(int(photons), float(np.mean(self.frequencies[group])))] = (
+                        float(self.strengths[group].sum()), tuple(sorted(set(self.final[group].tolist()))),
+                        tuple(sorted(set(self.initial[group].tolist()))))
+            per_twist.append(sorted(merged.items(), key=lambda item: (item[0][1], item[0][0])))
+        counts = {len(lines) for lines in per_twist}
+        if len(counts) > 1:
+            raise ValueError("the twists have different numbers of bound lines; check the threshold and tolerance")
+        count = counts.pop() if counts else 0
+        frequencies, strengths, spread, photons, final, initial = [], [], [], [], [], []
+        for j in range(count):
+            values = np.array([lines[j][0][1] for lines in per_twist])
+            masses = np.array([lines[j][1][0] for lines in per_twist])
+            frequencies.append(float(self.twist_weights @ values))
+            strengths.append(float(self.twist_weights @ masses))
+            spread.append(float(np.ptp(values)))
+            photons.append(per_twist[0][j][0][0])
+            final.append(per_twist[0][j][1][1])
+            initial.append(per_twist[0][j][1][2])
+        return SpectralLines(np.array(frequencies), np.array(strengths), final, initial, np.array(photons, dtype=int),
+                             np.zeros(count, bool), dict(probe=self.metadata.get("probe"), twist_averaged=True,
+                                                         spread=spread))
+
+    def resonance(self, center, half_width, include="all", iterations=3):
+        """Centre and half width of a Lorentzian resonance from the quartiles of its twist-averaged weight.
+
+        Within the window [c - half_width, c + half_width] the median of the strength
+        gives the centre c (iterated), and half the interquartile range q gives the
+        half width at half maximum of a Lorentzian truncated to the window,
+        gamma = q/sqrt(1 - 2q/half_width). ``weight`` is the strength in the window and
+        ``total`` that weight corrected for the Lorentzian tails outside it.
+        """
+        if not np.isfinite(half_width) or half_width <= 0:
+            raise ValueError("the half width of the window must be positive")
+        for _ in range(max(1, int(iterations))):
+            grid = np.linspace(center - half_width, center + half_width, 20001)
+            cdf = self.cumulative(grid, include)
+            weight = cdf[-1] - cdf[0]
+            if weight <= 0:
+                raise ValueError("no strength inside the resonance window")
+            fraction = (cdf - cdf[0])/weight
+            q1, median, q3 = np.interp([.25, .5, .75], fraction, grid)
+            center = float(median)
+        q = (q3 - q1)/2
+        gamma = q/np.sqrt(1 - 2*q/half_width) if 2*q < half_width else np.inf
+        total = weight/(2/np.pi*np.arctan(half_width/gamma)) if np.isfinite(gamma) and gamma > 0 else weight
+        return dict(center=center, hwhm=float(gamma), quartile_half_width=float(q), weight=float(weight),
+                    total=float(total), window=[float(center - half_width), float(center + half_width)])
+
+    def record(self):
+        """JSON-ready pole arrays, twists, thresholds, totals and metadata."""
+        return dict(twists=self.twists.tolist(), twist_weights=self.twist_weights.tolist(),
+                    twist_index=self.twist_index.tolist(), frequencies=self.frequencies.tolist(),
+                    strengths=self.strengths.tolist(), velocities=self.velocities.tolist(),
+                    bound=self.bound.tolist(), photons=self.photons.tolist(), final=self.final.tolist(),
+                    initial=self.initial.tolist(), thresholds=[None if not np.isfinite(t) else float(t) for t in self.thresholds],
+                    totals=[None if not np.isfinite(t) else float(t) for t in self.totals],
+                    initial_energies=self.initial_energies.tolist(), metadata=self.metadata)
+
+    @classmethod
+    def from_record(cls, record):
+        """Reconstruct a ``TwistedSpectrum`` from ``record()``."""
+        values = dict(record)
+        for name in ("thresholds", "totals"):
+            values[name] = [np.nan if t is None else t for t in values[name]]
+        return cls(**values)
+
+
+@dataclass
+class TwistedResolvent:
+    """Lanczos continued fractions of ``<phi|(E - H(z))^-1|phi>`` for a family of twisted baths.
+
+    Entry e belongs to the twist ``twists[twist_index[e]]``; ``alphas[e]`` and
+    ``betas[e]`` are its Lanczos coefficients, started from phi = X|i> with the
+    weighted squared norm ``norms[e]``, and frequencies are measured from its initial
+    energy ``initial_energies[e]``. The twist average of the resolvent at
+    omega + i*eta converges exponentially in the number of twists for eta > 0.
+    """
+
+    twists: np.ndarray
+    """Twists z_k in [0, 1), shape (n_z,)."""
+    twist_weights: np.ndarray
+    """Quadrature weights of the twists, positive and summing to one."""
+    twist_index: np.ndarray
+    """Index into ``twists`` of each continued fraction, shape (n,)."""
+    alphas: list
+    """Diagonal Lanczos coefficients, one array per continued fraction, in energy units."""
+    betas: list
+    """Off-diagonal Lanczos coefficients, one array per continued fraction, one shorter than the diagonal."""
+    norms: np.ndarray
+    """Squared norm of each starting vector phi times the population of its initial state; summed over the
+    entries of one twist this is the sum-rule total; shape (n,)."""
+    initial_energies: np.ndarray
+    """Energy of the initial state of each continued fraction, shape (n,)."""
+    metadata: dict = field(default_factory=dict)
+    """Probe, sectors, cutoffs, convergence diagnostics and settings."""
+
+    def __post_init__(self):
+        self.twists, self.twist_weights = _twist_weights(self.twists, self.twist_weights)
+        self.twist_index = np.asarray(self.twist_index, int)
+        count = len(self.twist_index)
+        self.alphas = [np.asarray(a, float) for a in self.alphas]
+        self.betas = [np.asarray(b, float) for b in self.betas]
+        self.norms = np.asarray(self.norms, float)
+        self.initial_energies = np.asarray(self.initial_energies, float)
+        if len(self.alphas) != count or len(self.betas) != count or self.norms.shape != (count,) \
+                or self.initial_energies.shape != (count,):
+            raise ValueError("each continued fraction needs coefficients, a norm and an initial energy")
+        if count and (np.any(self.twist_index < 0) or np.any(self.twist_index >= len(self.twists))):
+            raise ValueError("twist indices must select one of the twists")
+        for a, b in zip(self.alphas, self.betas, strict=True):
+            if a.ndim != 1 or len(a) == 0 or b.shape != (len(a) - 1,):
+                raise ValueError("each continued fraction needs n diagonal and n-1 off-diagonal coefficients")
+
+    def green(self, omega, eta, twists=None):
+        """Twist average of ``sum_e norms[e] <phi_e|(omega + E_i + i*eta - H)^-1|phi_e>/|phi_e|^2``."""
+        if not np.isfinite(eta) or eta <= 0:
+            raise ValueError("eta must be positive and finite")
+        omega = np.asarray(omega, float)
+        weights = self.twist_weights.copy()
+        if twists is not None:
+            mask = np.zeros(len(self.twists), bool)
+            mask[np.asarray(twists, int)] = True
+            weights = np.where(mask, weights, 0.)/weights[mask].sum()
+        result = np.zeros(omega.shape, complex)
+        for e, k in enumerate(self.twist_index):
+            if weights[k] == 0 or self.norms[e] == 0:
+                continue
+            z = omega + self.initial_energies[e] + 1j*eta
+            fraction = np.zeros(omega.shape, complex)
+            alpha, beta = self.alphas[e], self.betas[e]
+            for n in range(len(alpha) - 1, -1, -1):
+                tail = beta[n]**2*fraction if n < len(beta) else 0.
+                fraction = 1/(z - alpha[n] - tail)
+            result += weights[k]*self.norms[e]*fraction
+        return result
+
+    def spectrum(self, omega, eta):
+        """Twist-averaged spectral density -Im(green)/pi, a Lorentzian-broadened spectrum of HWHM ``eta``."""
+        return -self.green(omega, eta).imag/np.pi
+
+    def aliasing_error(self, omega, eta):
+        """Half the difference of the spectra of the two interleaved halves of the twist set."""
+        even, odd = _halves(self.twists, self.twist_weights)
+        return abs(self.green(omega, eta, even).imag - self.green(omega, eta, odd).imag)/(2*np.pi)
+
+    @property
+    def totals(self):
+        """Sum-rule total at each twist, the summed weighted norms of its starting vectors."""
+        return np.bincount(self.twist_index, weights=self.norms, minlength=len(self.twists))
+
+    def record(self):
+        """JSON-ready coefficients, norms, twists and metadata."""
+        return dict(twists=self.twists.tolist(), twist_weights=self.twist_weights.tolist(),
+                    twist_index=self.twist_index.tolist(), alphas=[a.tolist() for a in self.alphas],
+                    betas=[b.tolist() for b in self.betas], norms=self.norms.tolist(),
+                    initial_energies=self.initial_energies.tolist(), metadata=self.metadata)
+
+    @classmethod
+    def from_record(cls, record):
+        """Reconstruct a ``TwistedResolvent`` from ``record()``."""
+        return cls(**record)
+
+
+__all__ = ["FloquetTransitions", "SpectralLines", "TwistedResolvent", "TwistedSpectrum", "degenerate_groups",
+           "flow_velocities", "line_shape"]

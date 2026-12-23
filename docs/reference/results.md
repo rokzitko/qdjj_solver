@@ -100,3 +100,39 @@ in the source.
 | `photons` | `np.ndarray` | Photon number q of each line. |
 | `elastic` | `np.ndarray` | True for elastic lines, between states of one degenerate group at q != 0. |
 | `metadata` | `dict` | Probe, initial states, weights and merging options. |
+
+## Twisted continuum spectrum
+
+`qdjj_solver.TwistedSpectrum` (source: `src/qdjj_solver/common/spectra.py`)
+
+| Field | Type | Content |
+|---|---|---|
+| `twists` | `np.ndarray` | Twists z_k in [0, 1), shape (n_z,). |
+| `twist_weights` | `np.ndarray` | Quadrature weights c_k of the twists, positive and summing to one; also the twist interval of a pole. |
+| `twist_index` | `np.ndarray` | Index into `twists` of each pole, shape (n,). |
+| `frequencies` | `np.ndarray` | Transition frequencies omega_f = E_f - E_i (plus q times the drive frequency), shape (n,). |
+| `strengths` | `np.ndarray` | Nonnegative strengths W_f, for example squared probe matrix elements, shape (n,). |
+| `velocities` | `np.ndarray` | Flow velocities d omega_f/dz from the Hellmann--Feynman theorem, shape (n,). |
+| `bound` | `np.ndarray` | True for poles below the continuum threshold (discrete lines), shape (n,). |
+| `photons` | `np.ndarray` | Photon number q of each pole (zero for static transitions), shape (n,). |
+| `final` | `np.ndarray` | Final-state index of each pole within its twist, shape (n,). |
+| `initial` | `np.ndarray` | Initial-state index of each pole within its twist, shape (n,). |
+| `thresholds` | `np.ndarray` | Continuum threshold at each twist, in frequency units; NaN if undetermined; shape (n_z,). |
+| `totals` | `np.ndarray` | Sum-rule total of the strengths at each twist (all final states, not only the computed ones); NaN if unknown; shape (n_z,). |
+| `initial_energies` | `np.ndarray` | Energy (or quasienergy) of the initial state at each twist, shape (n_z,). |
+| `metadata` | `dict` | Probe, sectors, cutoffs, bath and solver settings, and diagnostics. |
+
+## Twisted continued fractions
+
+`qdjj_solver.TwistedResolvent` (source: `src/qdjj_solver/common/spectra.py`)
+
+| Field | Type | Content |
+|---|---|---|
+| `twists` | `np.ndarray` | Twists z_k in [0, 1), shape (n_z,). |
+| `twist_weights` | `np.ndarray` | Quadrature weights of the twists, positive and summing to one. |
+| `twist_index` | `np.ndarray` | Index into `twists` of each continued fraction, shape (n,). |
+| `alphas` | `list` | Diagonal Lanczos coefficients, one array per continued fraction, in energy units. |
+| `betas` | `list` | Off-diagonal Lanczos coefficients, one array per continued fraction, one shorter than the diagonal. |
+| `norms` | `np.ndarray` | Squared norm of each starting vector phi times the population of its initial state; summed over the entries of one twist this is the sum-rule total; shape (n,). |
+| `initial_energies` | `np.ndarray` | Energy of the initial state of each continued fraction, shape (n,). |
+| `metadata` | `dict` | Probe, sectors, cutoffs, convergence diagnostics and settings. |

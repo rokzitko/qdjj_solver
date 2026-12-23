@@ -32,6 +32,7 @@ commands from the main source directory.
 | [09: Photon-assisted tunnelling into a driven junction](09_photon_assisted_tunnelling/README.md) | Photon sidebands of the tunnelling line of a gate-driven junction compared with the simple Tien–Gordon formula and its adiabatic generalization, including the asymmetry of the sidebands $q=\pm1$. | `ch:ex-pat`, `ch:probes`, `ch:ex-dot` | about 3 s |
 | [10: Electron spin resonance of the doublet](10_spin_resonance/README.md) | Effective g-factor, Rabi splitting and Bloch–Siegert shift of the Zeeman-split doublet under a transverse drive, and the Mollow and Rabi lines of weak spin probes. | `ch:ex-esr`, `sec:esr-probe`, `sec:mollow` | about 8 s |
 | [11: DMRG bond-dimension convergence](11_dmrg_convergence/README.md) | Refinement of an initially unconverged MPS by increasing the bond dimension, with convergence diagnostics, ED comparisons for the same bath and continuation from saved states. | `ch:practical`, `sec:dmrg` | about 8 s |
+| [12: Ionization of a trapped quasiparticle](12_ionization/README.md) | Escape spectrum of the doublet into the singlet plus a continuum quasiparticle from twisted bath families: flow boxes, twist-averaged Lorentzians, Lanczos continued fractions, the command-line interface, the exact U=0 continuum and the decay rate of a driven doublet. | `ch:ex-ionization`, `sec:continuum-spectra`, `app:twist` | about 30 s |
 <!-- END generated: tutorials -->
 
 ## Interface examples

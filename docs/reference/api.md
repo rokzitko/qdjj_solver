@@ -144,12 +144,40 @@ Models, reservoirs, the operator algebra, periodic drives, spectra and the backe
 .. autofunction:: qdjj_solver.orbital_density_properties
 ```
 
+```{eval-rst}
+.. autofunction:: qdjj_solver.retarded_hybridization_g
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.twist_points
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.twisted_grid
+```
+
+```{eval-rst}
+.. autoclass:: qdjj_solver.TwistedResolvent
+   :members:
+   :undoc-members:
+```
+
+```{eval-rst}
+.. autoclass:: qdjj_solver.TwistedSpectrum
+   :members:
+   :undoc-members:
+```
+
 ## QP backend `qdjj_solver.qp_solver`
 
 Quasiparticle-expansion solver, projected operators and Floquet methods.
 
 ```{eval-rst}
 .. py:currentmodule:: qdjj_solver.qp_solver
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.flow_velocities
 ```
 
 ```{eval-rst}
@@ -228,6 +256,30 @@ Quasiparticle-expansion solver, projected operators and Floquet methods.
 .. autoclass:: qdjj_solver.qp_solver.CalculationCancelled
    :members:
    :undoc-members:
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.periodic_reference_factory
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.reference_factory
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.twisted_dressed_spectrum
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.twisted_floquet_transitions
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.twisted_resolvent
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.twisted_transitions
 ```
 
 ## DMRG backend `qdjj_solver.dmrg_solver`

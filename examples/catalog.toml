@@ -278,3 +278,12 @@ physics = ["ch:practical", "sec:dmrg"]
 user = ["docs/dmrg.md", "docs/workflows.md", "docs/numerics.md"]
 quick_seconds = 8
 extras = ["dmrg", "plots"]
+
+[[tutorial]]
+dir = "12_ionization"
+title = "Ionization of a trapped quasiparticle"
+summary = "Escape spectrum of the doublet into the singlet plus a continuum quasiparticle from twisted bath families: flow boxes, twist-averaged Lorentzians, Lanczos continued fractions, the command-line interface, the exact U=0 continuum and the decay rate of a driven doublet."
+physics = ["ch:ex-ionization", "sec:continuum-spectra", "app:twist"]
+user = ["docs/spectroscopy.md", "docs/floquet.md", "docs/bath_representations.md", "docs/interfaces.md"]
+quick_seconds = 30
+extras = ["plots"]

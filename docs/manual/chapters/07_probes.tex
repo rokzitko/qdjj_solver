@@ -92,7 +92,8 @@ $w$, which gives the spectrum $S(\omega)=\sum_ls_l\,L(\omega-\omega_l)$
 which is proportional to the rate \eqref{eq:floquet-golden} at the probe frequency
 $\omega>0$. \code{kind="net"} returns $S(\omega)-S(-\omega)$, absorption minus stimulated
 emission, in which the elastic lines cancel. Lines into the discretized continuum need a
-width larger than the level spacing; a proper treatment of the continuum is planned.
+width larger than the level spacing; \cref{sec:continuum-spectra} replaces this broadening by an
+average over a family of baths.
 
 \begin{incode}
 %! omega = np.linspace(0., 1.5, 1501)
@@ -156,3 +157,119 @@ strength: the Autler--Townes doublet~\cite{autler1955stark}.
 Both were observed together in a pumped superconducting qubit~\cite{baur2009measurement}.
 They appear in \cref{ch:ex-twotone} for the pair transition of the junction, and in
 \cref{sec:esr-probe} for the spin doublet.
+
+\section{Transitions into the continuum}\label{sec:continuum-spectra}
+
+With a finite bath, the golden rule \eqref{eq:floquet-golden} gives discrete lines also above a
+continuum threshold. An example is the ionization of a trapped quasiparticle. A probe takes the
+doublet $D$, which holds a quasiparticle in the Andreev level, to the singlet plus a quasiparticle
+in the continuum. The threshold is $\omega_c=E_S+\Delta-E_D$ (\cref{ch:ex-ionization}). Broadening
+the discrete lines into a continuum needs a width larger than the level spacing, which smears the
+threshold and the BCS edge. \pkg{} instead averages over a family of baths whose levels move
+through the band.
+
+\paragraph{Twisted grids.} With $\xi=a\sinh x$, the positive half of the band,
+$0\le x\le X=\operatorname{asinh}(D/a)$, is cut at $x_k=(k+z)h$, with $h=X/L$ for $L$ level pairs. The twist $z\in[0,1)$
+shifts all the boundaries. The interval $[x_{k-1},x_k]$ is represented by one level with
+\begin{equation}\label{eq:twisted-grid}
+  w=\rho a\,(\sinh x_k-\sinh x_{k-1}),\qquad \xi=\frac ah\,(\cosh x_k-\cosh x_{k-1}),
+\end{equation}
+including the partial interval $[0,zh]$ at the gap edge, and the negative half is the mirror
+image (\code{twisted_grid}). Since $\partial x_k/\partial z=h$,
+\begin{equation}\label{eq:twist-flow}
+  \frac{\partial\xi}{\partial z}=a\,(\sinh x_k-\sinh x_{k-1})=\frac w\rho
+\end{equation}
+for every level. As $z$ advances by one, each level moves to the position of its neighbour, and
+the measure $\sum_jw_j\,\delta(\xi-\xi_j(z))$ averaged over $z$ is exactly the flat normal-state
+measure $\rho\,\dd\xi$. This is the spectral-flow condition of the $z$-averaging of the numerical
+renormalization group~\cite{yoshida1990renormalization,zitko2009energy}. Both halves of the band
+move outward together. If the levels at $\xi<0$ moved against those at $\xi>0$, the branches of
+equal energy would anticross through the dot, and the average would fail (\cref{app:twist}).
+
+\paragraph{Twist averaging.} For a probe $X$ and an initial state $i$, the twist-averaged
+spectrum is
+\begin{equation}\label{eq:twist-average}
+  \bar S_X(\omega)=\int_0^1\dd z\sum_f\abs{\matel{f(z)}X{i(z)}}^2\,\delta\bigl(\omega-\omega_f(z)\bigr),
+  \qquad \omega_f=E_f-E_i .
+\end{equation}
+For a bound complex plus one outgoing quasiparticle, the twist average of the resolvent equals
+the resolvent of the continuum, also for widths below the level spacing. The discretized
+channel enters through $\cot\pi(\cdot)$ of the twist, whose average replaces it by $-\ii$, as for
+a level coupled to a quasicontinuum~\cite{fano1961effects,bixon1968intramolecular}
+(\cref{app:twist}). The remaining errors come from the discretization of the bound states, the
+matrix elements and the couplings, which vary smoothly with the twist and decrease as the grid
+is refined, and from the QP cutoff.
+
+\paragraph{Estimators.} \code{twisted_transitions} computes the poles $\omega_f(z_k)$ and
+strengths $W_f$ at the twists $z_k=(k+\tfrac12)/N_z$. It also computes their flow velocities
+$v_f=\partial\omega_f/\partial z=\matel f{\partial_zH}f-\matel i{\partial_zH}i$ from the
+Hellmann--Feynman theorem. Two estimators of \eqref{eq:twist-average} follow.
+\begin{itemize}
+\item \emph{Flow boxes} (\code{density}). During its share $1/N_z$ of the period, a pole sweeps an
+interval of length $\abs{v_f}/N_z$. It is spread uniformly over that interval,
+\begin{equation}\label{eq:flow-box}
+  \bar S_X(\omega)\simeq\sum_{k,f}\frac{W_f}{\abs{v_f}}\,
+  \chi\Bigl(\abs{\omega-\omega_f(z_k)}<\frac{\abs{v_f}}{2N_z}\Bigr),
+\end{equation}
+where $\chi$ is the indicator function. The boxes tile the frequency axis up to the curvature
+of $\omega_f(z)$ and need no broadening parameter.
+\item \emph{Twist-averaged resolvent} (\code{broadened}, \code{TwistedResolvent}). With
+Lorentzian lines of half width $\eta$, the summand of \eqref{eq:twist-average} is periodic in $z$
+and analytic in a strip of half width $\eta/v_{\max}$, where $v_{\max}$ is the largest velocity.
+The midpoint rule therefore converges exponentially~\cite{trefethen2014exponentially},
+\begin{equation}\label{eq:twist-aliasing}
+  \Bigl\lvert\frac1{N_z}\sum_kF(z_k)-\int_0^1F\,\dd z\Bigr\rvert\lesssim2\max\abs F\,
+  \ee^{-2\pi N_z\eta/v_{\max}} .
+\end{equation}
+\code{suggested_eta} chooses $\eta=v_{\max}\ln(1/\alpha)/(2\pi N_z)$ for a relative accuracy
+$\alpha$. The even- and odd-numbered twists form two $N_z/2$-point rules; their difference estimates
+the error (\code{aliasing_error}). \code{twisted_resolvent} obtains the same average from Lanczos
+continued fractions started at $X\ket i$, without final eigenstates.
+\end{itemize}
+
+\paragraph{The QP cutoff.} A final state is a bound complex plus an outgoing quasiparticle. At
+the cutoff of the initial state it is described less accurately than the complex at the
+threshold, and the continuum starts too high. The final cutoff therefore defaults to the initial
+cutoff plus one. The distance of the lowest continuum state from the threshold,
+\code{onset_offset}, must be small.
+
+\begin{lstlisting}
+from qdjj_solver.qp_solver import reference_factory, twisted_resolvent, twisted_transitions
+
+factory = reference_factory(3, u=1., gamma=.5, phi=.8, detuning=.2,
+                            bandwidth=10., symmetry=False)          # z -> H(z)
+common = dict(initial_sector=Sector(1, 1), cutoff=1, omega_max=3., twists=16)
+family = twisted_transitions(factory, "charge", **common)           # D -> S + QP
+edges = np.linspace(.8, 2.6, 37)
+boxes = family.density(edges, "continuum")                          # flow boxes
+omega = np.linspace(.8, 2.6, 181)
+eta = family.suggested_eta(1e-3)
+smooth, error = family.broadened(omega, eta), family.aliasing_error(omega, eta)
+fractions = twisted_resolvent(factory, "charge", **common)          # no eigenstates
+\end{lstlisting}
+
+\paragraph{Decay of dressed states.} Under a drive $AX\cos\Omega t$, a dressed bound state
+whose one-photon replica lies in the continuum decays (\cref{sec:continuum}). Its time-averaged
+spectral function
+\begin{equation}\label{eq:dressed-spectral}
+  A_a(\qe)=\sum_{\alpha,m}\abs{\braket{a}{u_{\alpha,m}}}^2\,\delta(\qe-\qe_\alpha+m\Omega),
+\end{equation}
+averaged over the twists (\code{twisted_dressed_spectrum}), is a Lorentzian. Its centre is the AC
+Stark shift and its full width at half maximum is the decay rate. At weak drive the rate is
+\begin{equation}\label{eq:decay-golden}
+  \Gamma_a=2\pi\Bigl(\frac A2\Bigr)^2S_X(\Omega)=\frac{\pi A^2}2\,S_X(\Omega),
+\end{equation}
+with $S_X$ the static spectrum \eqref{eq:twist-average} of the same probe from the state $a$.
+The quasienergies flow with
+$\partial\qe_\alpha/\partial z=\sum_{m,m'}\matel{u_{\alpha,m}}{\partial_zH_{m-m'}}{u_{\alpha,m'}}$,
+the Hellmann--Feynman theorem for the truncated Sambe matrix. \code{resonance} reads the centre
+and width from the quartiles of the twist-averaged weight. \code{twisted_floquet_transitions}
+gives the probe lines from a dressed state with the same velocities.
+
+\paragraph{Limits.} The average is exact for one outgoing quasiparticle. Above $2\Delta$, final
+states with two continuum quasiparticles appear. The twist moves both of them together, and
+the average of these contributions converges only as the grid is refined. The DMRG backend has
+no continuum spectra.
+
+\usermanual{docs/spectroscopy.md}.
+

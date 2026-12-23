@@ -162,14 +162,14 @@ def configured(constructor, values, path, *args):
 
 def validate_config(config, *, allow_backend=True):
     """Validate the versioned envelope without importing either numerical backend."""
-    allowed = {"format_version", "model", "bath", "cutoff", "sector", "solver"}
+    allowed = {"format_version", "model", "bath", "cutoff", "sector", "solver", "spectrum"}
     if allow_backend:
         allowed.add("backend")
     config = _config_object(config, "configuration", allowed=allowed)
     version = config.get("format_version", 1)
     if type(version) is not int or version != 1:
         raise ValueError("unsupported configuration version")
-    for name in ("model", "bath", "sector", "solver"):
+    for name in ("model", "bath", "sector", "solver", "spectrum"):
         if name in config:
             config[name] = _config_object(config[name], name)
     cutoff = config.get("cutoff")
@@ -231,16 +231,18 @@ def _contacts_from_config(values, path):
 def bath_from_config(config, *, path="bath"):
     """Construct a reservoir from a version-1 bath object; ``path`` prefixes validation errors.
 
-    Supported kinds are cosh-grid, surrogate, chain-expansion and discrete.
+    Supported kinds are cosh-grid, twisted-grid, surrogate, chain-expansion and discrete.
     Omitted kind selects cosh-grid; required constructor arguments remain required.
     """
-    from .baths import DiscreteBath, chain_expansion, cosh_grid, fit_surrogate
+    from .baths import DiscreteBath, chain_expansion, cosh_grid, fit_surrogate, twisted_grid
     config = _config_object(config, path)
     kind = config.pop("kind", "cosh-grid")
     if "metadata" in config:
         config["metadata"] = _config_object(config["metadata"], f"{path}.metadata")
     if kind == "cosh-grid":
         return configured(cosh_grid, config, path)
+    if kind == "twisted-grid":
+        return configured(twisted_grid, config, path)
     if kind == "surrogate":
         return configured(fit_surrogate, config, path)
     if kind == "chain-expansion":
@@ -295,6 +297,123 @@ def model_from_config(config, *, default_compress=True):
                 for name, value in _config_object(model["direct_derivatives"], "model.direct_derivatives").items()}
         return configured(make_model, model, "model", imp, baths, hopping)
     raise ValueError("model kind must be reference, multi-orbital, or hamiltonian")
+
+
+SPECTRUM_KEYS = {
+    "probe": "probe name (``PROBES``); required",
+    "orbital": "impurity orbital of the probe, or null for the default",
+    "initial_sector": "sector of the initial state; defaults to the top-level ``sector``",
+    "final_sector": "sector of the final states; defaults to the initial sector",
+    "final_cutoff": "QP cutoff of the final sector; null selects cutoff + 1",
+    "initial_state": "index of the initial state in its sector (default 0)",
+    "omega_max": "largest computed transition frequency; required",
+    "twists": "number of equally spaced twists (default 16, even for the aliasing estimate)",
+    "estimator": "``flow`` (eigenpairs and flow velocities, default) or ``lanczos`` (continued fractions)",
+    "threshold": "``auto`` (default), a frequency, or null: frequencies below it are bound lines",
+    "grid": "output frequencies {start, stop, points}; required",
+    "eta": "Lorentzian half width of the output spectrum, or ``auto`` (flow estimator only)",
+    "accuracy": "target relative aliasing error of ``eta: auto`` (default 1e-3)",
+    "tolerance": "Lanczos Ritz-residual tolerance (default 1e-8)",
+    "max_steps": "largest number of Lanczos steps per initial state (default 2000)",
+}
+
+
+def _integer(value, path, minimum=0):
+    if not isinstance(value, (int, np.integer)) or isinstance(value, bool) or value < minimum:
+        raise ValueError(f"{path} must be an integer of at least {minimum}")
+    return int(value)
+
+
+def _number(value, path, positive=False):
+    if not isinstance(value, (int, float, np.integer, np.floating)) or isinstance(value, bool) \
+            or not np.isfinite(value) or (positive and value <= 0):
+        raise ValueError(f"{path} must be a {'positive ' if positive else ''}finite number")
+    return float(value)
+
+
+def spectrum_from_config(config):
+    """Validated settings of the ``spectrum`` block of a configuration; no backend is imported."""
+    from .problem import Sector
+    config = validate_config(config)
+    if "spectrum" not in config:
+        raise ValueError("the configuration has no spectrum block")
+    block = _config_object(config["spectrum"], "spectrum", allowed=SPECTRUM_KEYS,
+                           required=("probe", "omega_max", "grid"))
+    if not isinstance(block["probe"], str):
+        raise ValueError("spectrum.probe must be a probe name")
+    settings = dict(probe=block["probe"], orbital=None, omega_max=_number(block["omega_max"], "spectrum.omega_max",
+                                                                        True))
+    if block.get("orbital") is not None:
+        settings["orbital"] = _integer(block["orbital"], "spectrum.orbital")
+    initial = block.get("initial_sector", config.get("sector", {}))
+    settings["initial_sector"] = configured(Sector, initial, "spectrum.initial_sector")
+    settings["final_sector"] = (settings["initial_sector"] if block.get("final_sector") is None
+                                else configured(Sector, block["final_sector"], "spectrum.final_sector"))
+    settings["final_cutoff"] = (None if block.get("final_cutoff") is None
+                                else _integer(block["final_cutoff"], "spectrum.final_cutoff"))
+    settings["initial_state"] = _integer(block.get("initial_state", 0), "spectrum.initial_state")
+    settings["twists"] = _integer(block.get("twists", 16), "spectrum.twists", 1)
+    settings["estimator"] = block.get("estimator", "flow")
+    if settings["estimator"] not in ("flow", "lanczos"):
+        raise ValueError("spectrum.estimator must be flow or lanczos")
+    threshold = block.get("threshold", "auto")
+    if threshold is not None and threshold != "auto":
+        threshold = _number(threshold, "spectrum.threshold")
+    settings["threshold"] = threshold
+    grid = _config_object(block["grid"], "spectrum.grid", allowed=("start", "stop", "points"),
+                          required=("start", "stop", "points"))
+    start, stop = _number(grid["start"], "spectrum.grid.start"), _number(grid["stop"], "spectrum.grid.stop")
+    if stop <= start:
+        raise ValueError("spectrum.grid.stop must exceed spectrum.grid.start")
+    settings["grid"] = np.linspace(start, stop, _integer(grid["points"], "spectrum.grid.points", 2))
+    eta = block.get("eta", "auto")
+    if eta == "auto":
+        if settings["estimator"] == "lanczos":
+            raise ValueError("the lanczos estimator needs a numerical spectrum.eta")
+    else:
+        eta = _number(eta, "spectrum.eta", True)
+    settings["eta"] = eta
+    settings["accuracy"] = _number(block.get("accuracy", 1e-3), "spectrum.accuracy", True)
+    if settings["accuracy"] >= 1:
+        raise ValueError("spectrum.accuracy must lie between zero and one")
+    settings["tolerance"] = _number(block.get("tolerance", 1e-8), "spectrum.tolerance", True)
+    settings["max_steps"] = _integer(block.get("max_steps", 2000), "spectrum.max_steps", 1)
+    return settings
+
+
+def twisted_model_factory(config):
+    """``z -> model`` for a configuration whose baths include kind ``twisted-grid``.
+
+    The twist of every twisted-grid bath (``bath`` or ``model.reservoirs``) is set to z;
+    the configuration must leave it unset. Hamiltonian models have no bath to twist.
+    """
+    config = validate_config(config)
+    model = dict(config.get("model", {}))
+    kind = model.get("kind", "reference")
+    if kind == "hamiltonian":
+        raise ValueError("spectra into the continuum need a model with a twisted-grid bath, not kind hamiltonian")
+    locations = []
+    if kind == "reference":
+        bath = _config_object(config.get("bath", {"pairs": 8}), "bath")
+        if bath.get("kind") == "twisted-grid":
+            locations.append(("bath", None, bath))
+    elif kind == "multi-orbital":
+        for index, bath in enumerate(_config_array(model.get("reservoirs", []), "model.reservoirs")):
+            if isinstance(bath, Mapping) and bath.get("kind") == "twisted-grid":
+                locations.append(("model", index, bath))
+    if not locations:
+        raise ValueError("no bath of kind twisted-grid to twist")
+    if any("twist" in bath for *_, bath in locations):
+        raise ValueError("leave the twist of twisted-grid baths unset; it is set for each twist")
+
+    def twisted(z):
+        result = json.loads(json.dumps(json_value(config)))
+        for section, index, _ in locations:
+            bath = result["bath"] if section == "bath" else result["model"]["reservoirs"][index]
+            bath["twist"] = float(z)
+        return model_from_config(result, default_compress=False)
+
+    return twisted
 
 
 def result_record(result, *, backend, include_hamiltonian=True):

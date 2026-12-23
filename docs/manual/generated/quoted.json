@@ -219,6 +219,181 @@
   "text": "1",
   "format": "g"
  },
+ "ionization.aliasing": {
+  "value": 2.352258340107764,
+  "text": "2.35",
+  "format": ".2f"
+ },
+ "ionization.andreev": {
+  "value": 0.09655887621984116,
+  "text": "0.097",
+  "format": ".3f"
+ },
+ "ionization.completeness": {
+  "value": 95.40061607694788,
+  "text": "95",
+  "format": ".0f"
+ },
+ "ionization.cutoff": {
+  "value": 2,
+  "text": "2",
+  "format": "d"
+ },
+ "ionization.decay_amplitude": {
+  "value": 0.2,
+  "text": "0.2",
+  "format": ".1f"
+ },
+ "ionization.decay_basis": {
+  "value": 120,
+  "text": "120",
+  "format": "d"
+ },
+ "ionization.decay_below": {
+  "value": null,
+  "text": "2\\times10^{-4}",
+  "format": null
+ },
+ "ionization.decay_cutoff": {
+  "value": 3,
+  "text": "3",
+  "format": "d"
+ },
+ "ionization.decay_gamma": {
+  "value": 0.4,
+  "text": "0.4",
+  "format": ".1f"
+ },
+ "ionization.decay_onset": {
+  "value": 1.210371487412318,
+  "text": "1.21",
+  "format": ".2f"
+ },
+ "ionization.decay_pairs": {
+  "value": 3,
+  "text": "3",
+  "format": "d"
+ },
+ "ionization.decay_ratio_from": {
+  "value": 1.4,
+  "text": "1.4",
+  "format": ".1f"
+ },
+ "ionization.decay_ratio_max": {
+  "value": 1.1133946072846304,
+  "text": "1.11",
+  "format": ".2f"
+ },
+ "ionization.decay_ratio_min": {
+  "value": 0.8246256793191764,
+  "text": "0.82",
+  "format": ".2f"
+ },
+ "ionization.decay_threshold": {
+  "value": 1.1763066094508061,
+  "text": "1.18",
+  "format": ".2f"
+ },
+ "ionization.decay_twists": {
+  "value": 32,
+  "text": "32",
+  "format": "d"
+ },
+ "ionization.decay_u": {
+  "value": 2.0,
+  "text": "2",
+  "format": ".0f"
+ },
+ "ionization.eta_charge": {
+  "value": 0.08132523771970547,
+  "text": "0.081",
+  "format": ".3f"
+ },
+ "ionization.eta_current": {
+  "value": 0.08678503232214499,
+  "text": "0.087",
+  "format": ".3f"
+ },
+ "ionization.exact_coarse": {
+  "value": 3.8850359522064974,
+  "text": "3.9",
+  "format": ".1f"
+ },
+ "ionization.exact_fine": {
+  "value": 0.149092054523639,
+  "text": "0.15",
+  "format": ".2f"
+ },
+ "ionization.exact_medium": {
+  "value": 0.812468951614668,
+  "text": "0.8",
+  "format": ".1f"
+ },
+ "ionization.exact_pairs": {
+  "value": 10,
+  "text": "10",
+  "format": "d"
+ },
+ "ionization.exact_pairs_coarse": {
+  "value": 5,
+  "text": "5",
+  "format": "d"
+ },
+ "ionization.exact_pairs_fine": {
+  "value": 20,
+  "text": "20",
+  "format": "d"
+ },
+ "ionization.exact_single": {
+  "value": 18.53124623291347,
+  "text": "19",
+  "format": ".0f"
+ },
+ "ionization.exact_threshold": {
+  "value": 0.5979853602304456,
+  "text": "0.5980",
+  "format": ".4f"
+ },
+ "ionization.exact_twists": {
+  "value": 64,
+  "text": "64",
+  "format": "d"
+ },
+ "ionization.final_cutoff": {
+  "value": 3,
+  "text": "3",
+  "format": "d"
+ },
+ "ionization.final_dimension": {
+  "value": 4249,
+  "text": "4249",
+  "format": "d"
+ },
+ "ionization.lanczos": {
+  "value": null,
+  "text": "10^{-4}",
+  "format": null
+ },
+ "ionization.pairs": {
+  "value": 3,
+  "text": "3",
+  "format": "d"
+ },
+ "ionization.threshold": {
+  "value": 0.9021602777267544,
+  "text": "0.902",
+  "format": ".3f"
+ },
+ "ionization.threshold_spread": {
+  "value": 0.009016199345950882,
+  "text": "0.009",
+  "format": ".3f"
+ },
+ "ionization.twists": {
+  "value": 32,
+  "text": "32",
+  "format": "d"
+ },
  "numerics.bandwidth": {
   "value": 10.0,
   "text": "10",

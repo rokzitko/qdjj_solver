@@ -163,6 +163,41 @@ user = "docs/floquet.md"
 tutorial = "08_two_tone"
 
 [[row]]
+concept = "Twisted discretization of the continuum"
+label = "eq:twisted-grid"
+code = ["twisted_grid", "twist_points", "qp_solver.reference_factory"]
+user = "docs/bath_representations.md"
+tutorial = "12_ionization"
+
+[[row]]
+concept = "Twist-averaged continuum spectrum: flow boxes"
+label = "eq:flow-box"
+code = ["qp_solver.twisted_transitions", "TwistedSpectrum.density", "flow_velocities"]
+user = "docs/spectroscopy.md"
+tutorial = "12_ionization"
+
+[[row]]
+concept = "Twist-averaged resolvent and its aliasing error"
+label = "eq:twist-aliasing"
+code = ["TwistedSpectrum.broadened", "TwistedSpectrum.aliasing_error", "TwistedSpectrum.suggested_eta",
+        "qp_solver.twisted_resolvent", "TwistedResolvent.spectrum"]
+user = "docs/spectroscopy.md"
+tutorial = "12_ionization"
+
+[[row]]
+concept = "Decay of dressed bound states into the continuum"
+label = "eq:decay-golden"
+code = ["qp_solver.twisted_dressed_spectrum", "TwistedSpectrum.resonance", "qp_solver.periodic_reference_factory"]
+user = "docs/floquet.md"
+tutorial = "12_ionization"
+
+[[row]]
+concept = "Probe lines of dressed states into the continuum"
+label = "eq:dressed-spectral"
+code = ["qp_solver.twisted_floquet_transitions"]
+user = "docs/floquet.md"
+
+[[row]]
 concept = "Sum rule"
 label = "eq:sum-rule"
 code = ["FloquetTransitions.completeness"]

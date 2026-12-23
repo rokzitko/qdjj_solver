@@ -98,6 +98,78 @@ def cosh_grid(pairs: int, delta=1., bandwidth=100.) -> DiscreteBath:
                                                measure_error=float(2*weights.sum() - 1)))
 
 
+def twist_points(count: int, offset=.5) -> np.ndarray:
+    """Equally spaced twists (k+offset)/count for k = 0, ..., count-1, all in [0, 1).
+
+    The default midpoints are symmetric under z -> 1-z, so that their average
+    restores the mirror symmetry of individually asymmetric twisted grids.
+    """
+    if not isinstance(count, (int, np.integer)) or isinstance(count, (bool, np.bool_)) or count < 1:
+        raise ValueError("the number of twists must be a positive integer")
+    if not np.isfinite(offset) or not 0 <= offset < 1:
+        raise ValueError("the twist offset must lie in [0, 1)")
+    return (np.arange(count) + offset)/count
+
+
+def twisted_grid(pairs: int, twist=.5, delta=1., bandwidth=100., scale=None, window=None,
+                 tail_nodes=4) -> DiscreteBath:
+    """Mirror-symmetric twisted grid xi = +-a sinh(x), uniform in x, with boundaries shifted by twist*h.
+
+    On each side the twisted region 0 <= x <= X, X = asinh(edge/a), with edge = ``window``
+    or the half-bandwidth, is divided at x = (k+twist)h, h = X/``pairs``. Each interval
+    [x0, x1] carries the normal-state measure rho*a*(sinh x1 - sinh x0) and sits at
+    xi = (a/h)(cosh x1 - cosh x0), also the partial interval [0, twist*h] next to the gap
+    edge. Then d xi/d twist = w/rho for every level, so the twist-averaged measure is
+    exactly flat (Zitko--Pruschke spectral flow), and at twist -> 1 each level continues
+    into the next one. Only the partial interval at the outer edge is placed at its mean.
+    There are ``pairs`` levels per side at twist 0 and ``pairs+1`` for 0 < twist < 1.
+    With ``window``, ``|xi| > window`` is represented by ``tail_nodes`` fixed
+    Gauss--Legendre nodes per side in the ``cosh_grid`` mapping. The twisted measure is
+    exact; the tail error is recorded in ``measure_error``.
+    """
+    if (not isinstance(pairs, (int, np.integer)) or isinstance(pairs, (bool, np.bool_))
+            or pairs < 1):
+        raise ValueError("pairs must be a positive integer")
+    if not np.isreal(twist) or not np.isfinite(twist) or not 0 <= twist < 1:
+        raise ValueError("the twist must lie in [0, 1)")
+    if not np.all(np.isfinite([delta, bandwidth])) or delta <= 0 or bandwidth <= 0:
+        raise ValueError("gap and half bandwidth must be positive and finite")
+    scale = delta if scale is None else scale
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("the scale must be positive and finite")
+    if window is not None and (not np.isfinite(window) or not 0 < window < bandwidth):
+        raise ValueError("the window must lie between zero and the half bandwidth")
+    if window is not None and (not isinstance(tail_nodes, (int, np.integer))
+                               or isinstance(tail_nodes, (bool, np.bool_)) or tail_nodes < 1):
+        raise ValueError("tail_nodes must be a positive integer")
+    twist, edge = float(twist), float(bandwidth if window is None else window)
+    top = float(np.arcsinh(edge/scale))
+    step = top/pairs
+    interior = (np.arange(pairs) + twist)*step
+    bounds = np.r_[0., interior[(interior > 0) & (interior < top)], top]
+    lower, upper = bounds[:-1], bounds[1:]
+    width, middle = upper - lower, (upper + lower)/2
+    half = np.sinh(width/2)
+    # Product forms avoid cancellation for the narrow intervals next to the twisted edges.
+    weights = scale*np.cosh(middle)*half/bandwidth
+    xi = 2*scale*np.sinh(middle)*half/step
+    xi[-1] = 2*scale*np.sinh(middle[-1])*half[-1]/width[-1]
+    tail_error = 0.
+    if window is not None:
+        low, high = np.arcsinh(window/delta), np.arcsinh(bandwidth/delta)
+        points, quadrature = np.polynomial.legendre.leggauss(int(tail_nodes))
+        t = low + (high - low)*(points + 1)/2
+        tail_weights = quadrature*(high - low)/2*delta*np.cosh(t)/(2*bandwidth)
+        tail_error = float(2*tail_weights.sum() - (bandwidth - window)/bandwidth)
+        xi, weights = np.r_[xi, delta*np.sinh(t)], np.r_[weights, tail_weights]
+    return DiscreteBath(np.r_[-xi[::-1], xi], np.r_[weights[::-1], weights], delta, bandwidth, dict(
+        kind="twisted-grid", pairs=int(pairs), twist=twist, step=step, scale=float(scale),
+        window=None if window is None else float(window), tail_nodes=int(tail_nodes) if window is not None else 0,
+        twisted_pairs=int(len(lower)), measure_error=float(2*weights.sum() - 1), tail_measure_error=tail_error,
+        citation="Yoshida, Whitaker and Oliveira, Phys. Rev. B 41, 9403 (1990); "
+                 "Zitko and Pruschke, Phys. Rev. B 79, 085106 (2009)"))
+
+
 def hybridization_g(frequency, delta=1., bandwidth=100.):
     """Flat finite-band imaginary-frequency kernel, with inverse-energy units.
 
@@ -107,6 +179,35 @@ def hybridization_g(frequency, delta=1., bandwidth=100.):
     frequency = np.asarray(frequency, dtype=float)
     a = np.hypot(frequency, delta)
     return 2/np.pi*np.arctan(bandwidth/a)/a
+
+
+def retarded_hybridization_g(energy, delta=1., bandwidth=100., eta=0.):
+    """Flat finite-band kernel g(z) = (1/pi) int_{-D}^{D} d xi/(xi**2 + delta**2 - z**2) at z = energy + i*eta.
+
+    This is ``hybridization_g`` continued from the imaginary axis (z = i*frequency)
+    to real energies. With ``eta=0`` the retarded limit eta -> 0+ is returned: g is
+    real inside the gap, and ``Im g = sign(E)/sqrt(E**2 - delta**2)`` for
+    ``delta < |E| < sqrt(D**2 + delta**2)``. A flat-band contact with hybridization Gamma
+    then has the Nambu self-energy -Gamma g(z) (z - delta tau_x) for a real gap.
+    """
+    energy = np.asarray(energy, dtype=float)
+    if not np.all(np.isfinite([delta, bandwidth, eta])) or delta <= 0 or bandwidth <= 0 or eta < 0:
+        raise ValueError("gap and half bandwidth must be positive and eta nonnegative")
+    if eta > 0:
+        kappa = np.sqrt(delta**2 - (energy + 1j*eta)**2)
+        # Re(kappa) > 0 off the real axis keeps D/kappa away from the branch cuts of arctan.
+        return 2/np.pi*np.arctan(bandwidth/kappa)/kappa
+    result = np.empty(energy.shape, complex)
+    inside = abs(energy) < delta
+    kappa = np.sqrt(delta**2 - energy[inside]**2)
+    result[inside] = 2/np.pi*np.arctan(bandwidth/kappa)/kappa
+    outside = ~inside
+    with np.errstate(divide="ignore", invalid="ignore"):
+        q = np.sqrt(energy[outside]**2 - delta**2)
+        real = np.log(abs(bandwidth - q)/(bandwidth + q))/(np.pi*q)
+        imaginary = np.where(q < bandwidth, np.sign(energy[outside])/q, 0.)
+    result[outside] = real + 1j*imaginary
+    return result
 
 
 def discrete_g(bath, frequency):

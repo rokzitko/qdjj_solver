@@ -6,7 +6,7 @@ approximation are separate choices.** This guide explains the available bath
 representations, every bath-generation parameter, how to switch representations,
 and how to compare their accuracy and runtime.
 
-The available bath choices are **`cosh-grid`**, **`surrogate`**,
+The available bath choices are **`cosh-grid`**, **`twisted-grid`**, **`surrogate`**,
 **`chain-expansion`**, and **`discrete`**. Each supplies a finite reservoir
 (`DiscreteBath`) to the same model constructors for QP diagonalization and DMRG.
 The choice of quasiparticle vacuum, removal of decoupled modes, and star/chain
@@ -18,6 +18,7 @@ representation introduce additional choices described below.
 - [Shared definitions and units](#shared-definitions-and-units)
 - [Cosh-transformed Gauss–Legendre quadrature](#cosh-transformed-gausslegendre-quadrature)
 - [Fitted surrogate reservoirs](#fitted-surrogate-reservoirs)
+- [Twisted grids for continuum spectra](#twisted-grids-for-continuum-spectra)
 - [Padé chain-expansion reservoirs](#padé-chain-expansion-reservoirs)
 - [Explicit discrete reservoirs and alternative grids](#explicit-discrete-reservoirs-and-alternative-grids)
 - [Switching in Python and configuration files](#switching-in-python-and-configuration-files)
@@ -33,6 +34,7 @@ representation introduce additional choices described below.
 | Deterministic continuum quadrature, broad frequency accuracy, independent reference | `cosh_grid` | Increase `pairs` at fixed physical parameters; reconverge the many-body calculation. |
 | A compact bath for expensive interacting calculations or a long parameter sweep | `fit_surrogate` | Increase `levels`; vary the fitting window and objective; check the physical observable against another representation. |
 | A prescribed low-frequency Padé approximation with explicit chain coefficients | [`chain_expansion`](chain_expansion.md) | Increase `levels`; distinguish finite- and wide-band targets and verify small spin splittings separately. |
+| Spectra into the quasiparticle continuum, decay rates of driven bound states | `twisted_grid` family | Increase `pairs` and the number of twists; check the aliasing estimate and the continuum onset. |
 | Reproduce published coefficients or reuse a stored fit exactly | `DiscreteBath.from_record` | Verify the source conventions and reproduce its explicit coefficients before changing the bath. |
 | Test a different positive quadrature or a genuinely finite reservoir | `DiscreteBath` | Supply a justified refinement sequence; the class itself defines no continuum extrapolation. |
 | Full finite-bath spectrum or arbitrary electron-operator transitions | Any bath, with `compress=False` | Include relevant sectors and check the actual continuum threshold separately. |
@@ -372,6 +374,40 @@ larger subgap interval, but proximity to the edge must be tested explicitly.
 The same issue explains the cosh grid's slower convergence for very shallow
 bound states. The function `hybridization_g` evaluates $g(i\omega)$ from a real
 $\omega$; the real-energy continuation above is a separate formula.
+
+## Twisted grids for continuum spectra
+
+`twisted_grid(pairs, twist, delta, bandwidth, scale, window, tail_nodes)` is a mirror-symmetric
+grid that is uniform in $x$, with $\xi=\pm a\sinh x$ and $a$ = `scale` (default: the gap).
+On each side, the region $0\le x\le X$, $X=\operatorname{asinh}(E_c/a)$, is cut at
+$x=(k+z)h$, $h=X/$`pairs`, where $z$ is the twist and $E_c$ is `window` or the half bandwidth.
+An interval $[x_0,x_1]$ carries the normal-state measure $`\rho a(\sinh x_1-\sinh x_0)`$ and sits at
+$`\xi=(a/h)(\cosh x_1-\cosh x_0)`$, also the partial interval next to the gap edge. Then
+$`d\xi/dz=w/\rho`$ for every level: the levels flow through the band so that the twist average
+of the measure is exactly flat. At $z\to1$ each level continues into the next one. A level of
+vanishing weight enters at the gap edge and one leaves at the outer edge.
+
+```python
+from qdjj_solver import twist_points, twisted_grid
+
+bath = twisted_grid(pairs=6, twist=.25)              # 7 levels per side for 0 < twist < 1
+assert bath.paired and abs(bath.metadata["measure_error"]) < 1e-14
+hybrid = twisted_grid(6, .25, window=10., tail_nodes=4)
+print(hybrid.metadata["tail_measure_error"], twist_points(4))
+```
+
+- A single twisted grid is an ordinary `DiscreteBath`. Its twist-family average is meaningful
+  only for spectra averaged over the twist ([continuum spectra](spectroscopy.md#spectra-into-the-continuum)).
+- Every member is mirror symmetric, so the eta basis and pair compression remain available.
+  `reference_factory` nevertheless sets `compress=False` by default, because compression removes
+  final states of some probes.
+- With `window`, only $\lvert\xi\rvert<$ `window` is twisted; `tail_nodes` fixed Gauss–Legendre
+  nodes per side in the `cosh_grid` mapping represent the rest. This saves levels when the
+  frequencies of interest lie well below the bandwidth. `tail_measure_error` reports the
+  quadrature error of the tail; the twisted part is exact.
+- The number of levels per side is `pairs` at $z=0$ and `pairs+1` otherwise. Twist families
+  used with flow velocities must avoid $z=0$; `twist_points(n)` returns the midpoints
+  $(k+\tfrac12)/n$.
 
 ## Padé chain-expansion reservoirs
 

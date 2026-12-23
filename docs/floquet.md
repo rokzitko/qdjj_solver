@@ -336,6 +336,46 @@ chosen explicitly. A probe of the pumped transition itself, started from one dre
 shows the Mollow pattern of absorption, stimulated emission and elastic lines. The
 Autler–Townes doublet appears for an initial state outside the pumped pair.
 
+### Decay of dressed states
+
+Above a multiphoton threshold, a dressed subgap state decays into the quasiparticle continuum.
+A single finite bath shows this only as avoided crossings. A twisted bath family, averaged over
+the twist, turns them into a resonance. Its centre is the AC Stark shift and its full width at
+half maximum is the decay rate ([continuum spectra](spectroscopy.md#spectra-into-the-continuum)).
+
+```python
+from qdjj_solver import ParameterDrive, Sector
+from qdjj_solver.qp_solver import periodic_reference_factory, twisted_dressed_spectrum
+
+# z -> PeriodicHamiltonian.from_parameters(reference_model, base + twisted_grid(2, z), drive, omega)
+family = periodic_reference_factory(2, ParameterDrive.cosine("detuning", .2), 2.2, samples=16,
+                                    u=2., gamma=.4, geometry="single", detuning=0.)
+dressed = twisted_dressed_spectrum(family, 0, sector=Sector(1, 1), window=(-.3, .3), cutoff=2,
+                                   twists=8, options=dict(floquet_cutoff=2))
+resonance = dressed.resonance(0., .1)              # quartiles of the twist-averaged weight
+print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
+```
+
+- **`twisted_dressed_spectrum`** returns $`A_a(\varepsilon)=\sum_{\alpha m}\lvert\langle a|u_{\alpha m}\rangle\rvert^2\,\delta(\varepsilon-\varepsilon_\alpha+m\Omega)`$
+  of the static state `label`, with frequencies relative to its static energy. `method="states"`
+  diagonalizes the Sambe matrix densely and returns a `TwistedSpectrum`. `method="lanczos"`
+  returns continued fractions of the Fock-space Sambe matrix (`TwistedResolvent`).
+- **`twisted_floquet_transitions`** gives probe lines from a dressed state into all Floquet
+  states of a sector, with Sambe Hellmann–Feynman velocities. At vanishing drive it reproduces
+  `twisted_transitions`.
+- **Weak drive.** For $H(t)=H_0+A\,X\cos\Omega t$ the decay rate approaches the golden rule
+  $`\Gamma=(\pi A^2/2)\,S_X(\Omega)`$, with $S_X$ from the static twisted spectrum of the same
+  bath family. The Floquet calculation uses one QP cutoff for all states, so compute $S_X$ with
+  `final_cutoff=cutoff`. At that cutoff the continuum starts at the threshold plus
+  `metadata["onset_offset"]` of the static spectrum, higher than with the default final cutoff.
+- **Twists.** The dressed state lingers near the resonance for most of the twist period and
+  crosses the level spacing quickly. Its width converges with the number of twists; check the
+  result against twice as many.
+- **Apparent widths.** Below the threshold the dressed state is stable, but its AC Stark shift
+  still varies with the twist. This gives an apparent width that decreases as the bath is refined.
+  Above $2\Delta$ the drive can also break a pair, and the final states contain two continuum
+  quasiparticles. The twist average of these states converges only as the bath is refined.
+
 ## Results
 
 `FloquetStates` uses one layout for all methods; its fields are listed in the
@@ -360,7 +400,8 @@ Autler–Townes doublet appears for an initial state outside the pumped pair.
   decay of the dressed subgap state; the closed finite-bath calculation represents
   their effect as a redistribution of spectral weight among discrete states.
   Follow dressed states through their `static_weights` and identify physical features
-  by their stability under bath refinement.
+  by their stability under bath refinement. Average over a twisted bath family to obtain
+  the decay rate ([decay of dressed states](#decay-of-dressed-states)).
 - **Degeneracies.** The modes and labels of states inside a degenerate static
   multiplet depend on the basis. Compare whole multiplets. At a resonance both
   dressed states carry weights close to one half on the resonant static states.

@@ -73,3 +73,68 @@ order without commutators and keeps every factor unitary~\cite{blanes2006fourth,
 The global error over one period scales as $h^4$, so halving the time step reduces it by a
 factor of 16, and the Richardson estimate $\abs{\qe_h-\qe_{h/2}}/15$ of
 \cref{sec:propagator} follows.
+
+\section{Twist averaging of the discretized continuum}\label{app:twist}
+
+\paragraph{Flow of the levels.} For the grid \eqref{eq:twisted-grid}, $\partial x_k/\partial z=h$
+for every moving boundary, and \eqref{eq:twist-flow} follows by differentiation. The lower
+boundary of the partial interval at the gap edge is fixed at $x=0$, where $\sinh x=0$, so the
+identity also holds for this interval. Over one period, level $j$ moves from $\xi_j(0)$ to
+$\xi_{j+1}(0)$, and its share of the averaged measure is
+$\int_0^1\dd z\,w_j\,\delta(\xi-\xi_j(z))=w_j/\abs{\partial_z\xi_j}=\rho$ on that interval.
+The averaged measure is therefore flat. The only exception is the partial interval at the band
+edge, which is represented by its mean and lies far from the frequencies of interest.
+
+\paragraph{Averages of resolvents.} The average of a line spectrum is an average of
+resolvents, $\bar S_X(\omega)=-\pi^{-1}\operatorname{Im}\int_0^1F(z)\,\dd z$ with
+$F(z)=\matel\phi{(\omega+\ii\eta-H(z))^{-1}}\phi$, $\phi=X\ket i$ and $\eta\to0^+$. The resolvent
+depends nonlinearly on the levels, so the flat average measure alone does not make $\bar S_X$
+the continuum spectrum. Consider a Hamiltonian in which the twist enters only through the
+energies $E_k(z)$ of one-quasiparticle states $\ket k$ of a discretized channel, on a lattice
+that is locally uniform in $k+z$ and in which all levels move upward,
+$\partial_zE_k>0$. For complex $z$ with $\operatorname{Im} z<0$, $\operatorname{Im} E_k(z)<0$, and the anti-Hermitian part
+of $\omega+\ii\eta-H(z)$ is bounded below by $\eta$. $F$ is then analytic and bounded,
+$\abs F\le\norm\phi^2/\eta$, in the lower half-plane. A periodic function with this property
+has a Fourier series $F(z)=\sum_{n\le0}c_n\ee^{2\pi\ii nz}$, so
+\begin{equation}\label{eq:twist-limit}
+  \int_0^1F(z)\,\dd z=c_0=\lim_{y\to\infty}F(x-\ii y).
+\end{equation}
+In this limit every lattice sum of the channel is replaced by its average over the twist.
+Near a pole, $\sum_k\abs{V_k}^2/(\omega-E_k(z))$ equals a smooth principal-value part plus
+$\pi\abs V^2\rho_c\cot\pi(s-z)$, where $\rho_c$ is the density of the channel and $s$ is the
+lattice coordinate at which $E_k=\omega$. As $y\to\infty$, $\cot\pi(s-x+\ii y)\to-\ii$ and the
+self-energy becomes $\Lambda-\ii\pi\abs V^2\rho_c$, the self-energy of the continuum. For a
+single level coupled to a uniform quasicontinuum this is the result of Fano and of Bixon and
+Jortner~\cite{fano1961effects,bixon1968intramolecular}: with $t=\cot\pi(s-z)$, Cauchy-distributed
+for uniform $z$, the twist average of a Lorentzian of width below the level spacing is the
+Lorentzian of the continuum. Equation~\eqref{eq:twist-limit} holds for any number of channels,
+for direct (Fano) terms in $\phi$ and for many-body final states, provided that all channels
+move upward together.
+
+With the twist applied to the full axis $-D<\xi<D$, the levels of the negative branch move
+toward $\xi=0$, and their energies $E=\sqrt{\xi^2+\Delta^2}$ decrease. For $\operatorname{Im} z<0$ these
+levels have $\operatorname{Im} E_k>0$, so $F$ is analytic in neither half-plane, and the average mixes
+retarded and advanced self-energies. The mirrored grid moves both branches outward and
+restores the condition.
+
+\paragraph{What remains.} The bound complex, the matrix elements and the couplings $V_k$ depend
+smoothly on $z$ through the grid, and the lattice sums differ from their principal value and
+pole parts by terms periodic in $z$. These errors decrease as the grid is refined and are not
+removed by the average. Below a threshold, for example, the twist dependence of an AC Stark shift
+gives a dressed bound state an apparent width. With two continuum quasiparticles, the pair
+energies $E_k+E_l$ do not form a lattice that moves uniformly with $z$, and the average
+converges only as $h\to0$.
+
+\paragraph{Aliasing.} The midpoint rule $N_z^{-1}\sum_kF(z_k)$ for a function of period one
+that is analytic and bounded by $M$ in the strip $\abs{\operatorname{Im} z}<s$ has an error bounded by
+$2M/(\ee^{2\pi N_zs}-1)$~\cite{trefethen2014exponentially}. For finite $\eta$ the poles of $F$
+lie at $\operatorname{Im} z=\eta/v_f$, so $s=\eta/v_{\max}$, which gives \eqref{eq:twist-aliasing}. With the
+quadrature points of even and odd index, the two halved rules have errors bounded by
+$2M/(\ee^{\pi N_zs}-1)$, much larger than that of the full rule. Their difference is therefore
+a conservative estimate of the error of the full rule.
+
+\paragraph{Decay rate of a dressed state.} A drive $AX\cos\Omega t$ couples $\ket{a}$ to the
+continuum states $\ket f$ with the one-photon amplitude $(A/2)X_{fa}$. The golden rule gives the
+rate $\Gamma_a=2\pi(A/2)^2\sum_f\abs{X_{fa}}^2\delta(E_f-E_a-\Omega)$, which is
+\eqref{eq:decay-golden}. The amplitude of $\ket a$ decays at the rate $\Gamma_a/2$, so
+$A_a(\qe)$ is a Lorentzian of full width at half maximum $\Gamma_a$.

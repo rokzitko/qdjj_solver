@@ -298,8 +298,8 @@ Model kinds:
   `compress_pairs`, and `coefficient_tolerance`, also belong inside `model`.
 - `hamiltonian`: the fields of `Hamiltonian.record()`, plus `kind`.
 
-Bath kinds are `cosh-grid` (the default; the arguments of `cosh_grid`), `surrogate`
-(the arguments of `fit_surrogate`), `chain-expansion` (`levels`, `delta`, `bandwidth` and
+Bath kinds are `cosh-grid` (the default; the arguments of `cosh_grid`), `twisted-grid`
+(the arguments of `twisted_grid`), `surrogate` (the arguments of `fit_surrogate`), `chain-expansion` (`levels`, `delta`, `bandwidth` and
 the optional boolean `wide_band`), and `discrete` (`xi`, `weights`, `delta`, `bandwidth` and
 optional `metadata`). Complex arrays use `{"real": [...], "imag": [...]}`. Impurity
 observables may also be given as lists of fermion-operator terms in a multiorbital input
@@ -354,6 +354,34 @@ provides examples of changing bath representations and reusing saved fits, all g
 parameters, and accuracy/time benchmarks.
 The [ChE guide](chain_expansion.md) explains its low-frequency Padé construction
 and the density-normalization meaning of `bandwidth` when `wide_band=true`.
+
+### Continuum spectra
+
+`qdjj-solver spectrum input.json --output spectrum.json` computes a probe spectrum from a
+discrete initial state into the continuum ([continuum spectra](spectroscopy.md#spectra-into-the-continuum)).
+The input file needs at least one bath of kind `twisted-grid` and a `spectrum` block. The command
+sets the twist of every such bath and leaves the twist field of the input unset. It uses the QP
+backend; `cutoff` is the cutoff of the initial sector, and the top-level `sector` is the default
+initial sector.
+
+```json
+{
+  "format_version": 1,
+  "model": {"u": 2.0, "gamma": 0.4, "geometry": "single", "symmetry": false},
+  "bath": {"kind": "twisted-grid", "pairs": 3},
+  "cutoff": 1,
+  "sector": {"parity": 1, "twice_sz": 1},
+  "spectrum": {"probe": "charge", "omega_max": 5.0, "twists": 16, "estimator": "flow",
+               "grid": {"start": 1.0, "stop": 3.0, "points": 41}}
+}
+```
+
+The `estimator` is `flow` (eigenpairs with flow velocities, the default) or `lanczos`
+(continued fractions, which needs a numerical `eta`). The output record stores the estimator's
+`record()`, the broadened spectrum on the grid, the aliasing estimate and, for `flow`, the
+flow-box histogram with bins between consecutive grid points. The
+[input reference](reference/configuration.md#continuum-spectrum-block) lists every key and the
+[record reference](reference/records.md#continuum-spectrum-record) every output field.
 
 ## Saved results and reproducibility
 

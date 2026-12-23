@@ -270,6 +270,72 @@ List of attempted candidates, each with energy, sweep_converged, lower_root_over
 
 Present for exact special cases: 'single-site-exact' or 'zero-operator'.
 
+## Continuum spectrum record
+
+Implementation: `src/qdjj_solver/cli.py: spectrum_main; common/spectra.py: TwistedSpectrum, TwistedResolvent`.
+
+The spectrum command writes one JSON object with format='qdjj-twisted-spectrum' and format_version=1. The estimator record restores the result object with TwistedSpectrum.from_record or TwistedResolvent.from_record, so that other grids and widths can be evaluated later.
+
+### `format`
+
+Literal 'qdjj-twisted-spectrum'.
+
+### `format_version`
+
+Integer 1.
+
+### `backend`
+
+Literal 'qp'.
+
+### `estimator`
+
+'flow' or 'lanczos'.
+
+### `configuration`
+
+The input configuration as read.
+
+### `spectrum`
+
+The estimator's record(): poles, flow velocities, twists, thresholds and sum-rule totals (flow), or Lanczos coefficients, norms and initial energies (lanczos), with metadata.
+
+### `frequencies`
+
+The output frequency grid.
+
+### `eta`
+
+The Lorentzian half width used for broadened and aliasing_error.
+
+### `broadened`
+
+Twist-averaged Lorentzian spectrum at the grid frequencies.
+
+### `aliasing_error`
+
+Half the difference between the spectra of the two interleaved halves of the twist set; present for an even number of twists.
+
+### `bin_centres`
+
+Flow only: centres of the histogram bins between consecutive grid frequencies.
+
+### `density`
+
+Flow only: flow-box bin averages of the twist-averaged spectrum, bound lines included.
+
+### `continuum_density`
+
+Flow only: the same for the continuum poles above the threshold.
+
+### `environment`
+
+Package/library versions, Python, platform and machine information.
+
+### `implementation`
+
+Imported implementation version, portable relative file hashes and their aggregate SHA256.
+
 ## Companion wavefunctions
 
 Implementation: `src/qdjj_solver/qp_solver/io.py; src/qdjj_solver/dmrg_solver/io.py`.
@@ -337,3 +403,11 @@ omega, nimp, spins, eta_labels, harmonics (string nonnegative indices to operato
 ### `SpectralLines`
 
 frequencies, strengths, final, initial, photons, elastic, metadata. Merged initial/final index lists and population-weighted strengths retain their interpretation.
+
+### `TwistedSpectrum`
+
+twists, twist_weights, twist_index, frequencies, strengths, velocities, bound, photons, final, initial, thresholds (null when undetermined), totals (null when unknown), initial_energies, metadata.
+
+### `TwistedResolvent`
+
+twists, twist_weights, twist_index, alphas, betas (lists of arrays, one per continued fraction), norms, initial_energies, metadata.

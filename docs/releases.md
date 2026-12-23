@@ -101,6 +101,13 @@ apply to the current source-build installation instructions.
 
 ### Unreleased
 
+- Spectra into the quasiparticle continuum from twisted bath families: the mirror-symmetric
+  `twisted_grid` with exact spectral flow, flow-box histograms and twist-averaged resolvents
+  (`TwistedSpectrum`, `TwistedResolvent`) with aliasing estimates, Lanczos continued fractions,
+  Floquet transitions and the decay rates of dressed states, the `twisted-grid` bath kind and
+  the `qdjj-solver spectrum` command. The physics manual gains a section on transitions into
+  the continuum, its derivation and the example chapter "Ionization of a trapped
+  quasiparticle", with tutorial 12.
 - Periodically driven junctions: Floquet states from the Sambe matrix (dense or
   shift-invert), the one-period propagator, the van Vleck expansion and the rotating-wave
   approximation, with residual bounds and convergence diagnostics.

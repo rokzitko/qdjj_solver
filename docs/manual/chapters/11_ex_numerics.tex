@@ -50,6 +50,8 @@ its static weight to about one half, wherever a replica of a discrete continuum 
 it. The positions of these crossings differ from bath to bath: they are discretization
 artefacts (\cref{sec:continuum}). In the continuum limit they merge into a finite lifetime of
 the dressed bound state, set by the rate at which the drive excites quasiparticles out of it.
+The twist average of \cref{sec:continuum-spectra} computes this lifetime directly
+(\cref{ch:ex-ionization}).
 
 \begin{figure}[htb]
 \centering
@@ -77,7 +79,8 @@ check that \code{residuals} and \code{boundary_weights} are small.
 points with Fock-space shift-invert results.
 \item Cross-check one point with \code{floquet_propagator}, which has no Floquet cutoff.
 \item Above continuum thresholds, compare at least two bath sizes and interpret only
-features that are stable under refinement.
+features that are stable under refinement. For line shapes and lifetimes in the continuum,
+average over twisted baths and check the aliasing estimate (\cref{sec:continuum-spectra}).
 \end{enumerate}
 
 \tutorial{05_convergence}

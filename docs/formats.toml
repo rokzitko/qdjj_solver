@@ -4,7 +4,7 @@
 [[configuration]]
 title = "Calculation envelope"
 source = "src/qdjj_solver/common/io.py: validate_config; src/qdjj_solver/cli.py"
-intro = "The unified CLI reads one JSON object. Unknown keys are rejected, with their location included in the error message. Version 1 describes static calculations; use Python to construct periodic Hamiltonians and calculate spectra."
+intro = "The unified CLI reads one JSON object. Unknown keys are rejected, with their location included in the error message. Version 1 describes static calculations and static spectra into the continuum; use Python to construct periodic Hamiltonians and calculate their spectra."
 [configuration.fields]
 format_version = "Integer 1; omitted means 1. Booleans and other versions are rejected."
 backend = "'qp' or 'dmrg'; omitted means QP in the unified CLI. --backend overrides the file. The legacy qpsolver input rejects this key."
@@ -13,6 +13,7 @@ bath = "Reference-model reservoir object. Omitted means a cosh grid with pairs=8
 sector = "Sector constructor keys parity, twice_sz, eta, particle_number. Omitted uses Sector(); non-null labels must be integers."
 cutoff = "Nonnegative integer or null. Omitted means 2 for QP CLI, null for DMRG. DMRG requires null, including after a backend override. Python solve instead defaults to None."
 solver = "Object containing exactly the selected backend's SolverOptions keys. Omitted fields use that backend's defaults. Unknown or backend-incompatible settings fail."
+spectrum = "Optional continuum-spectrum block, read only by the spectrum command; see 'Continuum spectrum block'. The solve command ignores it."
 
 [[configuration]]
 title = "Reference model"
@@ -27,12 +28,34 @@ title = "Reservoir objects"
 source = "src/qdjj_solver/common/io.py: bath_from_config"
 intro = "Used as bath for reference models and as each model.reservoirs element for general models. All gaps and half-bandwidths are positive finite energies."
 [configuration.fields]
-kind = "'cosh-grid' (default), 'surrogate', 'chain-expansion' or 'discrete'."
+kind = "'cosh-grid' (default), 'twisted-grid', 'surrogate', 'chain-expansion' or 'discrete'."
 cosh-grid = "Arguments of cosh_grid: pairs is required; delta and bandwidth have constructor defaults."
+twisted-grid = "Arguments of twisted_grid: pairs is required; twist defaults to 1/2, and scale, window and tail_nodes follow the constructor reference. The spectrum command sets the twist itself and rejects an explicit one."
 surrogate = "Arguments of fit_surrogate: levels is required; all mesh, objective, start and budget controls follow the constructor reference."
 chain-expansion = "Arguments of chain_expansion: levels is required; wide_band is boolean."
 discrete = "Arguments of DiscreteBath: xi and weights are required equal-length nonempty arrays; weights are positive. Optional delta, bandwidth and metadata follow the class reference."
 metadata = "Optional string-keyed object for constructors that accept it, notably an explicit discrete bath. Check the selected constructor's supported keywords."
+
+[[configuration]]
+title = "Continuum spectrum block"
+source = "src/qdjj_solver/common/io.py: spectrum_from_config, twisted_model_factory; src/qdjj_solver/cli.py: spectrum_main"
+intro = "The spectrum command evaluates a probe spectrum from a discrete initial state into the continuum by averaging a twisted-bath family (twisted_transitions or twisted_resolvent). Every bath of kind 'twisted-grid' (the reference-model bath or model.reservoirs entries) is twisted; Hamiltonian models and the DMRG backend are rejected. cutoff is the QP cutoff of the initial sector; the top-level sector is the default initial sector."
+[configuration.fields]
+probe = "Required probe name, for example 'charge' or 'current'; see the probe reference."
+orbital = "Impurity orbital of an electron probe, or null for the default."
+initial_sector = "Sector object of the initial state; defaults to the top-level sector."
+final_sector = "Sector object of the final states; null or omitted means the initial sector."
+final_cutoff = "QP cutoff of the final sector; null or omitted selects cutoff + 1, so that a bound complex plus one outgoing QP is as accurate as the complex at the threshold."
+initial_state = "Index of the initial state in its sector, default 0; a degenerate multiplet is averaged."
+omega_max = "Required positive largest transition frequency; choose it several eta above grid.stop."
+twists = "Number of equally spaced twists (k+1/2)/N, default 16. An even number enables the aliasing estimate."
+estimator = "'flow' (default: eigenpairs with Hellmann-Feynman flow velocities; histogram and broadened spectrum) or 'lanczos' (continued fractions; broadened spectrum only)."
+threshold = "'auto' (default: opposite-parity ground state plus the gap), a frequency, or null. Lower poles are bound lines."
+grid = "Required object with start, stop and points (at least 2): the output frequencies, also the histogram bin edges."
+eta = "Lorentzian half width of the broadened output; 'auto' (default, flow only) chooses v_max ln(1/accuracy)/(2 pi N_z) for the poles in the grid."
+accuracy = "Target relative aliasing error of eta='auto', between zero and one; default 1e-3."
+tolerance = "Lanczos Ritz-residual tolerance in energy units, default 1e-8."
+max_steps = "Largest number of Lanczos steps per initial state, default 2000."
 
 [[configuration]]
 title = "Multi-orbital models"
@@ -160,6 +183,27 @@ seed_trials = "List of attempted candidates, each with energy, sweep_converged, 
 method = "Present for exact special cases: 'single-site-exact' or 'zero-operator'."
 
 [[record]]
+title = "Continuum spectrum record"
+source = "src/qdjj_solver/cli.py: spectrum_main; common/spectra.py: TwistedSpectrum, TwistedResolvent"
+intro = "The spectrum command writes one JSON object with format='qdjj-twisted-spectrum' and format_version=1. The estimator record restores the result object with TwistedSpectrum.from_record or TwistedResolvent.from_record, so that other grids and widths can be evaluated later."
+[record.fields]
+format = "Literal 'qdjj-twisted-spectrum'."
+format_version = "Integer 1."
+backend = "Literal 'qp'."
+estimator = "'flow' or 'lanczos'."
+configuration = "The input configuration as read."
+spectrum = "The estimator's record(): poles, flow velocities, twists, thresholds and sum-rule totals (flow), or Lanczos coefficients, norms and initial energies (lanczos), with metadata."
+frequencies = "The output frequency grid."
+eta = "The Lorentzian half width used for broadened and aliasing_error."
+broadened = "Twist-averaged Lorentzian spectrum at the grid frequencies."
+aliasing_error = "Half the difference between the spectra of the two interleaved halves of the twist set; present for an even number of twists."
+bin_centres = "Flow only: centres of the histogram bins between consecutive grid frequencies."
+density = "Flow only: flow-box bin averages of the twist-averaged spectrum, bound lines included."
+continuum_density = "Flow only: the same for the continuum poles above the threshold."
+environment = "Package/library versions, Python, platform and machine information."
+implementation = "Imported implementation version, portable relative file hashes and their aggregate SHA256."
+
+[[record]]
 title = "Companion wavefunctions"
 source = "src/qdjj_solver/qp_solver/io.py; src/qdjj_solver/dmrg_solver/io.py"
 intro = "Keep the JSON record and its named companion file in the same directory. Saving uses unique companion filenames and replaces the JSON record atomically. Obtain the companion filename from the JSON record's state_artifact.file field."
@@ -184,3 +228,5 @@ Harmonic = "order, amplitude, phase."
 ParameterDrive = "parameter, index, harmonics (Harmonic records)."
 PeriodicHamiltonian = "omega, nimp, spins, eta_labels, harmonics (string nonnegative indices to operator lists), reference (Hamiltonian record), observables (signed harmonic keys), metadata."
 SpectralLines = "frequencies, strengths, final, initial, photons, elastic, metadata. Merged initial/final index lists and population-weighted strengths retain their interpretation."
+TwistedSpectrum = "twists, twist_weights, twist_index, frequencies, strengths, velocities, bound, photons, final, initial, thresholds (null when undetermined), totals (null when unknown), initial_energies, metadata."
+TwistedResolvent = "twists, twist_weights, twist_index, alphas, betas (lists of arrays, one per continued fraction), norms, initial_energies, metadata."

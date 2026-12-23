@@ -67,6 +67,7 @@ Overview </examples/README>
 09: Photon-assisted tunnelling into a driven junction </examples/09_photon_assisted_tunnelling/README>
 10: Electron spin resonance of the doublet </examples/10_spin_resonance/README>
 11: DMRG bond-dimension convergence </examples/11_dmrg_convergence/README>
+12: Ionization of a trapped quasiparticle </examples/12_ionization/README>
 ```
 <!-- END generated: tutorial-toctree -->
 

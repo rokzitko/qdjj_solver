@@ -5,7 +5,7 @@
 #   make data     recompute data/*.json with the solver (minutes; explicit)
 #   make clean    remove build artifacts and rendered figures
 PYTHON ?= python -B
-FIGURES := static primer dot tls highfreq numerics phase spectrum gate esr twotone pat esr_probe
+FIGURES := static primer dot tls highfreq numerics phase spectrum gate esr twotone pat esr_probe ionization
 
 .PHONY: pdf edition quoted figures data clean
 pdf: edition quoted figures

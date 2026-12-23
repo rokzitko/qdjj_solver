@@ -26,6 +26,15 @@ Solve a finite Hamiltonian.
 | `--save-states` | no value |  | Also save the states (QP eigenvectors or DMRG matrix-product states) in a companion file next to the result |
 | `--resume` | path |  | DMRG result JSON whose saved MPS checkpoint provides the initial states |
 
+### `qdjj-solver spectrum`
+
+Probe spectrum into the continuum from twisted baths (QP backend).
+
+| Argument | Values | Default | Meaning |
+|---|---|---|---|
+| `configuration` | path | required | JSON calculation file with a twisted-grid bath and a spectrum block |
+| `--output` | path | required | Path of the output JSON spectrum file |
+
 ## `qpsolver`
 
 Variational QP expansions for superconducting impurities. Module: `qdjj_solver.qp_solver.cli`.

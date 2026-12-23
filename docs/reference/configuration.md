@@ -10,7 +10,7 @@ for solver settings, and [results](results.md) for the structure of result objec
 
 Implementation: `src/qdjj_solver/common/io.py: validate_config; src/qdjj_solver/cli.py`.
 
-The unified CLI reads one JSON object. Unknown keys are rejected, with their location included in the error message. Version 1 describes static calculations; use Python to construct periodic Hamiltonians and calculate spectra.
+The unified CLI reads one JSON object. Unknown keys are rejected, with their location included in the error message. Version 1 describes static calculations and static spectra into the continuum; use Python to construct periodic Hamiltonians and calculate their spectra.
 
 ### `format_version`
 
@@ -40,6 +40,10 @@ Nonnegative integer or null. Omitted means 2 for QP CLI, null for DMRG. DMRG req
 
 Object containing exactly the selected backend's SolverOptions keys. Omitted fields use that backend's defaults. Unknown or backend-incompatible settings fail.
 
+### `spectrum`
+
+Optional continuum-spectrum block, read only by the spectrum command; see 'Continuum spectrum block'. The solve command ignores it.
+
 ## Reference model
 
 Implementation: `src/qdjj_solver/common/io.py: model_from_config`.
@@ -62,11 +66,15 @@ Used as bath for reference models and as each model.reservoirs element for gener
 
 ### `kind`
 
-'cosh-grid' (default), 'surrogate', 'chain-expansion' or 'discrete'.
+'cosh-grid' (default), 'twisted-grid', 'surrogate', 'chain-expansion' or 'discrete'.
 
 ### `cosh-grid`
 
 Arguments of cosh_grid: pairs is required; delta and bandwidth have constructor defaults.
+
+### `twisted-grid`
+
+Arguments of twisted_grid: pairs is required; twist defaults to 1/2, and scale, window and tail_nodes follow the constructor reference. The spectrum command sets the twist itself and rejects an explicit one.
 
 ### `surrogate`
 
@@ -83,6 +91,72 @@ Arguments of DiscreteBath: xi and weights are required equal-length nonempty arr
 ### `metadata`
 
 Optional string-keyed object for constructors that accept it, notably an explicit discrete bath. Check the selected constructor's supported keywords.
+
+## Continuum spectrum block
+
+Implementation: `src/qdjj_solver/common/io.py: spectrum_from_config, twisted_model_factory; src/qdjj_solver/cli.py: spectrum_main`.
+
+The spectrum command evaluates a probe spectrum from a discrete initial state into the continuum by averaging a twisted-bath family (twisted_transitions or twisted_resolvent). Every bath of kind 'twisted-grid' (the reference-model bath or model.reservoirs entries) is twisted; Hamiltonian models and the DMRG backend are rejected. cutoff is the QP cutoff of the initial sector; the top-level sector is the default initial sector.
+
+### `probe`
+
+Required probe name, for example 'charge' or 'current'; see the probe reference.
+
+### `orbital`
+
+Impurity orbital of an electron probe, or null for the default.
+
+### `initial_sector`
+
+Sector object of the initial state; defaults to the top-level sector.
+
+### `final_sector`
+
+Sector object of the final states; null or omitted means the initial sector.
+
+### `final_cutoff`
+
+QP cutoff of the final sector; null or omitted selects cutoff + 1, so that a bound complex plus one outgoing QP is as accurate as the complex at the threshold.
+
+### `initial_state`
+
+Index of the initial state in its sector, default 0; a degenerate multiplet is averaged.
+
+### `omega_max`
+
+Required positive largest transition frequency; choose it several eta above grid.stop.
+
+### `twists`
+
+Number of equally spaced twists (k+1/2)/N, default 16. An even number enables the aliasing estimate.
+
+### `estimator`
+
+'flow' (default: eigenpairs with Hellmann-Feynman flow velocities; histogram and broadened spectrum) or 'lanczos' (continued fractions; broadened spectrum only).
+
+### `threshold`
+
+'auto' (default: opposite-parity ground state plus the gap), a frequency, or null. Lower poles are bound lines.
+
+### `grid`
+
+Required object with start, stop and points (at least 2): the output frequencies, also the histogram bin edges.
+
+### `eta`
+
+Lorentzian half width of the broadened output; 'auto' (default, flow only) chooses v_max ln(1/accuracy)/(2 pi N_z) for the poles in the grid.
+
+### `accuracy`
+
+Target relative aliasing error of eta='auto', between zero and one; default 1e-3.
+
+### `tolerance`
+
+Lanczos Ritz-residual tolerance in energy units, default 1e-8.
+
+### `max_steps`
+
+Largest number of Lanczos steps per initial state, default 2000.
 
 ## Multi-orbital models
 

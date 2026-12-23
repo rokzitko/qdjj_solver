@@ -254,12 +254,20 @@ and gaps depend on the discretization. Hone, Ketzmerick and Kohn analysed this g
 behaviour of Floquet spectra with dense sets of levels, and the related absence of a strict
 adiabatic limit~\cite{hone1997time,hone2009statistical}.
 
+The lifetime is recovered by averaging over a family of baths whose levels move through the
+band as a twist parameter is varied (\cref{sec:continuum-spectra}). Each crossing then sweeps
+past the bound state, and the twist-averaged spectral function of the dressed state becomes a
+Lorentzian. Its centre is the AC Stark shift and its width is the decay rate, which at weak
+drive equals the golden-rule rate~\eqref{eq:decay-golden}. \Cref{ch:ex-ionization} computes
+this rate for a gate-driven junction.
+
 \begin{caution}
 Narrow avoided crossings with continuum replicas redistribute a dressed bound
 state's weight among the discrete finite-bath states. Their positions and gaps
 depend on the discretization; in the continuum their collective effect gives a
 finite lifetime. Identify physical features by following the dressed states'
 static weights and checking stability under bath refinement (\cref{ch:ex-numerics}).
+For decay rates and spectra above a threshold, average over twisted baths instead.
 \end{caution}
 
 \section{What is observable}
