@@ -41,6 +41,8 @@ def exact(hamiltonian, sector, roots):
         selected &= np.prod(np.where(occ, hamiltonian.eta_labels, 1), axis=1) == sector.eta
     if sector.particle_number is not None:
         selected &= occ.sum(axis=1) == sector.particle_number
+    if sector.eta_charge is not None:
+        selected &= occ @ (np.array(hamiltonian.spins)*hamiltonian.eta_labels) == sector.eta_charge
     indices = np.flatnonzero(selected)
     with threadpool_limits(limits=1):
         full = dense_operator(hamiltonian.operator, n)
@@ -85,6 +87,19 @@ def test_excited_roots_against_independent_ed(group_size, order, spin_mixing, et
             dense = vectors.conj().T @ dense_operator(operator, 6) @ vectors
         assert_allclose(result.observables[name], np.diag(dense), atol=2e-8)
         assert_allclose(abs(result.matrix_elements(operator)), abs(dense), atol=2e-8)
+
+
+def test_additive_eta_charge_against_tensor_ed():
+    from qdjj_solver import cosh_grid, reference_model
+    h = reference_model(cosh_grid(1, bandwidth=5.), gamma=1.6)
+    for charge in (-1, 1):
+        sector = Sector(1, 1, eta_charge=charge)
+        expected, _ = exact(h, sector, 1)
+        result = solve(h, sector=sector, options=SolverOptions(
+            chi_max=32, mode_order=(3, 4, 0, 1, 5, 2), require_convergence=True))
+        assert_allclose(result.energies, expected, rtol=0, atol=1e-10)
+        assert result.prepared.target_charge[-1] == charge
+        assert not result.prepared.conserves_charges(create(0)*create(1)*create(4)*create(5))
 
 
 def test_parity_and_spin_changing_transitions():

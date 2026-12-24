@@ -8,7 +8,7 @@ from numpy.testing import assert_allclose
 import pytest
 
 from qdjj_solver import Sector, cosh_grid, reference_model, orbital_density_matrix
-from qdjj_solver.common.algebra import create, annihilate
+from qdjj_solver.common.algebra import create, annihilate, hermitian_pair, number
 from qdjj_solver.common.problem import Hamiltonian
 from qdjj_solver.qp_solver import CalculationCancelled, ExecutionContext, QPWorkspace, SolverOptions, solve
 from qdjj_solver.qp_solver.solver import preflight
@@ -27,7 +27,7 @@ def one_particle(matrix):
     return Hamiltonian(op, 0, (1,)*n), Sector(1, 1, particle_number=1)
 
 
-@pytest.mark.parametrize("method", ["dense", "sparse", "matrix-free", "block"])
+@pytest.mark.parametrize("method", ["dense", "sparse", "matrix-free", "block", "sparse-block"])
 def test_workspace_reuse_matches_fresh_and_preserves_snapshots(method):
     w = QPWorkspace()
     h = junction()
@@ -75,6 +75,45 @@ def test_workspace_shifted_arpack_keeps_hidden_zero_with_warm_start(method, comp
     assert result.metadata["reuse"]["projected"]
 
 
+@pytest.mark.parametrize("method", ["block", "sparse-block"])
+def test_block_warm_start_follows_the_ground_state_across_a_spin_crossing(method):
+    def model(field):
+        return reference_model(cosh_grid(1, bandwidth=5.), gamma=.4, u=3., geometry="single", field=field)
+
+    workspace = QPWorkspace()
+    options = SolverOptions(method=method)
+    sector = Sector(1, None)
+    first = workspace.solve(model(.2), 1, sector, options)
+    second = workspace.solve(model(-.2), 1, sector, options)
+    dense = solve(model(-.2), 1, sector, SolverOptions(method="dense"))
+    assert workspace.stats["warm_starts"] == 1
+    assert_allclose(second.energies, dense.energies, rtol=0, atol=1e-11)
+    assert_allclose(abs(second.overlaps(dense)), 1., atol=1e-10)
+    assert_allclose(abs(first.vectors.conj().T @ second.vectors), 0., atol=1e-9)
+
+
+@pytest.mark.parametrize("method", ["sparse", "matrix-free"])
+def test_warm_start_escapes_an_invariant_subspace(method):
+    # The initial down-spin orbital has no component on the lower, up-spin chain.
+    # Both chains have zero diagonal, so the diagonal bound cannot detect a missed root.
+    n = 6
+    spins = (1, -1)*n
+    sector = Sector(1, None, particle_number=1)
+    hopping = sum((1. if i % 2 == 0 else .5)*create(i+2)*annihilate(i) for i in range(2*n-2))
+    metadata = {"coordinates": "site and spin"}
+    h = Hamiltonian(hermitian_pair(hopping), 2*n, spins, metadata=metadata)
+    workspace = QPWorkspace()
+    isolated = Hamiltonian(-number(1), 2*n, spins, metadata=metadata)
+    first = workspace.solve(isolated, 0, sector, SolverOptions(method="dense"))
+    options = SolverOptions(method=method, ncv=4)
+    expected = -2*np.cos(np.pi/(n+1))
+    result = workspace.solve(h, 0, sector, options)
+    assert workspace.stats["warm_starts"] == 1
+    assert_allclose(result.energies, expected, rtol=0, atol=1e-11)
+    explicit = solve(h, 0, sector, options, initial=1j*first.vectors[:, 0])
+    assert_allclose(explicit.energies, expected, rtol=0, atol=1e-11)
+
+
 def test_workspace_snapshots_support_transitions_and_physical_density():
     h = junction()
     options = SolverOptions(method="dense", eigenpairs=2)
@@ -91,13 +130,14 @@ def test_workspace_snapshots_support_transitions_and_physical_density():
     assert not even.vectors.flags.writeable and not odd.vectors.flags.writeable
 
 
-def test_block_solver_keeps_exact_complex_multiplicity():
+@pytest.mark.parametrize("method", ["block", "sparse-block"])
+def test_block_solver_keeps_exact_complex_multiplicity(method):
     rng = np.random.default_rng(93)
     q, _ = np.linalg.qr(rng.normal(size=(24, 24))+1j*rng.normal(size=(24, 24)))
     expected = np.r_[[-2., -2., -2.], np.arange(21.)]
     matrix = (q*expected)@q.conj().T
     h, sector = one_particle(matrix)
-    opts = SolverOptions(method="block", eigenpairs=3, maxiter=1000)
+    opts = SolverOptions(method=method, eigenpairs=3, maxiter=1000)
     result = solve(h, 1, sector, opts)
     assert_allclose(result.energies, [-2]*3, atol=1e-9, rtol=0)
     assert_allclose(result.vectors.conj().T@result.vectors, np.eye(3), atol=1e-10)
@@ -113,10 +153,27 @@ def test_invalid_starting_blocks(initial):
         solve(h, 1, sector, SolverOptions(method="block", eigenpairs=2), initial)
 
 
-def test_block_preflight_prevents_implicit_large_dense_fallback():
+@pytest.mark.parametrize("method", ["block", "sparse-block"])
+def test_block_preflight_prevents_implicit_large_dense_fallback(method):
     h, sector = one_particle(np.diag(np.arange(24.)))
     with pytest.raises(ValueError, match=r"5\*eigenpairs"):
-        preflight(h, 1, sector, SolverOptions(method="block", eigenpairs=6))
+        preflight(h, 1, sector, SolverOptions(method=method, eigenpairs=6))
+
+
+def test_sparse_block_reuses_csr_and_respects_limits():
+    h, sector = one_particle(np.diag(np.arange(24.)))
+    workspace = QPWorkspace()
+    opts = SolverOptions(method="sparse-block")
+    plan = preflight(h, 1, sector, opts)
+    assert plan["estimated_solver_bytes"] == preflight(h, 1, sector, replace(opts, ncv=3))["estimated_solver_bytes"]
+    with pytest.raises(ValueError, match="max_nnz"):
+        solve(h, 1, sector, replace(opts, max_nnz=22))
+    first = workspace.solve(h, 1, sector, replace(opts, method="sparse"))
+    second = workspace.solve(h, 1, sector, opts)
+    assert second.metadata["reuse"]["matrix"] and second.metadata["nnz"] == 23
+    assert_allclose(second.energies, first.energies, rtol=0, atol=1e-12)
+    with pytest.raises(ValueError, match="max_nnz"):
+        workspace.solve(h, 1, sector, replace(opts, max_nnz=22))
 
 
 def test_coordinate_change_prevents_warm_start_but_keeps_structural_basis():

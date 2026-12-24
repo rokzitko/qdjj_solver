@@ -6,8 +6,7 @@ from .algebra import FermionOperator
 
 @dataclass(frozen=True)
 class Sector:
-    """Symmetry sector: fermion parity (0 even, 1 odd), twice S_z, and optionally the eta parity
-    and the particle number of the canonical modes; ``None`` leaves a quantum number unrestricted."""
+    """Symmetry sector of the canonical modes. ``None`` leaves a quantum number unrestricted."""
     parity: int = 1
     """Total fermion parity: zero is even and one is odd; it includes impurity and bath."""
     twice_sz: int | None = 1
@@ -16,6 +15,9 @@ class Sector:
     """Optional eta parity, +1 or -1; requires declared eta labels and a conserving Hamiltonian."""
     particle_number: int | None = None
     """Optional nonnegative total occupation of the chosen canonical modes, compatible with parity and spin."""
+    eta_charge: int | None = None
+    """Optional integer sum of spin times eta label over occupied modes, including the impurity.
+    Requires eta labels and term-by-term conservation; distinct from eta parity."""
 
     def __post_init__(self):
         if self.parity not in (0, 1):
@@ -33,14 +35,30 @@ class Sector:
                 raise ValueError("particle_number must be nonnegative and compatible with parity")
             if self.twice_sz is not None and abs(self.twice_sz) > self.particle_number:
                 raise ValueError("particle_number and twice_sz are incompatible")
+        if self.eta_charge is not None:
+            if (not isinstance(self.eta_charge, (int, np.integer)) or isinstance(self.eta_charge, bool)
+                    or self.eta_charge % 2 != self.parity):
+                raise ValueError("eta_charge must be an integer compatible with parity")
+            if self.particle_number is not None and abs(int(self.eta_charge)) > self.particle_number:
+                raise ValueError("particle_number and eta_charge are incompatible")
+            if self.twice_sz is not None and self.eta is not None:
+                # (2 Sz - C)/2 is the spin sum on negative-eta modes.
+                negative = (int(self.twice_sz)-int(self.eta_charge))//2
+                if (-1)**(negative % 2) != self.eta:
+                    raise ValueError("eta_charge, twice_sz and eta parity are incompatible")
 
 
 DEFAULT_SECTOR = Sector()
 
 
+def eta_charge_change(key, spins, eta_labels):
+    """Change in the additive eta charge under a canonical monomial."""
+    return sum((1 if op > 0 else -1)*spins[abs(op)-1]*eta_labels[abs(op)-1] for op in key)
+
+
 def check_operator_sector(operator, spins, eta_labels, sector):
     """Require every term of a (not necessarily Hermitian) operator to conserve a sector."""
-    if sector.eta is not None and eta_labels is None:
+    if (sector.eta is not None or sector.eta_charge is not None) and eta_labels is None:
         raise ValueError("eta reduction is not defined for this Hamiltonian")
     if sector.particle_number is not None and sector.particle_number > len(spins):
         raise ValueError("particle_number exceeds the mode count")
@@ -54,6 +72,8 @@ def check_operator_sector(operator, spins, eta_labels, sector):
         if sector.eta is not None:
             if np.prod([eta_labels[abs(op)-1] for op in key], dtype=int) != 1:
                 raise ValueError("Hamiltonian does not conserve the requested eta parity")
+        if sector.eta_charge is not None and eta_charge_change(key, spins, eta_labels):
+            raise ValueError("Hamiltonian does not conserve eta_charge")
 
 
 def check_transition(operator, spins, eta_labels, source, destination, tolerance=1e-12):
@@ -67,7 +87,7 @@ def check_transition(operator, spins, eta_labels, source, destination, tolerance
     """
     if not operator.terms:
         raise ValueError("the operator is zero")
-    if (source.eta is not None or destination.eta is not None) and eta_labels is None:
+    if eta_labels is None and any(s.eta is not None or s.eta_charge is not None for s in (source, destination)):
         raise ValueError("eta reduction is not defined for this Hamiltonian")
     scale = max(abs(v) for v in operator.terms.values())
     for key, value in operator.terms.items():
@@ -84,6 +104,9 @@ def check_transition(operator, spins, eta_labels, source, destination, tolerance
                 continue
         if source.particle_number is not None and destination.particle_number is not None:
             if source.particle_number + sum(1 if op > 0 else -1 for op in key) != destination.particle_number:
+                continue
+        if source.eta_charge is not None and destination.eta_charge is not None:
+            if source.eta_charge + eta_charge_change(key, spins, eta_labels) != destination.eta_charge:
                 continue
         return
     raise ValueError("no term of the operator connects the source sector to the destination sector")

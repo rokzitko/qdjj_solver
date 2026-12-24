@@ -17,6 +17,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from qdjj_solver import Sector
 from qdjj_solver.common.io import write_json
 from tools.benchmark_qp_convergence import VALUES, load_archive, validate_config
 
@@ -49,7 +50,8 @@ def compare_current(directory, records, baths):
             reference_differences.append(dict(id=row["id"], absolute_changes=difference,
                                               full_residual=row["residual"]))
             continue
-        if row["sector"] != old["sector"]:
+        # Older archives omit optional sector fields introduced since the run.
+        if Sector(**row["sector"]) != Sector(**old["sector"]):
             raise ValueError("verification calculation changed the QP sector")
         weight_difference = float(np.max(abs(np.array(row["qp_weights"])-old["qp_weights"])))
         if max(*difference.values(), weight_difference, row["residual"]) > 2e-9:
@@ -83,7 +85,7 @@ def analyze(directory, verification=None):
         if not matching_baths(baths[row["bath_key"]], baths[baseline["bath_key"]]):
             raise ValueError("cutoff sequence or reference changed the finite bath")
         if row["backend"] == "qp":
-            if row["sector"] != baseline["sector"] or row["residual"] > 2e-9:
+            if Sector(**row["sector"]) != Sector(**baseline["sector"]) or row["residual"] > 2e-9:
                 raise ValueError("inconsistent sector or excessive projected residual")
         elif (row["cutoff"] is not None or
               (row["origin"] == "paper" and not row["diagnostics"].get("sweep_converged")) or

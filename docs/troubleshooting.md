@@ -23,12 +23,14 @@ checked against the error messages in the code.
 | DMRG/TeNPy or HDF5 dependency missing | From the source directory, run `python -m pip install '.[dmrg]'` with the interpreter used for the calculation. |
 | The configuration or one of its sections (`model`, `bath`, `sector`, `solver`) must be an object | Use `{...}` for these objects, JSON booleans for yes/no settings and integers for sector values. Check the reported field path for typos. |
 | Hamiltonian does not conserve `S_z` | For spin-mixing terms or spin-flip drives choose `Sector(parity, twice_sz=None)`, or JSON `"twice_sz": null`. |
+| The additive eta charge changes under a Hamiltonian term | Omit `eta_charge` or set it to `None` (JSON `null`). Check eta parity separately. |
 | Fermion parity and `twice_sz` are incompatible | Even parity requires an even integer `twice_sz`; odd parity an odd one. |
 | Empty symmetry sector, or more eigenpairs requested than states | Check the quantum numbers, the QP cutoff, the included modes and the number of requested eigenstates. |
 | Invalid QP cutoff | Use `0 <= cutoff <= h.bath_modes` after model compression, or `None` (JSON `null`) for the full space. Set `cutoff` explicitly to 0 or `null` for impurity-only QP command-line inputs. |
 | Sector dimension exceeds `max_dimension` | Estimate the basis size (`qpsolver dimension`) before raising `max_dimension`; consider a converged QP cutoff or DMRG. |
 | An array needs more memory than `max_memory_gib` | The message names the array and a method or option that avoids it. Raise `max_memory_gib` only if the machine has that much free memory. |
-| Sparse matrix exceeds `max_nnz` | Dense, sparse and Schur methods build this matrix. Check both `max_nnz` and the memory-derived cap from `max_memory_gib`, or use `method="matrix-free"`, whose basis and Krylov-space limits still apply. |
+| Sparse matrix exceeds `max_nnz` | Dense, sparse, sparse-block and Schur methods build this matrix. Check both `max_nnz` and the memory-derived cap from `max_memory_gib`, or use `method="matrix-free"` or `method="block"`, whose basis and vector limits still apply. |
+| A sum of the lowest LOBPCG energies exceeds its diagonal bound | Change the starting `seed`, check the selected sector and compare with sparse ARPACK or dense diagonalization. |
 | The iterative eigensolver missed eigenvalues below the diagonal bound | ARPACK missed some of the lowest eigenvalues, even after a second spectral shift. Use `method="dense"` if the dimension allows it, or change `seed` or `ncv`, and report the case. |
 | DMRG requires `cutoff=null` | Omit the JSON cutoff or set it to `null`; the MPS bond dimension `chi_max` controls the approximation. |
 | Finite-problem convergence failed | Inspect residuals, orthonormality, energy ordering and sweep histories; increase the bond dimension, the number of sweeps or the number of initial-state trials as appropriate. |

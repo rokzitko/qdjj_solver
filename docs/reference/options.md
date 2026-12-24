@@ -15,14 +15,14 @@ choose the settings.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `method` | `str` | `"auto"` | Eigensolver: `"auto"`, `"dense"`, `"sparse"`, `"matrix-free"`, `"schur"` or `"block"`. `"auto"` diagonalizes densely up to dimension 128, uses sparse ARPACK up to 400,000 and matrix-free ARPACK above. `"block"` uses LOBPCG for several eigenstates, including degenerate multiplets. |
+| `method` | `str` | `"auto"` | Eigensolver: `"auto"`, `"dense"`, `"sparse"`, `"matrix-free"`, `"schur"`, `"block"` or `"sparse-block"`. `"auto"` diagonalizes densely up to dimension 128, uses sparse ARPACK up to 400,000 and matrix-free ARPACK above. `"block"` and `"sparse-block"` use preconditioned LOBPCG for one or more eigenstates, with matrix-free action and a stored sparse matrix, respectively. |
 | `eigenpairs` | `int` | `1` | Number of lowest eigenstates computed in the selected sector. |
-| `tolerance` | `float` | `1e-11` | Relative ARPACK eigenvalue tolerance, for the internally shifted operator H - sigma with sigma below the smallest diagonal element by an offset of order one; for `"schur"` the root-search tolerance in energy units. For `"block"`, the residual tolerance in energy units, capped at `residual_tolerance/10`. Unused by dense diagonalization. |
+| `tolerance` | `float` | `1e-11` | Relative ARPACK eigenvalue tolerance, for the internally shifted operator H - sigma with sigma below the smallest diagonal element by an offset of order one; for `"schur"` the root-search tolerance in energy units. For both LOBPCG methods, the residual tolerance in energy units, capped at `residual_tolerance/10`. Unused by dense diagonalization. |
 | `residual_tolerance` | `float` | `2e-9` | Largest accepted projected residual norm, in energy units. |
 | `maxiter` | `int` | `10000` | Maximum number of ARPACK or block-LOBPCG iterations. |
 | `ncv` | `int` | `40` | Requested Krylov-space dimension; increased as needed for the number of eigenstates and limited by the sector dimension. |
 | `max_dimension` | `int` | `5_000_000` | Largest allowed number of Fock basis states, checked before the basis is enumerated. |
-| `max_nnz` | `int` | `100_000_000` | Largest number of stored sparse-matrix entries (dense, sparse and Schur methods); the remaining `max_memory_gib` budget can lower it. |
+| `max_nnz` | `int` | `100_000_000` | Largest number of stored sparse-matrix entries (dense, sparse, sparse-block and Schur methods); the remaining `max_memory_gib` budget can lower it. |
 | `max_memory_gib` | `float` | `24.` | Limit on the estimated basis and matrix storage, in GiB; the total memory use can be larger. |
 | `threads` | `int` | `1` | Maximum number of threads used by the numerical libraries. |
 | `seed` | `int` | `1729` | Seed of the random starting vector of the iterative eigensolvers. |

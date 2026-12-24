@@ -272,12 +272,26 @@ coefficients.
 
 ## Sectors and canonical coordinates
 
-Both solvers use `Sector(parity=1, twice_sz=1, eta=None, particle_number=None)`.
+Both solvers use `Sector(parity=1, twice_sz=1, eta=None, particle_number=None, eta_charge=None)`.
 Parity is zero for even, one for odd. `twice_sz=None` retains all spin projections.
 `eta` is the product of occupied modes' assigned eta labels and is available only
 in compatible representations. `particle_number` fixes total occupation of the
 **chosen canonical modes**, when conserved. In a Bogoliubov basis this is the
 occupation of the transformed modes; physical electron number is a distinct operator.
+
+In the symmetric half-filled junction at $W=0$, the eta coordinates also give an
+additive conserved charge. With mode labels $s_i=\pm1$ (twice the spin projection)
+and $\eta_i=\pm1$, including the impurity,
+
+```math
+C=\sum_i s_i\eta_i n_i,\qquad
+\eta=\prod_i\eta_i^{n_i}=(-1)^{(2S_z-C)/2}.
+```
+
+`eta_charge` fixes $C$. At fixed $S_z$, eta parity alone fixes $C$ only modulo
+four. Both backends verify conservation term by term when this restriction is
+requested. Check which charge contains the state of interest by comparing with
+the sector with `eta_charge=None` or by resolving its charge sectors separately.
 
 Model constructors save the electron-to-canonical transformation in
 `metadata['coordinates']`.

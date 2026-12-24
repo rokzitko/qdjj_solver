@@ -177,7 +177,7 @@ def validate_config(config, *, allow_backend=True):
                                or isinstance(cutoff, bool) or cutoff < 0):
         raise ValueError("cutoff must be a nonnegative integer or null")
     sector = config.get("sector", {})
-    for name in ("parity", "twice_sz", "eta", "particle_number"):
+    for name in ("parity", "twice_sz", "eta", "particle_number", "eta_charge"):
         if name in sector and sector[name] is not None:
             if not isinstance(sector[name], (int, np.integer)) or isinstance(sector[name], bool):
                 raise ValueError(f"sector.{name} must be an integer")

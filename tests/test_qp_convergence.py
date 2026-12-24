@@ -8,7 +8,7 @@ from numpy.testing import assert_allclose
 import pytest
 from scipy.sparse import eye
 
-from qdjj_solver import DiscreteBath, Impurity, Sector, reference_model, solve
+from qdjj_solver import DiscreteBath, Impurity, Sector, cosh_grid, reference_model, solve
 from qdjj_solver.common.io import fingerprint
 from electron_oracle import electron_hamiltonian, electron_operators, sector_indices
 from examples.qp_convergence import add_spin_observables, values_from_state
@@ -95,6 +95,22 @@ def test_nested_cutoffs_spin_identity_dark_mode_control_and_zeeman_derivative():
         add_spin_observables(compressed)
 
 
+@pytest.mark.parametrize("gamma", [0., .4, .8, 1.2, 1.6])
+def test_sparse_block_and_charge_selection_against_unrestricted_doublet(gamma):
+    h = reference_model(cosh_grid(2), gamma=gamma)
+    for cutoff in (1, 2, 3, 4, None):
+        original = solve(h, cutoff, Sector(1, 1, 1), {"method": "dense"})
+        reduced = solve(h, cutoff, Sector(1, 1, 1, eta_charge=1), {"method": "sparse-block"})
+        assert reduced.metadata["method"] == "sparse-block"
+        assert reduced.metadata["nnz"] is not None
+        assert reduced.residuals[0] < 2e-10
+        assert_allclose(reduced.energies, original.energies, rtol=0, atol=1e-12)
+        assert_allclose(abs(reduced.overlaps(original)), 1., rtol=0, atol=1e-12)
+        assert_allclose(reduced.qp_weights, original.qp_weights, rtol=0, atol=1e-10)
+        for name in original.observables:
+            assert_allclose(reduced.observables[name], original.observables[name], rtol=0, atol=1e-9)
+
+
 def test_decoupled_dot_analytic_limit():
     bath = DiscreteBath([-1., 1.], [.3, .3], bandwidth=5.)
     h = reference_model(bath, u=2., gamma=0., compress=False)
@@ -131,6 +147,17 @@ def test_reviewed_archive_observable_resolution_and_current_solver_checks(tmp_pa
         # ignoring LF/CRLF conversion performed by Git on Windows.
         assert (tmp_path/name).read_text(encoding="utf-8") == checked_out.read_text(encoding="utf-8")
     assert manifest["input"] == bench.read_json(ARCHIVE/"input.json")
+
+
+def test_current_checks_accept_default_but_reject_different_charge(tmp_path):
+    manifest, baths, records = bench.load_archive(ARCHIVE/"current")
+    records[0]["sector"]["eta_charge"] = None
+    bench.save_archive(tmp_path, manifest, baths, records)
+    assert analyze(ARCHIVE, tmp_path) == bench.read_json(ARCHIVE/"summary.json")
+    records[0]["sector"]["eta_charge"] = 1
+    bench.save_archive(tmp_path, manifest, baths, records)
+    with pytest.raises(ValueError, match="changed the QP sector"):
+        analyze(ARCHIVE, tmp_path)
 
 
 @pytest.mark.parametrize("problem", ["reference", "cutoff", "missing", "bath"])

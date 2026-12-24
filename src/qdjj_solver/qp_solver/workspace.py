@@ -13,7 +13,7 @@ from ..common.problem import Hamiltonian
 from ..common.baths import DiscreteBath
 from .basis import DEFAULT_SECTOR, FockBasis
 from .execution import ExecutionContext
-from .solver import DEFAULT_OPTIONS, ProjectedOperator, preflight, solve
+from .solver import BLOCK_METHODS, DEFAULT_OPTIONS, ProjectedOperator, preflight, solve
 
 
 def basis_key(h, cutoff, sector):
@@ -206,18 +206,18 @@ class QPWorkspace:
               initial=None, *, context=None, observables=None):
         """Return validated QP eigenstates, reusing compatible completed preparation.
 
-        Arguments follow ``qp_solver.solve``. A compatible prior result supplies
-        the starting vector or block when ``initial`` is omitted for an explicitly
-        iterative method. ``observables=None`` measures all named model operators.
+        Arguments follow ``qp_solver.solve``. With ``initial`` omitted, an explicitly
+        iterative method mixes compatible prior states with seeded random vectors.
+        ``observables=None`` measures all named model operators.
         Returned numerical arrays are read-only; reuse diagnostics are in ``metadata``.
         """
         context = context or ExecutionContext()
         builds_before = self.stats["basis_builds"]
         key, prepared = self.prepare(h, cutoff, sector, options, context)
         warm_key = (h.coordinate_fingerprint(), basis_key(h, cutoff, sector))
-        if initial is None and options.method in ("sparse", "matrix-free", "block") and warm_key in self.warm:
+        if initial is None and options.method in ("sparse", "matrix-free", *BLOCK_METHODS) and warm_key in self.warm:
             previous = self.warm[warm_key]
-            initial = previous.vectors if options.method == "block" else previous.vectors[:, 0]
+            initial = previous.vectors if options.method in BLOCK_METHODS else previous.vectors[:, 0]
             self.stats["warm_starts"] += 1
         plan = preflight(h, cutoff, sector, options, initial)
         self._ensure(plan["estimated_peak_bytes"], keep=key)

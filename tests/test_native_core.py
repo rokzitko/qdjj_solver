@@ -226,6 +226,19 @@ def test_native_random_canonical_polynomials(terms, cutoff, parity):
     assert_allclose(csc_matrix(op.sparse(1000), shape=expected.shape).toarray(), expected, rtol=0, atol=1e-14)
 
 
+@pytest.mark.parametrize("limit, dtype", [(100, np.int32), (2**31, np.int64)])
+@pytest.mark.parametrize("value", [1., 1.+2j])
+def test_native_sparse_arrays_keep_ownership_and_precision(limit, dtype, value):
+    arrays = _core.Operator(native_basis(), [value], [()]).sparse(limit)
+    gc.collect()
+    data, rows, pointers = arrays
+    assert data.dtype == np.dtype(type(value))
+    assert rows.dtype == pointers.dtype == dtype
+    assert_array_equal(data, np.full(8, value))
+    assert_array_equal(rows, np.arange(8))
+    assert_array_equal(pointers, np.arange(9))
+
+
 def test_native_sparse_duplicate_coalescing_cancellation_and_limits():
     basis = native_basis()
     strings = [(), (), (3, -1), (3, -1), (4, -2), (4, -2)]

@@ -10,7 +10,7 @@ from scipy.sparse import csc_matrix
 from scipy.sparse.linalg import ArpackNoConvergence, LinearOperator, eigsh
 
 from qdjj_solver.common.algebra import FermionOperator, annihilate, create, number
-from qdjj_solver.common.problem import Hamiltonian, Sector
+from qdjj_solver.common.problem import Hamiltonian, Sector, check_transition
 from qdjj_solver.qp_solver import basis as basis_module
 from qdjj_solver.qp_solver import solver as solver_module
 from qdjj_solver.qp_solver.basis import FockBasis, dimension
@@ -30,6 +30,9 @@ def enumerate_occupations(nimp, spins, cutoff, sector, eta=None):
             continue
         if sector.particle_number is not None and particles != sector.particle_number:
             continue
+        if sector.eta_charge is not None:
+            if sum(s*e for s, e, n in zip(spins, eta, occupied, strict=True) if n) != sector.eta_charge:
+                continue
         result[sum(n << i for i, n in enumerate(occupied))] = q
     return result
 
@@ -66,7 +69,8 @@ def test_dimensions_and_basis_against_independent_enumeration(spins, nimp):
     sectors = [Sector(0, None), Sector(1, None), Sector(0, 0), Sector(1, -1),
                Sector(0, 2, 1), Sector(0, None, -1), Sector(1, 1, -1),
                Sector(0, None, particle_number=0), Sector(0, 0, particle_number=2),
-               Sector(1, None, 1, particle_number=3), Sector(0, None, particle_number=8)]
+               Sector(1, None, 1, particle_number=3), Sector(0, None, particle_number=8),
+               Sector(0, 0, eta_charge=0), Sector(1, None, eta_charge=-3), Sector(1, 1, 1, 3, 1)]
     for cutoff, sector in itertools.product(range(len(spins) - nimp + 1), sectors):
         expected = enumerate_occupations(nimp, spins, cutoff, sector, labels)
         assert dimension(nimp, spins, np.int64(cutoff), sector, labels) == len(expected)
@@ -90,6 +94,7 @@ def test_dimensions_and_basis_against_independent_enumeration(spins, nimp):
     (0, (1, -1), 0.5, Sector(), None, "cutoff"),
     (0, (1, -1), "1", Sector(), None, "cutoff"),
     (0, (1, -1), 0, Sector(0, None, 1), None, "no diagonal eta"),
+    (0, (1, -1), 0, Sector(0, None, eta_charge=0), None, "no diagonal eta"),
     (0, (1, -1), 0, Sector(0, None, 1), (1,), "eta labels"),
     (0, (1, -1), 0, Sector(0, None), (1, 0), "eta labels"),
 ])
@@ -119,6 +124,38 @@ def test_basis_counting_disagreement_is_controlled(monkeypatch):
     monkeypatch.setattr(basis_module._core, "Basis", lambda *args: SimpleNamespace(dimension=999))
     with pytest.raises(RuntimeError, match="counting and enumeration disagree"):
         FockBasis(1, (1, -1), 1, Sector(0, None))
+
+
+def test_additive_charge_conservation_and_selection_rules():
+    for args in (dict(eta_charge=True), dict(eta_charge=0), dict(eta_charge=.5),
+                 dict(eta_charge=3, particle_number=1), dict(eta_charge=1, eta=-1)):
+        with pytest.raises(ValueError, match="eta_charge"):
+            Sector(**args)
+    spins = (1, -1, 1, -1)
+    labels = (1, -1, -1, 1)
+    # Creating four modes with s*eta=+1 conserves S_z and eta parity, but changes C by four.
+    pair = create(0)*create(1)
+    four = pair*create(2)*create(3)
+    h = Hamiltonian(four+four.dagger(), 2, spins, (1, -1, 1, -1))
+    h.check_sector(Sector(0, 0, 1))
+    vacuum = Sector(0, 0, 1, eta_charge=0)
+    with pytest.raises(ValueError, match="does not conserve eta_charge"):
+        h.check_sector(vacuum)
+    with pytest.raises(ValueError, match="eta reduction"):
+        Hamiltonian(number(0), 2, spins).check_sector(vacuum)
+    check_transition(pair, spins, labels, vacuum, Sector(0, 0, -1, eta_charge=2))
+    with pytest.raises(ValueError, match="no term"):
+        check_transition(pair, spins, labels, vacuum, Sector(0, 0, -1, eta_charge=-2))
+
+
+@pytest.mark.native
+def test_charge_reduction_keeps_order_across_word_boundary():
+    spins = (1, -1)*34
+    labels = (1, -1)*16 + (-1, 1)*18
+    full = FockBasis(2, spins, 2, Sector(1, 1, 1), labels)
+    reduced = FockBasis(2, spins, 2, Sector(1, 1, 1, eta_charge=1), labels)
+    expected = [n for n in states(full) if (n & (2**32-1)).bit_count() - (n >> 32).bit_count() == 1]
+    assert states(reduced) == expected
 
 
 @pytest.mark.native
@@ -190,7 +227,7 @@ def test_projected_operator_input_errors():
             projected.transition(np.ones(other.dimension), other, vector)
 
 
-@pytest.mark.parametrize("method", ["auto", "dense", "sparse", "matrix-free", "schur"])
+@pytest.mark.parametrize("method", ["auto", "dense", "sparse", "matrix-free", "schur", "block", "sparse-block"])
 def test_solver_options_valid_methods(method):
     assert SolverOptions(method=method).method == method
 
@@ -362,6 +399,16 @@ def test_sparse_storage_limits_without_large_allocations():
     estimate = 6 * (8 + 40 + 8 * (2 * 6 + 1 + 8))
     with pytest.raises(ValueError, match="max_nnz"):
         solve(h, sector=sector, options=SolverOptions(method="sparse", max_memory_gib=(estimate + 32) / 1024**3))
+
+
+def test_sparse_block_rejects_missed_ground_state(monkeypatch):
+    h = Hamiltonian(sum(i*number(i) for i in range(8)), 0, (1,)*8)
+    sector = Sector(1, 1, particle_number=1)
+    def excited(*args, **kwargs):
+        return np.array([1.]), np.eye(8)[:, 1:2], [0.]
+    monkeypatch.setattr(solver_module, "lobpcg", excited)
+    with pytest.raises(RuntimeError, match="diagonal bound"):
+        solve(h, 1, sector, SolverOptions(method="sparse-block"))
 
 
 @pytest.mark.native

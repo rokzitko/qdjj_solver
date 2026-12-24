@@ -9,6 +9,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -55,7 +56,8 @@ public:
 
     Basis(int nimp_, const std::vector<int>& spins_, int cutoff_, int parity_,
           int target_sz_, const std::vector<int>& eta_, int target_eta_,
-          std::size_t max_dimension_, int target_number_ = -1)
+          std::size_t max_dimension_, int target_number_ = -1,
+          std::optional<int> target_charge = std::nullopt, std::size_t expected = 0)
         : nimp(nimp_), nmodes(static_cast<int>(spins_.size())),
           nwords((nmodes + 63) / 64), cutoff(cutoff_), parity(parity_),
           target_sz(target_sz_), target_eta(target_eta_), target_number(target_number_), spins(spins_), eta(eta_),
@@ -68,10 +70,14 @@ public:
             throw std::invalid_argument("mode spin labels must be +1 or -1");
         if (target_eta != 0 && target_eta != 1 && target_eta != -1)
             throw std::invalid_argument("eta must be 0, +1 or -1");
-        if (target_eta && eta.size() != spins.size())
+        if ((target_eta || target_charge) && eta.size() != spins.size())
             throw std::invalid_argument("missing eta labels");
         for (int e : eta) if (e != 1 && e != -1)
             throw std::invalid_argument("mode eta labels must be +1 or -1");
+        if (expected > max_dimension || expected > states.max_size() / nwords)
+            throw std::length_error("basis reservation exceeds max_dimension or storage limit");
+        states.reserve(expected * nwords);
+        qp_counts.reserve(expected);
         std::vector<std::vector<int>> groups(4);
         for (int i = 0; i < nmodes; ++i)
             groups[(i < nimp ? 0 : 2) + (spins[i] == -1)].push_back(i);
@@ -80,16 +86,12 @@ public:
         std::function<void(int)> choose_group;
         std::function<void(int,int,int)> choose;
         SignalCheckpoint signals;
-        int current_qp = 0;
+        int current_qp = 0, current_eta = 1, current_charge = 0;
         choose_group = [&](int g) {
             if (g == 4) {
                 signals.poll();
-                if (target_eta) {
-                    int e = 1;
-                    for (int i = 0; i < nmodes; ++i)
-                        if ((state[i / 64] >> (i % 64)) & 1) e *= eta[i];
-                    if (e != target_eta) return;
-                }
+                if (target_eta && current_eta != target_eta) return;
+                if (target_charge && current_charge != *target_charge) return;
                 if (qp_counts.size() >= max_dimension)
                     throw std::length_error("sector dimension exceeds max_dimension");
                 states.insert(states.end(), state.begin(), state.end());
@@ -102,7 +104,12 @@ public:
             for (int j = start; j <= static_cast<int>(modes.size()) - left; ++j) {
                 int i = modes[j];
                 state[i / 64] |= Word(1) << (i % 64);
+                // Accumulate both labels without rescanning the ket or changing its order.
+                if (target_eta) current_eta *= eta[i];
+                if (target_charge) current_charge += spins[i] * eta[i];
                 choose(g, j + 1, left - 1);
+                if (target_charge) current_charge -= spins[i] * eta[i];
+                if (target_eta) current_eta *= eta[i];
                 state[i / 64] &= ~(Word(1) << (i % 64));
             }
         };
@@ -356,9 +363,24 @@ public:
         return output;
     }
 
-    py::tuple sparse(std::size_t max_nnz) const {
-        std::vector<Index> pointers(basis->size() + 1, 0), rows;
-        std::vector<Complex> values;
+    // Transfer the allocation to NumPy. The capsule keeps the moved vector alive
+    // even if the Python operator and basis are released before the arrays.
+    template<class T>
+    static py::array_t<T> owned_array(std::vector<T>&& vector) {
+        if (vector.empty()) return py::array_t<T>(0);
+        auto owner = std::make_unique<std::vector<T>>(std::move(vector));
+        py::capsule capsule(owner.get(), [](void* p) { delete static_cast<std::vector<T>*>(p); });
+        auto* storage = owner.release();
+        return py::array_t<T>(storage->size(), storage->data(), capsule);
+    }
+
+    template<class T, class I>
+    py::tuple sparse_arrays(std::size_t max_nnz) const {
+        py::array_t<I> pointers(basis->size() + 1);
+        I* ptr = pointers.mutable_data();
+        ptr[0] = 0;
+        std::vector<I> rows;
+        std::vector<T> values;
         {
             py::gil_scoped_release release;
             std::vector<Word> target(basis->nwords);
@@ -375,17 +397,22 @@ public:
                     do { v += column[i++].second; } while (i < column.size() && column[i].first == row);
                     if (v == Complex(0)) continue;
                     if (values.size() >= max_nnz) throw std::length_error("sparse matrix exceeds max_nnz; use matrix-free action");
-                    rows.push_back(row); values.push_back(v);
+                    rows.push_back(static_cast<I>(row));
+                    if constexpr (std::is_same_v<T, double>) values.push_back(v.real());
+                    else values.push_back(v);
                 }
-                pointers[col + 1] = values.size();
+                ptr[col + 1] = static_cast<I>(values.size());
             }
         }
-        py::array_t<Complex> v(values.size());
-        py::array_t<Index> r(rows.size()), p(pointers.size());
-        std::copy(values.begin(), values.end(), v.mutable_data());
-        std::copy(rows.begin(), rows.end(), r.mutable_data());
-        std::copy(pointers.begin(), pointers.end(), p.mutable_data());
-        return py::make_tuple(v, r, p);
+        return py::make_tuple(owned_array(std::move(values)), owned_array(std::move(rows)), pointers);
+    }
+
+    py::tuple sparse(std::size_t max_nnz) const {
+        // Both the row indices and the end pointer must fit in the index type.
+        if (std::max(max_nnz, basis->size()) <= std::numeric_limits<std::int32_t>::max())
+            return real ? sparse_arrays<double, std::int32_t>(max_nnz)
+                        : sparse_arrays<Complex, std::int32_t>(max_nnz);
+        return real ? sparse_arrays<double, Index>(max_nnz) : sparse_arrays<Complex, Index>(max_nnz);
     }
 };
 
@@ -394,6 +421,8 @@ PYBIND11_MODULE(_core, m) {
     py::class_<Basis, std::shared_ptr<Basis>>(m, "Basis")
         .def(py::init<int,const std::vector<int>&,int,int,int,const std::vector<int>&,int,std::size_t>())
         .def(py::init<int,const std::vector<int>&,int,int,int,const std::vector<int>&,int,std::size_t,int>())
+        .def(py::init<int,const std::vector<int>&,int,int,int,const std::vector<int>&,int,std::size_t,int,
+                      std::optional<int>,std::size_t>())
         .def_property_readonly("dimension", &Basis::size)
         .def_property_readonly("bytes", &Basis::bytes)
         .def("occupations", &Basis::occupations)

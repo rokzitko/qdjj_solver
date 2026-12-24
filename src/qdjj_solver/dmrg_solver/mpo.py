@@ -13,7 +13,7 @@ from tenpy.networks.mpo import MPOEnvironment
 from tenpy.networks.site import FermionSite, Site, SpinHalfFermionSite
 
 from ..common.io import fingerprint
-from ..common.problem import DEFAULT_SECTOR, Hamiltonian, Sector
+from ..common.problem import DEFAULT_SECTOR, Hamiltonian, Sector, eta_charge_change
 
 
 def _merge_parallel_rows(mpo, max_dense_entries=1_000_000):
@@ -120,6 +120,9 @@ def _site(modes, hamiltonian, sector, chinfo):
                               for n, m in zip(occ, modes, strict=True)) % 2)
         if sector.particle_number is not None:
             charge.append(sum(occ))
+        if sector.eta_charge is not None:
+            charge.append(sum(n*hamiltonian.spins[m]*hamiltonian.eta_labels[m]
+                              for n, m in zip(occ, modes, strict=True)))
         charges.append(charge)
     leg = npc.LegCharge.from_qflat(chinfo, charges)
     site = Site(leg, labels, sort_charge=True,
@@ -220,6 +223,9 @@ class PreparedModel:
             if self.sector.eta is not None:
                 if np.prod([self.hamiltonian.eta_labels[abs(op)-1] for op in key], dtype=int) != 1:
                     return False
+            if self.sector.eta_charge is not None and eta_charge_change(
+                    key, self.hamiltonian.spins, self.hamiltonian.eta_labels):
+                return False
         return True
 
     def matrix_elements(self, operator, bras, kets):
@@ -269,6 +275,10 @@ def prepare(hamiltonian, sector=DEFAULT_SECTOR, *, group_size=2, mode_order=None
         mods.append(1)
         names.append("particle_number")
         target.append(sector.particle_number)
+    if sector.eta_charge is not None:
+        mods.append(1)
+        names.append("eta_charge")
+        target.append(sector.eta_charge)
     chinfo = npc.ChargeInfo(mods, names)
     sites = [_site(group, hamiltonian, sector, chinfo) for group in groups]
     lattice = TrivialLattice(sites, bc="open", bc_MPS="finite")

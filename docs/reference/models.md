@@ -472,6 +472,12 @@ Type: `int | None`. Default: `None`.
 
 Optional nonnegative total occupation of the chosen canonical modes, compatible with parity and spin.
 
+### `eta_charge`
+
+Type: `int | None`. Default: `None`.
+
+Optional integer sum of spin times eta label over occupied modes, including the impurity. Requires eta labels and term-by-term conservation; distinct from eta parity.
+
 ## Cosine component fields
 
 `qdjj_solver.Harmonic`; source: `src/qdjj_solver/common/floquet.py`.

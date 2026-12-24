@@ -10,7 +10,7 @@ format_version = "Integer 1; omitted means 1. Booleans and other versions are re
 backend = "'qp' or 'dmrg'; omitted means QP in the unified CLI. --backend overrides the file. The legacy qpsolver input rejects this key."
 model = "Model object; omitted selects reference-model defaults. The kind defaults to 'reference'. See the constructor reference for every parameter."
 bath = "Reference-model reservoir object. Omitted means a cosh grid with pairs=8; an explicitly empty object lacks the required pairs argument. Other model kinds ignore this top-level field; general models specify model.reservoirs instead."
-sector = "Sector constructor keys parity, twice_sz, eta, particle_number. Omitted uses Sector(); non-null labels must be integers."
+sector = "Sector constructor keys parity, twice_sz, eta, particle_number, eta_charge. Omitted uses Sector(); non-null labels must be integers."
 cutoff = "Nonnegative integer or null. Omitted means 2 for QP CLI, null for DMRG. DMRG requires null, including after a backend override. Python solve instead defaults to None."
 solver = "Object containing exactly the selected backend's SolverOptions keys. Omitted fields use that backend's defaults. Unknown or backend-incompatible settings fail."
 spectrum = "Optional continuum-spectrum block, read only by the spectrum command; see 'Continuum spectrum block'. The solve command ignores it."

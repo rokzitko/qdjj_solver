@@ -21,8 +21,8 @@ quantum-dot Josephson junction. Those method references are distinct from the
 software citation; this implementation allows higher QP cutoffs.
 
 The basis retains all impurity configurations and at most `cutoff` occupied
-bath modes, subject to parity, spin, eta, and optional particle-number
-constraints. Integer cutoffs must satisfy `0 <= cutoff <= h.bath_modes`, counting
+bath modes, subject to the selected [symmetry constraints](models.md#sectors-and-canonical-coordinates).
+Integer cutoffs must satisfy `0 <= cutoff <= h.bath_modes`, counting
 the modes remaining after any model compression. `cutoff=None` includes every
 configuration of that finite bath; oversized integers are not clamped.
 The Hilbert-space dimension is calculated exactly before constructing the basis,
@@ -81,13 +81,20 @@ These checks validate the returned span. Establish the multiplicities of degener
 levels with dense or additional symmetry-resolved calculations, since single-start
 iterative diagonalization can miss a repeated eigenvalue.
 
-`method="block"` uses the locally optimal block preconditioned conjugate-gradient
-method (LOBPCG). It evolves several trial vectors together, allowing independent
-vectors of an exactly degenerate multiplet to be retained. Block iterations
+`method="block"` and `method="sparse-block"` use the locally optimal block
+preconditioned conjugate-gradient method (LOBPCG). The former applies the operator
+directly; the latter assembles a sparse matrix once and reuses it at each iteration.
+Both divide the residual component $i$ by $\max(1,\lvert H_{ii}\rvert)$ in the
+input energy units. This can accelerate a single low-energy eigenpair when bath
+energies span a wide range. Several trial vectors can also retain independent
+members of an exactly degenerate multiplet. Block iterations
 require dimension at least five times `eigenpairs`; requests for nearly the
 whole spectrum follow the dense fallback described in the option reference.
 The starting block uses `seed` and may include supplied columns. Its tolerance
 is an absolute residual norm in energy units, capped at `residual_tolerance/10`.
+`ncv` applies only to ARPACK. Both block methods check the diagonal bound and
+the residual using the native operator action. Inspect `metadata["block_warnings"]`
+for warnings from the iteration.
 Validate the resulting multiplet against a dense or symmetry-resolved reference.
 
 For small prepared problems, `QPWorkspace.count_below` counts states independently

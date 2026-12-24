@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "qdjj-solver"
-version = "0.3.0"
+version = "0.5.0"
 description = "QP-expansion and DMRG solvers for superconducting quantum impurities"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -128,7 +128,7 @@ sdist.include = [
   "NRG_comparisons/test4/output/comparisons.csv",
   "NRG_comparisons/test4/output/z_averages.csv",
 ]
-sdist.exclude = ["build", "dist", ".venv", ".pytest_cache", ".ruff_cache", ".hypothesis", ".coverage*", "reports", "runs", "results", "APPLICATIONS.md", "ROADMAP.md", "DEVELOPMENT_PHILOSOPHY.md", "session-*.md", "*.session.json", "applications/*/runs", "large_Gamma/runs", "NRG_comparisons", "**/__pycache__"]
+sdist.exclude = ["build", "dist", ".venv", ".pytest_cache", ".ruff_cache", ".hypothesis", ".coverage*", "reports", "runs", "results", "APPLICATIONS.md", "ROADMAP.md", "DEVELOPMENT_PHILOSOPHY.md", "session-*.md", "*.session.json", "applications/*/runs", "large_Gamma/runs", "convergence", "NRG_comparisons", "**/__pycache__"]
 
 [tool.cibuildwheel]
 build = "cp311-* cp312-* cp313-* cp314-*"

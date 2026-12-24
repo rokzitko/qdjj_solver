@@ -30,7 +30,7 @@ Reference-model reservoir object. Omitted means a cosh grid with pairs=8; an exp
 
 ### `sector`
 
-Sector constructor keys parity, twice_sz, eta, particle_number. Omitted uses Sector(); non-null labels must be integers.
+Sector constructor keys parity, twice_sz, eta, particle_number, eta_charge. Omitted uses Sector(); non-null labels must be integers.
 
 ### `cutoff`
 

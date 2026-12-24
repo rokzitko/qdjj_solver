@@ -35,6 +35,11 @@ symptom = "Hamiltonian does not conserve `S_z`"
 remedy = "For spin-mixing terms or spin-flip drives choose `Sector(parity, twice_sz=None)`, or JSON `\"twice_sz\": null`."
 
 [[section.entry]]
+message = "Hamiltonian does not conserve eta_charge"
+symptom = "The additive eta charge changes under a Hamiltonian term"
+remedy = "Omit `eta_charge` or set it to `None` (JSON `null`). Check eta parity separately."
+
+[[section.entry]]
 message = "fermion parity and twice_sz are incompatible"
 symptom = "Fermion parity and `twice_sz` are incompatible"
 remedy = "Even parity requires an even integer `twice_sz`; odd parity an odd one."
@@ -62,7 +67,12 @@ remedy = "The message names the array and a method or option that avoids it. Rai
 [[section.entry]]
 message = "sparse matrix exceeds max_nnz"
 symptom = "Sparse matrix exceeds `max_nnz`"
-remedy = "Dense, sparse and Schur methods build this matrix. Check both `max_nnz` and the memory-derived cap from `max_memory_gib`, or use `method=\"matrix-free\"`, whose basis and Krylov-space limits still apply."
+remedy = "Dense, sparse, sparse-block and Schur methods build this matrix. Check both `max_nnz` and the memory-derived cap from `max_memory_gib`, or use `method=\"matrix-free\"` or `method=\"block\"`, whose basis and vector limits still apply."
+
+[[section.entry]]
+message = "LOBPCG missed eigenvalues below the diagonal bound"
+symptom = "A sum of the lowest LOBPCG energies exceeds its diagonal bound"
+remedy = "Change the starting `seed`, check the selected sector and compare with sparse ARPACK or dense diagonalization."
 
 [[section.entry]]
 message = "the iterative eigensolver missed eigenvalues below the diagonal bound"

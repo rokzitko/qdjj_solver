@@ -146,6 +146,15 @@ depend on the parameters: the eta representation exists only at $\eps=0$, and th
 compressed modes depend on $\phi$. They are therefore switched off for driven calculations
 (\cref{sec:fixed-coordinates}).
 
+For the symmetric half-filled junction at $W=0$, the eta basis also gives
+an additive conserved charge $C=\sum_i s_i\eta_i n_i$. Here $s_i=\pm1$ is twice
+the spin projection and $\eta_i=\pm1$ the eta label of canonical mode $i$,
+including the dot. Hopping connects modes with equal $s_i\eta_i$; pair creation
+adds opposite charges. The eta parity is $(-1)^{(2S_z-C)/2}$, since the exponent
+is the spin-label sum over occupied negative-eta modes. At fixed $S_z$ one can
+therefore split an eta-parity sector further by specifying \code{eta_charge}.
+Compare the allowed charges when identifying the lowest state.
+
 \section{The quasiparticle expansion}\label{sec:qp}
 
 The Fock space of the finite model is spanned by occupation-number states of all impurity
@@ -201,12 +210,15 @@ number distribution \code{qp_weights} and the expectation values of all model
 observables. The eigensolver (dense, sparse Lanczos or matrix-free) is chosen automatically
 according to the dimension. \code{ProjectedOperator(op, basis)} applies an arbitrary operator
 in the same Fock basis, also between different sectors.
-The explicit \code{method="block"} uses locally optimal block preconditioned
-conjugate gradients (LOBPCG), evolving several trial vectors together
-to retain degenerate multiplets; compare the complete subspace with a dense or
+The explicit \code{method="block"} (matrix-free) and \code{method="sparse-block"}
+(stored sparse matrix) use locally optimal block preconditioned conjugate
+gradients (LOBPCG) for one or more eigenstates. Evolving several trial vectors
+together can retain degenerate multiplets; compare the complete subspace with a dense or
 symmetry-resolved reference. \code{QPWorkspace} reuses compatible preparation
-without changing the finite Hamiltonian or its QP projection. For small problems,
-its independent state count uses a full dense spectrum or Hermitian LDL factorization
+without changing the finite Hamiltonian or its QP projection. Iterative solvers
+mix a seeded random component into each supplied or reused vector. At a level
+crossing the old ground state can otherwise remain an exact excited state
+with zero residual. For small problems, the workspace uses a full dense spectrum or Hermitian LDL factorization
 to check how many states lie below a specified energy boundary.
 \par\smallskip\usermanual{docs/interfaces.md}.
 \end{incode}

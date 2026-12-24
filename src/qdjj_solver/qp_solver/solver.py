@@ -21,6 +21,9 @@ from .basis import DEFAULT_SECTOR, FockBasis, dimension
 from .execution import ExecutionContext
 
 
+BLOCK_METHODS = ("block", "sparse-block")
+
+
 class ProjectedOperator:
     """A ``FermionOperator`` acting within a QP Fock basis, or from it into another compatible basis.
 
@@ -58,8 +61,6 @@ class ProjectedOperator:
     def sparse_matrix(self, max_nnz=100_000_000):
         """The operator as a sparse CSR matrix with at most ``max_nnz`` stored entries."""
         data, indices, indptr = self.core.sparse(int(max_nnz))
-        if self.core.real:
-            data = data.real.copy()
         return csc_matrix((data, indices, indptr), shape=self.shape).tocsr()
 
     def expectation(self, bra, ket=None):
@@ -96,15 +97,17 @@ class SolverOptions:
     """Numerical settings of the QP solver; energies and tolerances share the Hamiltonian's units."""
 
     method: str = "auto"
-    """Eigensolver: ``"auto"``, ``"dense"``, ``"sparse"``, ``"matrix-free"``, ``"schur"`` or ``"block"``. ``"auto"``
+    """Eigensolver: ``"auto"``, ``"dense"``, ``"sparse"``, ``"matrix-free"``, ``"schur"``, ``"block"`` or
+    ``"sparse-block"``. ``"auto"``
     diagonalizes densely up to dimension 128, uses sparse ARPACK up to 400,000 and matrix-free ARPACK
-    above. ``"block"`` uses LOBPCG for several eigenstates, including degenerate multiplets."""
+    above. ``"block"`` and ``"sparse-block"`` use preconditioned LOBPCG for one or more eigenstates,
+    with matrix-free action and a stored sparse matrix, respectively."""
     eigenpairs: int = 1
     """Number of lowest eigenstates computed in the selected sector."""
     tolerance: float = 1e-11
     """Relative ARPACK eigenvalue tolerance, for the internally shifted operator H - sigma with sigma
     below the smallest diagonal element by an offset of order one; for ``"schur"`` the root-search
-    tolerance in energy units. For ``"block"``, the residual tolerance in energy units, capped at
+    tolerance in energy units. For both LOBPCG methods, the residual tolerance in energy units, capped at
     ``residual_tolerance/10``. Unused by dense diagonalization."""
     residual_tolerance: float = 2e-9
     """Largest accepted projected residual norm, in energy units."""
@@ -116,7 +119,7 @@ class SolverOptions:
     max_dimension: int = 5_000_000
     """Largest allowed number of Fock basis states, checked before the basis is enumerated."""
     max_nnz: int = 100_000_000
-    """Largest number of stored sparse-matrix entries (dense, sparse and Schur methods); the remaining
+    """Largest number of stored sparse-matrix entries (dense, sparse, sparse-block and Schur methods); the remaining
     ``max_memory_gib`` budget can lower it."""
     max_memory_gib: float = 24.
     """Limit on the estimated basis and matrix storage, in GiB; the total memory use can be larger."""
@@ -126,8 +129,8 @@ class SolverOptions:
     """Seed of the random starting vector of the iterative eigensolvers."""
 
     def __post_init__(self):
-        if self.method not in ("auto", "dense", "sparse", "matrix-free", "schur", "block"):
-            raise ValueError("method must be auto, dense, sparse, matrix-free, schur or block")
+        if self.method not in ("auto", "dense", "sparse", "matrix-free", "schur", *BLOCK_METHODS):
+            raise ValueError("method must be auto, dense, sparse, matrix-free, schur, block or sparse-block")
         for name in ("eigenpairs", "maxiter", "ncv", "max_dimension", "max_nnz", "threads"):
             value = getattr(self, name)
             if not isinstance(value, int) or value <= 0:
@@ -209,6 +212,31 @@ def _check_coordinates(bra, ket):
 DEFAULT_OPTIONS = SolverOptions()
 
 
+def _starting_vectors(dim, columns, is_real, seed, initial, *, block):
+    """Keep support outside any invariant subspace of the supplied trial states."""
+    rng = np.random.default_rng(seed)
+    trial = rng.normal(size=(dim, columns))
+    if not is_real:
+        trial = trial + 1j*rng.normal(size=trial.shape)
+    if initial is not None:
+        supplied = np.asarray(initial, dtype=trial.dtype)
+        if supplied.ndim == 1:
+            supplied = supplied[:, None]
+        elif not block:
+            raise ValueError("invalid starting vector")
+        if (supplied.ndim != 2 or supplied.shape[0] != dim or
+                not np.all(np.isfinite(supplied)) or np.linalg.norm(supplied) == 0):
+            raise ValueError("invalid starting block" if block else "invalid starting vector")
+        # A previous root can become an exact excited state across a crossing.
+        # Mix in independent noise of relative norm 0.1, irrespective of input scale.
+        for j, vector in enumerate(supplied[:, :columns].T):
+            norm = np.linalg.norm(vector)
+            if norm:
+                trial[:, j] *= .1/np.linalg.norm(trial[:, j])
+                trial[:, j] += vector/norm
+    return trial if block else trial[:, 0]
+
+
 def _refine_ritz_subspace(projected, vectors):
     """Orthonormal Ritz states in ARPACK's retained subspace.
 
@@ -246,7 +274,7 @@ def _within_diagonal_bound(energies, diagonal, tolerance):
     A larger sum of Ritz values means that the iterative solver missed eigenvalues.
     """
     count = len(energies)
-    bound = np.cumsum(np.sort(diagonal)[:count])
+    bound = np.array([diagonal.min()]) if count == 1 else np.cumsum(np.sort(diagonal)[:count])
     slack = tolerance*np.arange(1, count + 1) + 1e-12*np.maximum(1., abs(bound))
     return bool(np.all(np.cumsum(np.sort(energies)) <= bound + slack))
 
@@ -345,9 +373,13 @@ def preflight(hamiltonian, cutoff=None, sector=DEFAULT_SECTOR, options=DEFAULT_O
                and (initial is None or not np.iscomplexobj(initial)))
     itemsize = 8 if is_real else 16
     ncv = min(dim, max(options.ncv, 2*k + 2))
-    estimate = dim * (8*((len(hamiltonian.spins)+63)//64) + 40 + itemsize*(2*ncv + k + 8))
-    if options.method == "block":
-        estimate += dim * itemsize * 12*k + 12*(3*k)**2*itemsize
+    basis_bytes = dim * (8*((len(hamiltonian.spins)+63)//64) + 40)
+    if options.method in BLOCK_METHODS:
+        # LOBPCG stores trial, residual and search blocks, their images, active
+        # subsets and QR/Ritz temporaries. It has no ARPACK Krylov space.
+        estimate = basis_bytes + dim*(16 + itemsize*(24*k + 8)) + 12*(3*k)**2*itemsize
+    else:
+        estimate = basis_bytes + dim*itemsize*(2*ncv + k + 8)
     if options.method == "schur":
         low_dim = dimension(hamiltonian.nimp, hamiltonian.spins, 1, sector, hamiltonian.eta_labels)
         # Reserve the dense low-QP block and elimination/eigensolver workspaces.
@@ -360,7 +392,7 @@ def preflight(hamiltonian, cutoff=None, sector=DEFAULT_SECTOR, options=DEFAULT_O
         method = "dense" if dim <= 128 else ("sparse" if dim <= 400_000 else "matrix-free")
     if dim <= k + 1:
         method = "dense"
-    if method == "block" and dim < 5*k:
+    if method in BLOCK_METHODS and dim < 5*k:
         raise ValueError("block eigensolver requires dimension >= 5*eigenpairs; use dense explicitly")
     dense_bytes = dim*dim*itemsize*4 if method == "dense" else 0
     if dense_bytes > options.max_memory_gib*1024**3:
@@ -380,6 +412,8 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
     returned energies and residuals refer to H as given. The ARPACK eigensolvers
     internally work with H - sigma (sigma is recorded as ``metadata["spectral_shift"]``)
     and check their results against the diagonal (Ky Fan) bound.
+    Iterative methods mix a seeded random component into each supplied starting
+    vector to retain access to other invariant subspaces of the selected sector.
 
     Use ``QPWorkspace.solve`` for prepared execution and ``context`` for cooperative
     progress and cancellation. ``observables=None`` measures all named operators;
@@ -418,13 +452,18 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
         reuse["projected"] = True
     matrix = None
     context.checkpoint("hamiltonian", method=method)
-    if method in ("dense", "sparse", "schur"):
-        matrix_key = (method, is_real)
+    if method in ("dense", "sparse", "schur", "sparse-block"):
+        matrix_key = ("dense" if method == "dense" else "csr", is_real)
         matrix = None if _prepared is None else _prepared.matrices.get(matrix_key)
+        # Budget for vector growth and CSC -> CSR conversion, including the
+        # pointer arrays. Wider indices can require a downcast copy in SciPy.
+        wide = max(dim, options.max_nnz) > np.iinfo(np.int32).max
+        index_bytes = 8 if wide else 4
+        copies = 4 if wide else 3
+        remaining = options.max_memory_gib*1024**3 - estimate - copies*(dim+1)*index_bytes
+        entry_bytes = copies*(plan["itemsize"]+index_bytes)
+        allowed_nnz = min(options.max_nnz, int(max(0, remaining)//entry_bytes))
         if matrix is None:
-            # Native vector growth, exported arrays, and CSC/CSR conversion can
-            # coexist. Reserve more than the final matrix's bytes per entry.
-            allowed_nnz = min(options.max_nnz, int(max(0, options.max_memory_gib*1024**3 - estimate)//96))
             matrix = projected.sparse_matrix(allowed_nnz)
             if not is_real:
                 matrix = matrix.astype(complex, copy=False)
@@ -434,6 +473,8 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
             if _prepared is not None:
                 _prepared.matrices[matrix_key] = matrix
         else:
+            if method != "dense" and matrix.nnz > options.max_nnz:
+                raise ValueError("cached sparse matrix exceeds max_nnz")
             reuse["matrix"] = True
     else:
         actions = 0
@@ -461,25 +502,14 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
             energies, vectors = energies[:k], vectors[:, :k]
         elif method == "schur":
             energies, vectors, extra = _two_qp_schur(matrix, basis, options.tolerance)
-        elif method == "block":
-            rng = np.random.default_rng(options.seed)
-            block = rng.normal(size=(dim, k))
-            if not is_real:
-                block = block + 1j*rng.normal(size=(dim, k))
-            if initial is not None:
-                supplied = np.asarray(initial)
-                if supplied.ndim == 1:
-                    supplied = supplied[:, None]
-                if (supplied.ndim != 2 or supplied.shape[0] != dim or
-                        not np.all(np.isfinite(supplied)) or np.linalg.norm(supplied) == 0):
-                    raise ValueError("invalid starting block")
-                columns = min(k, supplied.shape[1])
-                block[:, :columns] = supplied[:, :columns]
+        elif method in BLOCK_METHODS:
+            block = _starting_vectors(dim, k, is_real, options.seed, initial, block=True)
             block, _ = qr(block, mode="economic")
-            diagonal = np.maximum(abs(projected.diagonal()), 1.)
+            diagonal = projected.diagonal().real
+            scale = np.maximum(abs(diagonal), 1.)
             preconditioner = LinearOperator((dim, dim), dtype=matrix.dtype,
-                matvec=lambda x: np.asarray(x).reshape(-1)/diagonal,
-                matmat=lambda x: x/diagonal[:, None])
+                matvec=lambda x: np.asarray(x).reshape(-1)/scale,
+                matmat=lambda x: x/scale[:, None])
             with warnings.catch_warnings(record=True) as caught:
                 energies, vectors, history = lobpcg(matrix, block, M=preconditioner,
                     largest=False, tol=min(options.tolerance, options.residual_tolerance/10),
@@ -489,14 +519,7 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
             order = np.argsort(energies)
             energies, vectors = energies[order], vectors[:, order]
         else:
-            if initial is None:
-                rng = np.random.default_rng(options.seed)
-                initial = rng.normal(size=dim)
-                if not is_real:
-                    initial = initial + 1j*rng.normal(size=dim)
-            initial = np.asarray(initial, dtype=float if is_real else complex)
-            if initial.shape != (dim,) or not np.all(np.isfinite(initial)) or np.linalg.norm(initial) == 0:
-                raise ValueError("invalid starting vector")
+            initial = _starting_vectors(dim, 1, is_real, options.seed, initial, block=False)
             diagonal = np.real(projected.diagonal())
             sigma = float(diagonal.min()) - SHIFTS[0]
             ritz, vectors = _arpack(_shifted(matrix, sigma), k, initial, options, ncv)
@@ -508,7 +531,7 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
             raise RuntimeError("eigensolution has invalid dimensions")
         if not np.all(np.isfinite(energies)) or not np.all(np.isfinite(vectors)):
             raise RuntimeError("eigensolution contains non-finite energies or amplitudes")
-        if method in ("sparse", "matrix-free", "block") and k > 1:
+        if method in ("sparse", "matrix-free", *BLOCK_METHODS) and k > 1:
             energies, vectors = _refine_ritz_subspace(projected, vectors)
             extra["ritz_refinement"] = "pivoted-qr-rayleigh-ritz"
     times["diagonalization"] = perf_counter() - start
@@ -520,6 +543,8 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
                            f"residual_tolerance={options.residual_tolerance:.3e}")
     if np.linalg.norm(vectors.conj().T @ vectors - np.eye(k)) > 1e-8:
         raise RuntimeError("eigenstates are not orthonormal")
+    if method in BLOCK_METHODS and not _within_diagonal_bound(energies, diagonal, options.residual_tolerance):
+        raise RuntimeError("LOBPCG missed eigenvalues below the diagonal bound; try a different seed or method")
     if method in ("sparse", "matrix-free") and not _within_diagonal_bound(energies, diagonal,
                                                                           options.residual_tolerance):
         with threadpool_limits(limits=options.threads):

@@ -17,25 +17,27 @@ def dimension(nimp, spins, cutoff, sector, eta_labels=None):
         raise ValueError("QP cutoff must lie between zero and the bath mode count")
     if eta_labels is not None and (len(eta_labels) != len(spins) or any(e not in (-1, 1) for e in eta_labels)):
         raise ValueError("invalid eta labels")
-    if sector.eta is not None and eta_labels is None:
+    if (sector.eta is not None or sector.eta_charge is not None) and eta_labels is None:
         raise ValueError("this representation has no diagonal eta symmetry")
-    counts = {(0, 0, 0, 1, 0): 1}
+    counts = {(0, 0, 0, 1, 0, 0): 1}
     for i, spin in enumerate(spins):
         updated = counts.copy()
         dq = int(i >= nimp)
         e = eta_labels[i] if sector.eta is not None else 1
-        for (q, p, sz, eta, particles), count in counts.items():
+        dc = spin*eta_labels[i] if sector.eta_charge is not None else 0
+        for (q, p, sz, eta, particles, charge), count in counts.items():
             if q + dq > cutoff:
                 continue
             if sector.particle_number is not None and particles+1 > sector.particle_number:
                 continue
             key = (q + dq, 1 - p, sz + spin if sector.twice_sz is not None else 0, eta * e,
-                   particles+1 if sector.particle_number is not None else 0)
+                   particles+1 if sector.particle_number is not None else 0, charge+dc)
             updated[key] = updated.get(key, 0) + count
         counts = updated
-    return sum(count for (q, p, sz, eta, particles), count in counts.items()
+    return sum(count for (q, p, sz, eta, particles, charge), count in counts.items()
                if p == sector.parity and (sector.twice_sz is None or sz == sector.twice_sz)
                and (sector.eta is None or eta == sector.eta)
+               and (sector.eta_charge is None or charge == sector.eta_charge)
                and (sector.particle_number is None or particles == sector.particle_number))
 
 
@@ -60,7 +62,8 @@ class FockBasis:
                                 _core_no_sz if sector.twice_sz is None else sector.twice_sz,
                                 [] if eta_labels is None else list(eta_labels),
                                 0 if sector.eta is None else sector.eta,
-                                int(max_dimension), -1 if sector.particle_number is None else sector.particle_number)
+                                int(max_dimension), -1 if sector.particle_number is None else sector.particle_number,
+                                sector.eta_charge, self.dimension)
         if self.core.dimension != self.dimension:
             raise RuntimeError("Fock-space counting and enumeration disagree")
 

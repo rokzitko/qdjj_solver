@@ -56,7 +56,7 @@ the citations in [references](references.md#software-citation) and
 [`qdjj_solver.bib`](qdjj_solver.bib), then check the declarations locally:
 
 ```sh
-python -B tools/check_release.py --tag v0.3.0
+python -B tools/check_release.py --tag v0.5.0
 ```
 
 Use the all-versions Zenodo DOI until the new version-specific archive is
@@ -99,7 +99,17 @@ apply to the current source-build installation instructions.
 
 ## Release notes
 
-### Unreleased
+### 0.5.0 (24 December 2026)
+
+- Sparse preconditioned LOBPCG for one or more QP eigenstates
+  (`method="sparse-block"`), with independent projected residual checks and
+  reuse of the sparse matrix in `QPWorkspace`.
+- Optional additive `Sector.eta_charge` for QP and DMRG calculations, including
+  the symmetric half-filled junction without direct interlead hopping.
+- Reduced peak storage during native sparse assembly through real-valued
+  buffers for real operators, compact indices and direct transfer to NumPy.
+
+### 0.4.0 (24 December 2026)
 
 - Spectra into the quasiparticle continuum from twisted bath families: the mirror-symmetric
   `twisted_grid` with exact spectral flow, flow-box histograms and twist-averaged resolvents

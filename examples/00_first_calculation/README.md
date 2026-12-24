@@ -101,6 +101,11 @@ solve them with `qdjj-solver solve`, as shown above.
 
 - Raise the QP `cutoff` in `qp.json` from 2 to 3 and watch the energy approach the exact
   value.
+- Set `"method": "sparse-block"` in `solver` and compare the energy and QP weights
+  with the dense result. For this symmetric junction, add `"eta_charge": 1` to
+  `sector` and check that the doublet energy is unchanged. The
+  [QP workflow](../../docs/qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory)
+  also checks the wavefunction overlap.
 - Change `phi` or `u` in all three inputs and follow the doublet energy.
 - Solve the even sector (`"parity": 0, "twice_sz": 0`) and compare its lowest energy with the
   doublet to find the ground-state parity.

@@ -29,6 +29,27 @@ basis, iterative vectors and workspace for applying operators. `max_memory_gib` 
 estimated basis and matrix storage; allow additional memory for the running process. The
 [option reference](reference/options.md#qp-solver) lists thresholds and controls.
 
+For an energy scan, the QP backend can omit named observables. The example below
+checks the additional [eta charge](models.md#sectors-and-canonical-coordinates)
+for the lowest odd state against a dense calculation at the same cutoff:
+
+```python
+from qdjj_solver.qp_solver import SolverOptions, solve as qp_solve
+
+junction = reference_model(cosh_grid(3), u=2., gamma=.4, symmetry=True, compress=True)
+odd = qp_solve(junction, 3, Sector(1, 1, 1), SolverOptions(method="dense"), observables=())
+charged = qp_solve(junction, 3, Sector(1, 1, 1, eta_charge=1),
+                   SolverOptions(method="sparse-block"), observables=())
+assert abs(odd.energies[0] - charged.energies[0]) < 1e-11
+assert abs(abs(odd.overlaps(charged)[0, 0]) - 1.) < 1e-10
+print(odd.basis.dimension, charged.basis.dimension, charged.metadata["nnz"])
+```
+
+`sparse-block` stores the projected Hamiltonian in compressed sparse row form.
+For a real matrix with 32-bit indices, the final arrays use 12 bytes per nonzero
+plus four bytes per row pointer. Assembly, basis storage and iterative vectors
+require additional memory. Use `block` for matrix-free LOBPCG.
+
 ## Refine the cutoff at fixed bath
 
 ```python
@@ -82,8 +103,12 @@ Returned numerical arrays are read-only snapshots. Clearing the workspace
 releases its caches; retained results remain valid and count towards its live
 memory. A coefficient change can reuse the enumeration, while automatic starting
 vectors require matching physical coordinates, cutoff and sector. The
-`sparse`, `matrix-free` and `block` methods use these starting states when
-explicitly selected. They retain the same residual checks as fresh solves.
+`sparse`, `matrix-free`, `block` and `sparse-block` methods use these starting states when
+explicitly selected. Each supplied or reused vector is mixed with a random
+vector of relative norm 0.1, controlled by `SolverOptions.seed`. This lets the
+iteration reach a lower state of a different symmetry after a level crossing,
+even when the previous state remains an exact eigenstate. A small residual
+alone cannot establish that all lower levels were found.
 
 `ExecutionContext` reports stages and elapsed seconds. A `cancelled` callback
 can request `CalculationCancelled` at a checkpoint; native QP loops also check

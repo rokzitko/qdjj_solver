@@ -19,6 +19,7 @@
 /NRG_comparisons/**/*.hdf5
 /NRG_comparisons/**/*.npz
 /large_Gamma/runs/
+/convergence/runs/
 .pytest_cache/
 .ruff_cache/
 .hypothesis/

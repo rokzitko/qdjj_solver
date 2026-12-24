@@ -6,17 +6,17 @@ Please identify the software version used. A ready-to-copy citation for the
 current version is:
 
 > Teodor Iličin and Rok Žitko (2026). *qdjj_solver: QP and DMRG solvers for
-> superconducting quantum impurities*, version 0.3.0. Zenodo.
+> superconducting quantum impurities*, version 0.5.0. Zenodo.
 > https://doi.org/10.5281/zenodo.23104978.
 
 For BibLaTeX:
 
 ```bibtex
-@software{qdjj_solver_030,
+@software{qdjj_solver_050,
   author    = {Iličin, Teodor and Žitko, Rok},
   title     = {{qdjj\_solver}: {QP} and {DMRG} solvers for superconducting quantum impurities},
-  version   = {0.3.0},
-  date      = {2026-10-26},
+  version   = {0.5.0},
+  date      = {2026-12-24},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.23104978},
   url       = {https://doi.org/10.5281/zenodo.23104978}
@@ -24,10 +24,10 @@ For BibLaTeX:
 ```
 
 A [BibTeX citation](qdjj_solver.bib) is also available for import into a
-paper's bibliography. Its citation key is `qdjj_solver_030`.
+paper's bibliography. Its citation key is `qdjj_solver_050`.
 
 These citations currently use the all-versions DOI. Replace it with the
-version-specific DOI once the 0.3.0 Zenodo archive is available. The earlier
+version-specific DOI once the 0.5.0 Zenodo archive is available. The earlier
 [0.2.0 archive](https://doi.org/10.5281/zenodo.23104979) retains its own DOI.
 
 [CITATION.cff](../CITATION.cff) contains the citation information in a format
