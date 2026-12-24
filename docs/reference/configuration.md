@@ -152,7 +152,7 @@ Target relative aliasing error of eta='auto', between zero and one; default 1e-3
 
 ### `tolerance`
 
-Lanczos Ritz-residual tolerance in energy units, default 1e-8.
+Tolerance for Lanczos Ritz residuals and pole shifts in energy units, default 1e-8. Convergence also requires stable weights unless the Krylov space closes.
 
 ### `max_steps`
 

@@ -5,7 +5,7 @@ from scipy.optimize import brentq
 
 import manual_common as mc
 
-# omega_max: every final state for the flow boxes; lanczos_max: Ritz values converged up to here (the
+# omega_max: final-state window for the flow boxes; lanczos_max: Ritz values converged up to here (the
 # continued fractions carry the whole sum rule in any case).
 JUNCTION = dict(pairs=3, bandwidth=10., twists=32, cutoff=2, omega_max=12., lanczos_max=3., window=(.6, 2.6), bin=.05)
 EXACT = dict(gamma=.5, level=.3, bandwidth=100., pairs=(5, 10, 20), twists=(1, 4, 16, 64))
@@ -26,7 +26,7 @@ def junction_spectra():
                   options=dict(threads=8))
     result = {}
     for probe in ("charge", "current"):
-        # omega_max above every final state: all eigenpairs (dense), so no Lorentzian tail is missing.
+        # Dense diagonalization; completeness measures the weight retained up to omega_max.
         family = twisted_transitions(factory, probe, twists=JUNCTION["twists"], dense_dimension=5000, **common)
         one = JUNCTION["twists"]//2              # a single bath of the family, z = (one + 1/2)/twists
         fractions = twisted_resolvent(factory, probe, twists=JUNCTION["twists"],
@@ -222,6 +222,8 @@ def power(value, upper=False):
 def quoted(record):
     junction, exact, decay = record["junction"], record["exact"], record["decay"]
     charge, current = junction["probes"]["charge"], junction["probes"]["current"]
+    if not (charge["converged"] and current["converged"]):
+        raise ValueError("the Lanczos fractions must converge for both probes")
 
     def error(pairs, twists):
         (row,) = [r for r in exact["errors"] if r["pairs"] == pairs and r["twists"] == twists]

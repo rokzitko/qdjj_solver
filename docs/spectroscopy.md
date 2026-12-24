@@ -58,9 +58,15 @@ verifying that the canonical coordinates remain fixed throughout the drive.
 Floquet transition frequencies include integer multiples of the drive frequency.
 `FloquetTransitions.photons` holds those harmonic indices;
 `elements`, `frequencies` and `strengths` share the documented bra/ket axes.
-`lines` merges degenerate multiplets, making the combined strength invariant under
-changes of basis within a retained degenerate subspace. It omits the same-state,
-zero-photon expectation contribution while retaining elastic harmonics.
+`lines` averages the initial populations within each degenerate multiplet and sums
+the final strengths at each physical frequency. Quasienergies can coincide modulo
+$\Omega$ while lying on different branches. Each multiplet uses the branch of its
+lowest selected state index. If state $a$ lies $r_a$ replicas above that branch,
+the photon number in `SpectralLines` is $q+r_a-r_b$ for a transition from $b$ to
+$a$. The raw table is unchanged. Within one multiplet `lines` drops the
+zero-frequency contribution and keeps elastic harmonics at nonzero multiples
+of $\Omega$. Use `merge_degenerate=False` to retain the selected states and raw
+photon numbers separately.
 
 The named probes and their physical meanings are listed in the
 [observable/probe reference](reference/observables.md). Under a parameter drive,
@@ -123,10 +129,22 @@ eta = spectrum.suggested_eta(1e-3, window=(1., 3.))
 smooth = spectrum.broadened(omega, eta)                        # twist-averaged Lorentzian
 aliasing = spectrum.aliasing_error(omega, eta)                 # from the two halves of the twist set
 fractions = twisted_resolvent(factory, "charge", initial_sector=Sector(1, 1), cutoff=1,
-                              omega_max=5., twists=16)         # Lanczos, no final eigenstates
+                              omega_max=5., twists=16)         # Lanczos continued fractions
+assert fractions.metadata["converged"]
 assert np.max(abs(fractions.spectrum(omega, eta) - smooth)) < 1e-3
 print(spectrum.thresholds.mean(), spectrum.metadata["onset_offset"], aliasing.max())
 ```
+
+Both calculations use the **connected probe image** within a single sector.
+For an isolated initial state this means applying $X-\langle i\vert X\vert i\rangle$.
+For a degenerate multiplet the entire initial subspace is removed from $X\vert i\rangle$
+before projecting into the final space. This preserves transitions in which the probe
+creates an extra QP, and adding a constant to the probe leaves all strengths unchanged.
+At unequal cutoffs both calculations also remove the elastic continuation of the
+multiplet in the final basis. It is identified by a summed squared overlap with the
+initial multiplet above one half. `totals` gives the mean squared norm after these
+projections. For transitions to a different sector, specify `final_sector`; the
+Hamiltonian must conserve its quantum numbers and the probe must connect the sectors.
 
 The two estimators check each other:
 
@@ -138,8 +156,8 @@ The two estimators check each other:
   Lorentzian spectrum of half width `eta` is averaged over the twists. Its aliasing error decays
   as $e^{-2\pi N_z\eta/v_{\max}}$. `suggested_eta(accuracy)` chooses `eta` for a target accuracy,
   and `aliasing_error` estimates the error from the even and odd halves of an equally spaced
-  twist set. `twisted_resolvent` obtains it from Lanczos continued fractions without final
-  eigenstates, so larger final sectors are affordable.
+  twist set. `twisted_resolvent` uses Lanczos continued fractions. At unequal cutoffs
+  it may need low final eigenstates to identify the elastic subspace.
 
 Choosing the parameters:
 
@@ -154,6 +172,11 @@ Choosing the parameters:
 
 Diagnostics and pitfalls:
 
+- Check `fractions.metadata["converged"]` and individual entries in `metadata["fractions"]`.
+  The Lanczos recursion stops on closure of the Krylov space or after two successive
+  checks resolve the same nonempty set of poles with small residuals and stable weights.
+  An empty window alone cannot establish convergence. Repeat with a wider window and
+  more `max_steps` to test weak or closely spaced peaks.
 - `thresholds` should vary little with the twist. A large `initial_energy_spread` in the
   metadata means that the bath is too coarse for the bound states.
 - An onset of the continuum well above `thresholds` signals a QP cutoff that is too small

@@ -35,6 +35,10 @@ spectrum the two elastic lines merge into the central line of the Mollow triplet
 transition, from $D$ into the dressed singlets, splits instead into two lines separated by
 $\delta$, each with half of the static weight: the Autler–Townes doublet.
 
+When several states have the same quasienergy modulo $\Omega$, `lines` uses a common
+branch for that multiplet. It shifts the photon numbers accordingly, so two lines
+separated by $\Omega$ stay distinct even if their raw $q$ values coincide.
+
 ## Physics manual
 
 <!-- BEGIN generated: physics-manual (tools/gen_docs.py) -->

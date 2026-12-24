@@ -86,15 +86,17 @@ The averaged measure is therefore flat. The only exception is the partial interv
 edge, which is represented by its mean and lies far from the frequencies of interest.
 
 \paragraph{Averages of resolvents.} The average of a line spectrum is an average of
-resolvents, $\bar S_X(\omega)=-\pi^{-1}\operatorname{Im}\int_0^1F(z)\,\dd z$ with
-$F(z)=\matel\phi{(\omega+\ii\eta-H(z))^{-1}}\phi$, $\phi=X\ket i$ and $\eta\to0^+$. The resolvent
+resolvents, $\bar S_X(\omega)=-\pi^{-1}\operatorname{Im}\int_0^1F(z)\,\dd z$, where
+$F(z)=\matel{\phi_i}{(\omega+E_i+\ii\eta-H(z))^{-1}}{\phi_i}$ for the connected
+image of \eqref{eq:connected-image} and $\eta\to0^+$. Average over $i$ for a degenerate
+initial multiplet. The resolvent
 depends nonlinearly on the levels, so the flat average measure alone does not make $\bar S_X$
-the continuum spectrum. Consider a Hamiltonian in which the twist enters only through the
+the continuum spectrum. Hold $E_i$ and $\ket{\phi_i}$ fixed and let the twist enter only through the
 energies $E_k(z)$ of one-quasiparticle states $\ket k$ of a discretized channel, on a lattice
 that is locally uniform in $k+z$ and in which all levels move upward,
 $\partial_zE_k>0$. For complex $z$ with $\operatorname{Im} z<0$, $\operatorname{Im} E_k(z)<0$, and the anti-Hermitian part
-of $\omega+\ii\eta-H(z)$ is bounded below by $\eta$. $F$ is then analytic and bounded,
-$\abs F\le\norm\phi^2/\eta$, in the lower half-plane. A periodic function with this property
+of $\omega+E_i+\ii\eta-H(z)$ is bounded below by $\eta$. $F$ is then analytic and bounded,
+$\abs F\le\norm{\phi_i}^2/\eta$, in the lower half-plane. A periodic function with this property
 has a Fourier series $F(z)=\sum_{n\le0}c_n\ee^{2\pi\ii nz}$, so
 \begin{equation}\label{eq:twist-limit}
   \int_0^1F(z)\,\dd z=c_0=\lim_{y\to\infty}F(x-\ii y).
@@ -108,7 +110,7 @@ single level coupled to a uniform quasicontinuum this is the result of Fano and 
 Jortner~\cite{fano1961effects,bixon1968intramolecular}: with $t=\cot\pi(s-z)$, Cauchy-distributed
 for uniform $z$, the twist average of a Lorentzian of width below the level spacing is the
 Lorentzian of the continuum. Equation~\eqref{eq:twist-limit} holds for any number of channels,
-for direct (Fano) terms in $\phi$ and for many-body final states, provided that all channels
+for direct (Fano) terms in $\phi_i$ and for many-body final states, provided that all channels
 move upward together.
 
 With the twist applied to the full axis $-D<\xi<D$, the levels of the negative branch move

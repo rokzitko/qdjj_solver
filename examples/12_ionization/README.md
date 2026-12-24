@@ -8,8 +8,7 @@ broadening the discrete lines of a finite bath:
 - the escape spectrum of a quasiparticle trapped in the doublet $D$, into the singlet $S$ plus a
   quasiparticle in the continuum, above the threshold $\omega_c=E_S+\Delta-E_D$;
 - two estimators that check each other: flow boxes from eigenpairs and their Hellmann–Feynman
-  velocities, and twist-averaged Lorentzians, also from Lanczos continued fractions without final
-  eigenstates;
+  velocities, and twist-averaged Lorentzians, also from Lanczos continued fractions;
 - the same calculation with the command-line interface;
 - a check against the exact continuum at $U=0$;
 - the decay rate of the doublet under a gate drive, against the golden rule.
@@ -31,7 +30,7 @@ bound complex plus one outgoing quasiparticle, the twist average of the resolven
 resolvent of the continuum, also for widths below the level spacing. The averaged spectrum
 
 ```math
-\bar S_X(\omega)=\int_0^1\mathrm dz\sum_f\lvert\langle f(z)\vert X\vert i(z)\rangle\rvert^2\,\delta\bigl(\omega-\omega_f(z)\bigr)
+\bar S_X(\omega)=\int_0^1\mathrm dz\sum_f W_f(z)\,\delta\bigl(\omega-\omega_f(z)\bigr)
 ```
 
 is evaluated in two ways:
@@ -46,6 +45,11 @@ is evaluated in two ways:
 
 A final state is a bound complex plus one quasiparticle. With the default `final_cutoff=cutoff+1`
 it is described as accurately as the initial state, and the continuum starts at $\omega_c$.
+The initial and final wavefunctions then come from different truncated spaces.
+For the selected doublet spin projection, the inelastic strengths are
+$W_f=\lvert\langle f\vert X-\langle X\rangle_i\vert i\rangle\rvert^2$.
+Both methods exclude the continuation of the initial state in the final basis.
+The gate probes $n_d$ and $n_d-1$ therefore give the same spectrum.
 
 Under a drive $A X\cos\Omega t$ with $\Omega>\omega_c$, the dressed doublet decays. Its
 twist-averaged spectral function is a Lorentzian whose full width at half maximum is the decay
@@ -107,10 +111,10 @@ qdjj-solver spectrum examples/12_ionization/input/spectrum.json --output spectru
 | Lorentzian half width $\eta$ from `suggested_eta(1e-3)` | `eta` | 0.1537 | 0.0798 | ±1e-06 relative |
 | Aliasing estimate (even/odd halves), relative to the peak | `aliasing` | at most 3e-02 | at most 3e-02 | upper bound |
 | Lanczos continued fractions minus eigenpair Lorentzians, relative to the peak | `lanczos` | at most 1e-04 | at most 1e-04 | upper bound |
-| Frequency of the maximum of the gate spectrum | `peak_frequency` | 1.300 | 1.205 | ±1e-06 |
-| Maximum of the twist-averaged gate spectrum | `peak` | 0.0589 | 0.0692 | ±1e-06 relative |
-| Flow-box weight above $\omega_c$ in the window $0.6<\omega<2.6$ | `continuum_weight` | 0.0821 | 0.0821 | ±1e-06 relative |
-| Smallest fraction of the sum rule in the computed lines | `completeness` | 0.9878 | 0.9861 | ±1e-06 relative |
+| Frequency of the maximum of the gate spectrum | `peak_frequency` | 1.335 | 1.215 | ±1e-06 |
+| Maximum of the twist-averaged gate spectrum | `peak` | 0.0403 | 0.0463 | ±1e-06 relative |
+| Flow-box weight above $\omega_c$ in the window $0.6<\omega<2.6$ | `continuum_weight` | 0.0607 | 0.0607 | ±1e-06 relative |
+| Smallest fraction of the sum rule in the computed lines | `completeness` | 0.9906 | 0.9892 | ±1e-06 relative |
 | `qdjj-solver spectrum` minus the Python result | `cli_difference` | at most 1e-12 | at most 1e-12 | upper bound |
 | $U=0$ threshold $\Delta-E_A$ | `exact_threshold` | 0.59799 | 0.59799 | ±1e-09 |
 | $U=0$: relative $L^1$ error of the twisted flow boxes | `exact_error` | 0.0118 | 0.0087 | ±1e-05 relative |
@@ -139,11 +143,11 @@ single-bath error.
 - **Panel (a).** A single bath ($z=0.5$, grey) broadened with the same $\eta$ has its largest peak
   at $\omega=1.77$, where the continuum has no feature. The flow boxes rise at $\omega_c$ and peak
   just above it. The twist-averaged Lorentzians ($\eta=0.080$ for 32 twists, $0.154$ for 16) are
-  the same spectrum smoothed with that $\eta$; their peak is $0.0692$ at $\omega=1.205$.
-- **Two estimators.** The Lanczos continued fractions agree with the eigenpair Lorentzians to
-  $4\times10^{-6}$ of the peak. The even/odd aliasing estimate is $1.1\%$ of the peak. It estimates the error of the
-  half-size rules and is therefore conservative for the full rule. The lines below
-  $\omega=12$ carry $98.6\%$ of the sum rule.
+  the same spectrum smoothed with that $\eta$; their peak is $0.0463$ at $\omega=1.215$.
+- **Two estimators.** For the gate probe the Lanczos continued fractions agree with the
+  eigenpair Lorentzians to $4\times10^{-6}$ of the peak. The even/odd aliasing estimate is
+  $1.6\%$ of the peak. The lines below $\omega=12$ carry at least $98.9\%$ of the
+  connected sum rule.
 - **Panel (b).** The flux probe has a sharp peak at the threshold, where the BCS density of
   states of the outgoing quasiparticle diverges; in the gate spectrum this edge is weaker.
 - **Command line.** `qdjj-solver spectrum` with `input/spectrum.json` gives exactly the same
@@ -162,6 +166,8 @@ single-bath error.
 
 - Use 8 twists. `suggested_eta` doubles to $0.30$, and the threshold of the twist-averaged
   spectrum is smeared over a wider range.
+- Replace `"charge"` by `lambda h: h.probe("charge") - 1.` in the call to `escape_spectrum`.
+  The flow boxes and both broadened spectra are unchanged.
 - Pass `final_cutoff=CUTOFF` to `twisted_transitions` in `escape_spectrum`. The odd final states
   then contain a single quasiparticle and cannot describe a correlated singlet plus an outgoing
   quasiparticle: `onset_offset` grows to $0.92$.

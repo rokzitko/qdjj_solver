@@ -79,12 +79,17 @@ is the dressed continuation of the static ground state (\code{dressed_state(0)})
 Within a degenerate multiplet the Floquet states can be unitarily rotated. Before constructing
 the line spectrum, \pkg{} therefore distributes each initial weight uniformly over its degenerate group and
 sums the strengths of degenerate final states, which makes the lines independent of the
-basis chosen inside a multiplet. Terms between states of one group at $q=0$ are expectation
-values and are omitted from the line spectrum. Terms of one group with $q\ne0$ are \emph{elastic}
-lines at $q\Omega$: the probe exchanges energy with the drive without changing the state.
-They are kept.
+basis chosen inside a multiplet. Each group uses a common quasienergy branch. If
+$\qe_\alpha=\bar\qe_A+r_\alpha\Omega$ and $\qe_\beta=\bar\qe_B+r_\beta\Omega$ for groups
+$A,B$ and integers $r_\alpha,r_\beta$, then
+\begin{equation}
+  \omega^{(q)}_{\alpha\beta}=\bar\qe_A-\bar\qe_B+q'\Omega,\qquad
+  q'=q+r_\alpha-r_\beta .
+\end{equation}
+Only strengths with the same $A,B,q'$ are combined. For $A=B$ the zero-frequency
+term is omitted. The \emph{elastic} lines at $q'\Omega$ with $q'\ne0$ are kept.
 
-Each line $l$, at frequency $\omega_l=\omega^{(q)}_{\alpha\beta}$, has the strength
+Before merging, each line $l$ at frequency $\omega_l=\omega^{(q)}_{\alpha\beta}$ has the strength
 $s_l=p_\beta\abs{X^{(q)}_{\alpha\beta}}^2$, where $p_\beta$ is the weight of the initial state.
 The lines are broadened with Lorentzian or Gaussian shapes $L$ of half width at half maximum
 $w$, which gives the spectrum $S(\omega)=\sum_ls_l\,L(\omega-\omega_l)$
@@ -189,7 +194,7 @@ equal energy would anticross through the dot, and the average would fail (\cref{
 \paragraph{Twist averaging.} For a probe $X$ and an initial state $i$, the twist-averaged
 spectrum is
 \begin{equation}\label{eq:twist-average}
-  \bar S_X(\omega)=\int_0^1\dd z\sum_f\abs{\matel{f(z)}X{i(z)}}^2\,\delta\bigl(\omega-\omega_f(z)\bigr),
+  \bar S_X(\omega)=\int_0^1\dd z\sum_f W_f(z)\,\delta\bigl(\omega-\omega_f(z)\bigr),
   \qquad \omega_f=E_f-E_i .
 \end{equation}
 For a bound complex plus one outgoing quasiparticle, the twist average of the resolvent equals
@@ -199,6 +204,23 @@ a level coupled to a quasicontinuum~\cite{fano1961effects,bixon1968intramolecula
 (\cref{app:twist}). The remaining errors come from the discretization of the bound states, the
 matrix elements and the couplings, which vary smoothly with the twist and decrease as the grid
 is refined, and from the QP cutoff.
+
+\paragraph{Connected probe.} For transitions within one sector, let $P_I$ project onto
+the initial multiplet $I$ of dimension $d$ and $P_f$ onto the final QP space. The initial
+and final cutoffs can differ. The inelastic spectrum uses
+\begin{equation}\label{eq:connected-image}
+  \ket{\phi_i}=(1-P_{\mathrm{el}})P_f(1-P_I)X\ket i,\qquad
+  W_f=\frac{1}{d}\sum_{i\in I}\abs{\braket f{\phi_i}}^2 .
+\end{equation}
+For an isolated initial state, $(1-P_I)X\ket i=(X-\matel iXi)\ket i$.
+This subtraction makes $W_f$ invariant under $X\to X+c$ even when the final
+eigenstates are not orthogonal to the embedded initial state. Applying $X$ before
+the final projection retains terms that create another bath quasiparticle.
+The elastic projector $P_{\mathrm{el}}$ removes the continuation of the initial multiplet
+in the final spectrum. It selects states with $\sum_{i\in I}\abs{\braket fi}^2>1/2$,
+diagonalizing $P_I$ within each degenerate final eigenspace. At equal cutoffs
+$P_{\mathrm{el}}=P_I$. For a different final sector the image is simply $P_fX\ket i$.
+The sum rule is the average of $\norm{\phi_i}^2$ over the initial multiplet.
 
 \paragraph{Estimators.} \code{twisted_transitions} computes the poles $\omega_f(z_k)$ and
 strengths $W_f$ at the twists $z_k=(k+\tfrac12)/N_z$. It also computes their flow velocities
@@ -224,7 +246,10 @@ The midpoint rule therefore converges exponentially~\cite{trefethen2014exponenti
 \code{suggested_eta} chooses $\eta=v_{\max}\ln(1/\alpha)/(2\pi N_z)$ for a relative accuracy
 $\alpha$. The even- and odd-numbered twists form two $N_z/2$-point rules; their difference estimates
 the error (\code{aliasing_error}). \code{twisted_resolvent} obtains the same average from Lanczos
-continued fractions started at $X\ket i$, without final eigenstates.
+continued fractions started at $\ket{\phi_i}$. Only the elastic projection can require
+final eigenstates. The recursion stops when the Krylov space closes, or when successive
+checks give a nonempty set of poles with small residuals and stable positions and weights
+in the requested window. Reaching \code{max_steps} first leaves the result unconverged.
 \end{itemize}
 
 \paragraph{The QP cutoff.} A final state is a bound complex plus an outgoing quasiparticle. At
@@ -245,7 +270,7 @@ boxes = family.density(edges, "continuum")                          # flow boxes
 omega = np.linspace(.8, 2.6, 181)
 eta = family.suggested_eta(1e-3)
 smooth, error = family.broadened(omega, eta), family.aliasing_error(omega, eta)
-fractions = twisted_resolvent(factory, "charge", **common)          # no eigenstates
+fractions = twisted_resolvent(factory, "charge", **common)
 \end{lstlisting}
 
 \paragraph{Decay of dressed states.} Under a drive $AX\cos\Omega t$, a dressed bound state
@@ -272,4 +297,3 @@ the average of these contributions converges only as the grid is refined. The DM
 no continuum spectra.
 
 \usermanual{docs/spectroscopy.md}.
-

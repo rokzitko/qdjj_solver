@@ -97,7 +97,7 @@ in the source.
 | `strengths` | `np.ndarray` | Line strengths, weighted by the initial populations. |
 | `final` | `list` | Final-state indices merged into each line (a degenerate group). |
 | `initial` | `list` | Initial-state indices that contribute to each line. |
-| `photons` | `np.ndarray` | Photon number q of each line. |
+| `photons` | `np.ndarray` | Photon number q on the common branch of each merged multiplet. |
 | `elastic` | `np.ndarray` | True for elastic lines, between states of one degenerate group at q != 0. |
 | `metadata` | `dict` | Probe, initial states, weights and merging options. |
 

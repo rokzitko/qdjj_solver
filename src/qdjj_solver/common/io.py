@@ -313,7 +313,7 @@ SPECTRUM_KEYS = {
     "grid": "output frequencies {start, stop, points}; required",
     "eta": "Lorentzian half width of the output spectrum, or ``auto`` (flow estimator only)",
     "accuracy": "target relative aliasing error of ``eta: auto`` (default 1e-3)",
-    "tolerance": "Lanczos Ritz-residual tolerance (default 1e-8)",
+    "tolerance": "Lanczos tolerance for Ritz residuals and pole shifts (default 1e-8)",
     "max_steps": "largest number of Lanczos steps per initial state (default 2000)",
 }
 

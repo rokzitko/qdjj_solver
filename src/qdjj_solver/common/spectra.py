@@ -53,6 +53,15 @@ def degenerate_groups(values, omega=None, tolerance=1e-8):
     return labels
 
 
+def _replica_groups(energies, indices, omega, tolerance):
+    """Group modulo Omega and measure each replica from the lowest-index member's branch."""
+    groups = degenerate_groups(energies, omega, tolerance)
+    order = np.argsort(indices, kind="stable")
+    _, first = np.unique(groups[order], return_index=True)
+    reference = energies[order[first]][groups]
+    return groups, np.rint((energies - reference)/omega).astype(int)
+
+
 @dataclass
 class SpectralLines:
     """Discrete lines omega_l with strengths s_l, weighted by the initial populations.
@@ -71,7 +80,7 @@ class SpectralLines:
     initial: list
     """Initial-state indices that contribute to each line."""
     photons: np.ndarray
-    """Photon number q of each line."""
+    """Photon number q on the common branch of each merged multiplet."""
     elastic: np.ndarray
     """True for elastic lines, between states of one degenerate group at q != 0."""
     metadata: dict = field(default_factory=dict)
@@ -184,8 +193,9 @@ class FloquetTransitions:
         Default: ``default_initial`` with unit weight. Merging distributes each initial
         weight uniformly over its degenerate group and sums the strengths of degenerate
         final states, which makes the lines independent of the basis chosen within
-        degenerate multiplets. Terms between states of one group at q=0 are expectation
-        values, not transitions, and are dropped. Lines weaker than ``threshold`` (default:
+        degenerate multiplets. Each group uses the branch of its lowest selected state
+        index; photon numbers are shifted accordingly before merging. Within one group
+        the zero-frequency term is dropped. Lines weaker than ``threshold`` (default:
         1e-12 of the strongest line, i.e. numerical zeros) are omitted.
         """
         if merge_degenerate and self.metadata.get("multiplet_split"):
@@ -201,18 +211,23 @@ class FloquetTransitions:
         if weights.shape != (len(positions),) or np.any(weights < 0) or not np.all(np.isfinite(weights)):
             raise ValueError("give one nonnegative finite weight per initial state")
         population = np.zeros(len(self.ket_indices))
-        ket_groups = (degenerate_groups(self.ket_quasienergies, self.omega, tolerance) if merge_degenerate
-                      else np.arange(len(self.ket_indices)))
-        bra_groups = (degenerate_groups(self.bra_quasienergies, self.omega, tolerance) if merge_degenerate
-                      else np.arange(len(self.bra_indices)))
+        if not merge_degenerate:
+            bra_groups, ket_groups = self.bra_indices, self.ket_indices
+            bra_shifts, ket_shifts = np.zeros_like(bra_groups), np.zeros_like(ket_groups)
+        elif self.same_states:
+            # Selections and their ordering can differ. Use one branch and one
+            # group label on both sides, even for disjoint parts of a multiplet.
+            groups, shifts = _replica_groups(np.r_[self.bra_quasienergies, self.ket_quasienergies],
+                                              np.r_[self.bra_indices, self.ket_indices], self.omega, tolerance)
+            n = len(self.bra_indices)
+            bra_groups, ket_groups = groups[:n], groups[n:]
+            bra_shifts, ket_shifts = shifts[:n], shifts[n:]
+        else:
+            bra_groups, bra_shifts = _replica_groups(self.bra_quasienergies, self.bra_indices, self.omega, tolerance)
+            ket_groups, ket_shifts = _replica_groups(self.ket_quasienergies, self.ket_indices, self.omega, tolerance)
         for position, weight in zip(positions, weights, strict=True):
             members = np.flatnonzero(ket_groups == ket_groups[position])
             population[members] += weight/len(members)
-        # Bra and ket from one set of states: identify their groups through the state indices.
-        identical = None
-        if self.same_states:
-            lookup = {int(state): int(g) for state, g in zip(self.bra_indices, bra_groups, strict=True)}
-            identical = np.array([lookup.get(int(state), -1) for state in self.ket_indices])
         merged = {}
         frequencies, strengths = self.frequencies, self.strengths
         for b in np.flatnonzero(population > 0):
@@ -221,14 +236,15 @@ class FloquetTransitions:
                     value = population[b]*strengths[i, a, b]
                     if value == 0:
                         continue
-                    same_group = identical is not None and identical[b] == bra_groups[a]
-                    if same_group and q == 0:
+                    # eps_a = eps_group + shift_a*Omega. Keep the physical
+                    # frequency fixed when moving both states to their group branches.
+                    photon = int(q + bra_shifts[a] - ket_shifts[b])
+                    same_group = self.same_states and ket_groups[b] == bra_groups[a]
+                    if same_group and (photon == 0 or not elastic):
                         continue
-                    if same_group and not elastic:
-                        continue
-                    key = (int(bra_groups[a]), int(ket_groups[b]), int(q))
+                    key = (int(bra_groups[a]), int(ket_groups[b]), photon)
                     entry = merged.setdefault(key, dict(strength=0., frequency=[], final=set(), initial=set(),
-                                                        elastic=bool(same_group), photons=int(q)))
+                                                        elastic=bool(same_group), photons=photon))
                     entry["strength"] += value
                     entry["frequency"].append(frequencies[i, a, b])
                     entry["final"].add(int(self.bra_indices[a]))
@@ -560,7 +576,7 @@ class TwistedResolvent:
     """Lanczos continued fractions of ``<phi|(E - H(z))^-1|phi>`` for a family of twisted baths.
 
     Entry e belongs to the twist ``twists[twist_index[e]]``; ``alphas[e]`` and
-    ``betas[e]`` are its Lanczos coefficients, started from phi = X|i> with the
+    ``betas[e]`` are its Lanczos coefficients, started from the probe image phi with the
     weighted squared norm ``norms[e]``, and frequencies are measured from its initial
     energy ``initial_energies[e]``. The twist average of the resolvent at
     omega + i*eta converges exponentially in the number of twists for eta > 0.

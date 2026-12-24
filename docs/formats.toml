@@ -54,7 +54,7 @@ threshold = "'auto' (default: opposite-parity ground state plus the gap), a freq
 grid = "Required object with start, stop and points (at least 2): the output frequencies, also the histogram bin edges."
 eta = "Lorentzian half width of the broadened output; 'auto' (default, flow only) chooses v_max ln(1/accuracy)/(2 pi N_z) for the poles in the grid."
 accuracy = "Target relative aliasing error of eta='auto', between zero and one; default 1e-3."
-tolerance = "Lanczos Ritz-residual tolerance in energy units, default 1e-8."
+tolerance = "Tolerance for Lanczos Ritz residuals and pole shifts in energy units, default 1e-8. Convergence also requires stable weights unless the Krylov space closes."
 max_steps = "Largest number of Lanczos steps per initial state, default 2000."
 
 [[configuration]]

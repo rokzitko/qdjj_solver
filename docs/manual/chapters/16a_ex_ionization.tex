@@ -25,16 +25,16 @@ $\q{ionization.final_cutoff}$. The doublet lies $E_D-E_S=\q{ionization.andreev}$
 singlet, and the threshold \eqref{eq:ionization-threshold} is at $\omega_c=\q{ionization.threshold}$.
 It varies by $\q{ionization.threshold_spread}$ over the $\q{ionization.twists}$ twists, so the
 bound states are converged in the bath. The final sector has dimension $\q{ionization.final_dimension}$
-at each twist. For the flow boxes it is diagonalized completely; the continued fractions need only
-a few hundred Lanczos steps.
+at each twist. For the flow boxes it is diagonalized completely. Both methods use the
+connected image \eqref{eq:connected-image}, so $n_d$ and $n_d-1$ give identical gate spectra.
 
 %! omega = np.linspace(.6, 2.6, 401)
 \begin{lstlisting}
 junction = reference_factory(3, u=1., gamma=.5, phi=.8, detuning=.2, bandwidth=10.)
 common = dict(initial_sector=Sector(1, 1), cutoff=2, twists=32)   # final cutoff 3
 flux = twisted_resolvent(junction, "current", omega_max=3., **common)
-spectrum = flux.spectrum(omega, eta=.08)          # Lanczos, no final eigenstates
-# All final states with their velocities, for the flow boxes:
+spectrum = flux.spectrum(omega, eta=.08)          # Lanczos continued fractions
+# Final states in the window with their velocities, for the flow boxes:
 # twisted_transitions(junction, "current", omega_max=12., dense_dimension=5000,
 #                     **common)
 \end{lstlisting}
@@ -48,12 +48,12 @@ $\q{ionization.eta_current}$ (flux) from \code{suggested_eta}, are the same spec
 with $\eta$. They follow the flow boxes where the spectrum varies slowly and smear the
 threshold. The aliasing estimate is $\q{ionization.aliasing}\%$ of the peak. It bounds the
 error of the half-size twist sets and is therefore conservative. The Lanczos continued
-fractions, which need no final eigenstates, agree with the eigenpair Lorentzians to better than
-$\q{ionization.lanczos}$ of the peak. The gate spectrum rises in a step at $\omega_c$, keeps a
-similar height up to $\omega\approx1.6$ and then decreases slowly. The flux spectrum has a sharp
+fractions agree with the eigenpair Lorentzians to better than
+$\q{ionization.lanczos}$ of the peak. The gate spectrum rises near $\omega_c$ and, after
+broadening, has two shallow maxima of nearly equal height. The flux spectrum has a sharp
 peak at the threshold, where the density of states of the outgoing quasiparticle diverges, and
 is nearly flat above it. The computed lines carry at least $\q{ionization.completeness}\%$ of the
-sum rule of each probe.
+connected sum rule of each probe.
 
 \begin{figure}[htb]
 \centering

@@ -7,13 +7,15 @@ from numpy.testing import assert_allclose
 import pytest
 from scipy.optimize import brentq
 
-from qdjj_solver import (FermionOperator, ParameterDrive, Sector, TwistedResolvent, TwistedSpectrum, retarded_hybridization_g,
-                         twist_points, twisted_grid)
+from qdjj_solver import (FermionOperator, Hamiltonian, ParameterDrive, Sector, TwistedResolvent, TwistedSpectrum,
+                         annihilate, create, hermitian_pair, number, retarded_hybridization_g, twist_points,
+                         twisted_grid)
 from qdjj_solver import cli
 from qdjj_solver.common.io import bath_from_config, spectrum_from_config, twisted_model_factory
 from qdjj_solver.common.spectra import flow_velocities
 from qdjj_solver.qp_solver import (periodic_reference_factory, reference_factory, twisted_dressed_spectrum,
                                    twisted_floquet_transitions, twisted_resolvent, twisted_transitions)
+from qdjj_solver.qp_solver.continuum import _lanczos
 
 TAU_Z = np.diag([1., -1.])
 TAU_X = np.array([[0., 1.], [1., 0.]])
@@ -257,6 +259,139 @@ def test_lanczos_resolvent_equals_the_eigenpair_resolvent():
     assert fractions.metadata["converged"]
     restored = TwistedResolvent.from_record(json.loads(json.dumps(fractions.record())))
     assert_allclose(restored.spectrum(omega, .1), fractions.spectrum(omega, .1))
+
+
+def test_connected_probe_between_different_cutoffs():
+    # The initial orbital hybridizes with the extra bath orbital only at the final cutoff.
+    # The identity cannot excite it. A probe that creates the bath particle must still work.
+    hop = create(1)*annihilate(0)
+    h = Hamiltonian(number(1) + hermitian_pair(hop), 1, (1, 1))
+    common = dict(initial_sector=Sector(1, 1), cutoff=0, twists=[.5], omega_max=3.)
+    pole = (1 + np.sqrt(5))/2
+    for probe, strength in [(FermionOperator.scalar(1.), 0.), (lambda h: 1j*hop + 2., pole/np.sqrt(5))]:
+        lines = twisted_transitions(lambda z: h, probe, threshold=None, **common)
+        fractions = twisted_resolvent(lambda z: h, probe, **common)
+        assert_allclose(lines.frequencies, [pole], atol=1e-14)
+        assert_allclose(lines.strengths, strength, atol=1e-14)
+        assert_allclose(lines.totals, strength, atol=1e-14)
+        assert_allclose(fractions.totals, strength, atol=1e-14)
+        assert_allclose(fractions.green(np.array([pole]), .01), strength/(.01j), atol=1e-11)
+
+
+def test_connected_charge_removes_the_full_initial_expectation():
+    # At cutoff zero the ground state is u=(|0>+|1>)/sqrt(2). Only u mixes with
+    # the bath; (n_0-<n_0>)u=(|0>-|1>)/sqrt(8) remains an eigenstate at E=2.
+    u = (annihilate(0) + annihilate(1))/np.sqrt(2)
+    v = (annihilate(0) - annihilate(1))/np.sqrt(2)
+    h = Hamiltonian(2*v.dagger()*v + number(2) + hermitian_pair(create(2)*u), 2, (1, 1, 1))
+    common = dict(initial_sector=Sector(1, 1), cutoff=0, twists=[.5], omega_max=3.)
+    for probe in (number(0), number(0) - .5, number(0) + 1j):
+        lines = twisted_transitions(lambda z: h, probe, threshold=None, **common)
+        fractions = twisted_resolvent(lambda z: h, probe, **common)
+        assert_allclose(lines.strengths, [0., .25], rtol=0, atol=1e-14)
+        assert_allclose(lines.totals, .25, rtol=0, atol=1e-14)
+        assert_allclose(fractions.totals, .25, rtol=0, atol=1e-14)
+        assert_allclose(fractions.green(np.array([2.]), .01), -25j, atol=1e-11)
+
+
+def test_elastic_state_can_move_past_lower_bath_levels():
+    # Two new levels lie below the continuation of |0>. The larger space also
+    # contains a degenerate spectator at its energy; only one direction is elastic.
+    pole = (1 + np.sqrt(5))/2
+    h = Hamiltonian(number(1) + hermitian_pair(create(1)*annihilate(0))
+                    - 3*number(2) - 2*number(3) + (1 - pole)*number(4), 1, (1,)*5)
+    probe = (create(1) + 1j*create(4))*annihilate(0)
+    common = dict(initial_sector=Sector(1, 1), cutoff=0, twists=[.5], omega_max=3.)
+    lines = twisted_transitions(lambda z: h, lambda h: probe, threshold=None, **common)
+    fractions = twisted_resolvent(lambda z: h, lambda h: probe, **common)
+    z = np.array([1 - pole, 0., pole]) + .01j
+    expected = 1/(z - (1 - pole)) + (pole/np.sqrt(5))/(z - pole)
+    assert_allclose(lines.resolvent(z.real, .01), expected, atol=1e-10)
+    assert_allclose(fractions.green(z.real, .01), expected, atol=1e-10)
+
+
+def test_elastic_projection_uses_the_whole_group_at_the_frequency_limit():
+    # The upper pair at 1 +/- 1e-9 mixes f with orbital 2. Only f overlaps the
+    # initial orbital 0 in this subspace (weight .64), so orbital 2 keeps unit weight.
+    b = .6*annihilate(0) + .8*annihilate(1)
+    f = .8*annihilate(0) - .6*annihilate(1)
+    splitting = .6*(number(2) - f.dagger()*f) + .8*hermitian_pair(create(2)*f)
+    h = Hamiltonian((-16/9)*b.dagger()*b + f.dagger()*f + number(2) + 1e-9*splitting, 1, (1,)*3)
+    common = dict(initial_sector=Sector(1, 1), cutoff=0, twists=[.5], omega_max=1.)
+    lines = twisted_transitions(lambda z: h, lambda h: create(2)*annihilate(0), threshold=None, **common)
+    fractions = twisted_resolvent(lambda z: h, lambda h: create(2)*annihilate(0), **common)
+    assert_allclose(lines.totals, 1., atol=1e-14)
+    assert_allclose(fractions.totals, lines.totals, atol=1e-14)
+    assert len(lines) == 2 and np.all(lines.frequencies <= 1.)
+
+
+def test_connected_subtraction_precedes_a_smaller_final_cutoff():
+    # The initial particle is mostly on the bath mode, which is absent from
+    # the final space but contributes to the initial expectation of n_bath.
+    h = Hamiltonian(number(0) + hermitian_pair(create(1)*annihilate(0)), 1, (1, 1))
+    common = dict(initial_sector=Sector(1, 1), cutoff=1, final_cutoff=0, twists=[.5], omega_max=3.)
+    lines = twisted_transitions(lambda z: h, lambda h: number(1), threshold=None, **common)
+    fractions = twisted_resolvent(lambda z: h, lambda h: number(1), **common)
+    bath = (1 + 1/np.sqrt(5))/2
+    assert_allclose(lines.strengths, bath**2*(1 - bath), atol=1e-14)
+    assert_allclose(fractions.totals, lines.strengths, atol=1e-14)
+
+
+@pytest.mark.parametrize("final_cutoff", [1, 2])
+@pytest.mark.parametrize("probe", ["charge", "spin_x"])
+def test_elastic_projection_removes_the_whole_doublet(probe, final_cutoff):
+    factory = reference_factory(1, geometry="single", u=2., gamma=0., bandwidth=5.)
+    common = dict(initial_sector=Sector(1, None), cutoff=1, final_cutoff=final_cutoff, twists=[.35],
+                  omega_max=4., options={"method": "dense"})
+    lines = twisted_transitions(factory, probe, **common)
+    fractions = twisted_resolvent(factory, probe, **common)
+    assert lines.metadata["twists"][0]["elastic_states"] == 2
+    assert np.all(lines.frequencies > 1e-8)
+    assert_allclose(lines.totals, 0., atol=1e-25)
+    assert_allclose(fractions.totals, 0., atol=1e-25)
+
+
+def test_lanczos_does_not_miss_a_pole_outside_the_first_ritz_window():
+    factory = reference_factory(3, geometry="single", gamma=.4, u=2.)
+    common = dict(initial_sector=Sector(1, 1), final_sector=Sector(0, 0), cutoff=1, twists=[.5])
+    lines = twisted_transitions(factory, "d_dn_dagger", threshold=None, omega_max=1e4, **common)
+    omega = lines.frequencies[:1]
+    assert 0 < omega[0] < .2 and lines.strengths[0] > .3
+    short = twisted_resolvent(factory, "d_dn_dagger", omega_max=.2, max_steps=11, **common)
+    assert not short.metadata["converged"]
+    fractions = twisted_resolvent(factory, "d_dn_dagger", omega_max=.2, **common)
+    assert fractions.metadata["converged"]
+    assert_allclose(fractions.green(omega, .001), lines.resolvent(omega, .001), rtol=1e-9)
+
+
+def test_lanczos_stopping_checks_weight_and_invariance_at_the_step_limit():
+    # An empty two-sided window is inconclusive until the Krylov space closes.
+    diagonal = np.arange(15.)
+    for steps in (11, 15):
+        *_, info = _lanczos(lambda v: diagonal*v, np.ones(15), lower=.25, upper=.75,
+                            max_steps=steps, tolerance=1e-8)
+        assert info["converged"] == info["invariant"] == (steps == 15)
+    # At steps 10 and 20 the isolated pole passes the energy and residual checks
+    # but its weight changes by 5.7e-8. At step 30 the weight has stabilized.
+    diagonal = 1e-7*np.r_[-20., np.arange(60.)]
+    for steps in (10, 20, 30):
+        *_, info = _lanczos(lambda v: diagonal*v, np.ones(61), upper=-1e-6,
+                            max_steps=steps, tolerance=1e-8)
+        assert info["converged"] == (steps == 30)
+        assert not info["invariant"]
+
+
+def test_resolvent_validates_the_destination_and_probe():
+    h = Hamiltonian(2*(number(0) + number(1)) + hermitian_pair(create(0)*annihilate(1)), 2, (1, -1))
+    common = dict(initial_sector=Sector(0, None), cutoff=0, twists=[.5], omega_max=3.1)
+    with pytest.raises(ValueError, match="does not conserve S_z"):
+        twisted_resolvent(lambda z: h, create(0), final_sector=Sector(1, 1), **common)
+    with pytest.raises(ValueError, match="no term"):
+        twisted_resolvent(lambda z: h, create(0), **common)
+    fractions = twisted_resolvent(lambda z: h, create(0), final_sector=Sector(1, None), **common)
+    z = np.array([1., 2., 3.]) + .01j
+    assert_allclose(fractions.green(z.real, .01), .5/(z - 1) + .5/(z - 3), atol=1e-10)
+    assert fractions.metadata["converged"]
 
 
 def test_flow_velocities_are_derivatives_of_the_frequencies():

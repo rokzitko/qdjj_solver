@@ -6,7 +6,7 @@ of the finite Hamiltonian then approximates the continuum spectrum, including
 threshold singularities and resonance widths below the level spacing.
 ``twisted_transitions`` returns the poles with their Hellmann--Feynman flow
 velocities (``TwistedSpectrum``); ``twisted_resolvent`` returns Lanczos continued
-fractions without final eigenstates (``TwistedResolvent``). The Floquet functions
+fractions of the connected probe images (``TwistedResolvent``). The Floquet functions
 apply the same construction to driven junctions.
 """
 
@@ -23,7 +23,7 @@ from ..common.algebra import FermionOperator
 from ..common.baths import twist_points, twisted_grid
 from ..common.floquet import PeriodicHamiltonian, quasienergy_distance
 from ..common.models import reference_model
-from ..common.problem import Sector
+from ..common.problem import Sector, check_transition
 from ..common.spectra import TwistedResolvent, TwistedSpectrum, degenerate_groups, flow_velocities
 from .basis import FockBasis
 from .solver import ProjectedOperator, SolverOptions, preflight, same_basis, solve
@@ -124,9 +124,13 @@ def _window_solve(h, cutoff, sector, upper, options, tolerance, dense_dimension)
                 break
             count = min(dimension - 2, 2*count)
     keep = int(np.searchsorted(result.energies, upper, "right"))
-    # Only the window enters the transitions; drop the remaining eigenvectors of a dense solution.
-    result = replace(result, energies=result.energies[:keep], vectors=np.asarray(result.vectors)[:, :keep],
-                     residuals=result.residuals[:keep], qp_weights=result.qp_weights[:keep])
+    # The elastic projector needs the full top multiplet even when only
+    # its first members lie in the requested frequency window.
+    end = keep
+    while 0 < end < len(result.energies) and result.energies[end] - result.energies[end-1] <= tolerance:
+        end += 1
+    result = replace(result, energies=result.energies[:end], vectors=np.asarray(result.vectors)[:, :end],
+                     residuals=result.residuals[:end], qp_weights=result.qp_weights[:end])
     return result, keep, dimension
 
 
@@ -149,11 +153,63 @@ def _threshold(h, energy, sector, cutoff, options):
     return float(min(energies) + gap - energy)
 
 
-def _image(operator, ket, vector, basis):
-    projected = ProjectedOperator(operator, ket.basis)
-    if same_basis(ket.basis, basis):
-        return projected.action(vector)
-    return projected.action_between(np.ascontiguousarray(vector), basis)
+def _elastic_vectors(h, basis, embedded, state, options, tolerance, final):
+    """Find the continuation of an initial multiplet at a different QP cutoff."""
+    # Additional states can move below the multiplet when the cutoff changes.
+    # Stop once no omitted direction can carry more than half the initial weight.
+    vectors = final.vectors if final is not None else np.empty((basis.dimension, 0))
+    gram = embedded.conj().T @ embedded
+    while True:
+        overlaps = vectors.conj().T @ embedded
+        missing = gram - overlaps.conj().T @ overlaps
+        if len(overlaps) == basis.dimension or np.linalg.eigvalsh(missing)[-1] <= .5:
+            break
+        index = min(basis.dimension - 1, max(state, 2*len(overlaps) - 1))
+        final, group = _group_solve(h, basis.cutoff, basis.sector, index, options, tolerance)
+        vectors = final.vectors[:, :group[-1]+1]
+    if not len(overlaps):
+        return vectors
+    # Sum squared overlaps over the initial multiplet. In a degenerate final
+    # eigenspace use the eigenvectors of the restricted initial projector, so
+    # that an arbitrary choice of final eigenbasis cannot change the subtraction.
+    labels = degenerate_groups(final.energies[:len(overlaps)], tolerance=tolerance)
+    weights = np.sum(abs(overlaps)**2, axis=1)
+    elastic = []
+    for label in np.flatnonzero(np.bincount(labels, weights=weights) > .5):
+        indices = np.flatnonzero(labels == label)
+        directions, singular, _ = np.linalg.svd(overlaps[indices], full_matrices=False)
+        elastic.append(vectors[:, indices] @ directions[:, singular**2 > .5])
+    return np.column_stack(elastic) if elastic else vectors[:, :0]
+
+
+def _probe_images(operator, ini, members, basis, options, tolerance, final=None):
+    """Connected probe images and the final elastic subspace at one twist."""
+    vi = np.asarray(ini.vectors[:, members])
+    same_sector = ini.basis.sector == basis.sector
+    if same_sector and () in operator.terms:
+        operator = operator - operator.terms[()]  # cancel an arbitrary constant exactly
+    probe = ProjectedOperator(operator, ini.basis)
+    if same_basis(ini.basis, basis):
+        images = np.column_stack([probe.action(v) for v in vi.T])
+        return images - vi @ (vi.conj().T @ images), vi
+
+    def between(projected):
+        return np.column_stack([projected.action_between(np.ascontiguousarray(v), basis) for v in vi.T])
+
+    images = between(probe)
+    if not same_sector:
+        return images, None
+    # P_f (1 - P_i) X |i>: evaluate X directly into the final basis so
+    # that a bath probe can create QPs beyond the initial cutoff.
+    embedded = between(ProjectedOperator(FermionOperator.scalar(1.), ini.basis))
+    if basis.cutoff >= ini.basis.cutoff:
+        within = embedded.conj().T @ images
+    else:
+        within = vi.conj().T @ np.column_stack([probe.action(v) for v in vi.T])
+    images -= embedded @ within
+    elastic = _elastic_vectors(ini.hamiltonian, basis, embedded, int(members[-1]), options, tolerance, final)
+    images -= elastic @ (elastic.conj().T @ images)
+    return images, elastic
 
 
 def _threshold_value(threshold, z, h, energy, sector, cutoff, options):
@@ -180,7 +236,9 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
     degenerate partners, uniformly weighted) and all final states up to the frequency
     ``omega_max`` are computed; their flow velocities follow from the
     Hellmann--Feynman theorem with dH/dz from a central difference of step
-    ``derivative_step``. Within one sector the elastic (expectation) term is omitted.
+    ``derivative_step``. Within one sector the probe image is projected off the
+    initial multiplet before restriction to the final space. Its elastic continuation
+    there (summed squared overlap above one half) is omitted as well.
     ``threshold`` ('auto', a number, ``callable(z, h)`` or None) classifies lower poles as bound.
     ``final_cutoff`` defaults to ``cutoff + 1``: a continuum state is a bound complex
     plus one outgoing QP, and needs one more QP than the complex alone to be as
@@ -194,33 +252,33 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
     if not np.isfinite(omega_max) or omega_max <= 0:
         raise ValueError("omega_max must be positive and finite")
     values = _twists(twists)
-    same_sector = final_sector == initial_sector
     poles = dict(twist_index=[], frequencies=[], strengths=[], velocities=[], bound=[], final=[], initial=[])
     thresholds, totals, energies, details = [], [], [], []
     start = perf_counter()
     for k, z in enumerate(values):
         h, derivative = _derivative(factory, float(z), derivative_step)
         operator = _probe(h, probe, orbital)
+        h.check_sector(final_sector)
+        check_transition(operator, h.spins, h.eta_labels, initial_sector, final_sector)
         final_cutoff = min(cutoff + 1, h.bath_modes) if automatic else final_cutoff
         ini, members = _group_solve(h, cutoff, initial_sector, initial_state, options, degeneracy_tolerance)
         energy = float(np.mean(ini.energies[members]))
         fin, keep, dimension = _window_solve(h, final_cutoff, final_sector, energy + omega_max, options,
                                              degeneracy_tolerance, dense_dimension)
         with threadpool_limits(limits=options.threads):
-            amplitudes = fin.matrix_elements(operator, ini)[:keep][:, members]
+            images, excluded = _probe_images(operator, ini, members, fin.basis, options, degeneracy_tolerance, fin)
             vf, vi = np.asarray(fin.vectors[:, :keep]), np.asarray(ini.vectors[:, members])
             df = vf.conj().T @ (ProjectedOperator(derivative, fin.basis).sparse_matrix() @ vf)
             di = vi.conj().T @ (ProjectedOperator(derivative, ini.basis).sparse_matrix() @ vi)
             velocity_f, rotation_f = flow_velocities(fin.energies[:keep], df, degeneracy_tolerance)
             velocity_i, rotation_i = flow_velocities(ini.energies[members], di, degeneracy_tolerance)
-            amplitudes = rotation_f.conj().T @ amplitudes @ rotation_i
-            images = np.column_stack([_image(operator, ini, v, fin.basis) for v in vi.T])
-            total = np.sum(abs(images)**2, axis=0)
+            amplitudes = rotation_f.conj().T @ (vf.conj().T @ images) @ rotation_i
+            total = np.sum(abs(images)**2)/len(members)
             elastic = np.zeros(keep, bool)
-            if same_sector:
-                overlaps = rotation_f.conj().T @ fin.overlaps(ini)[:keep][:, members] @ rotation_i
-                elastic = np.mean(abs(overlaps)**2, axis=1) > .5
-                total = total - np.sum(abs(amplitudes[elastic])**2, axis=0)
+            if excluded is not None:
+                # At a crossing a flow eigenvector can also have an inelastic component.
+                overlaps = rotation_f.conj().T @ (vf.conj().T @ excluded)
+                elastic = np.sum(abs(overlaps)**2, axis=1) > 1 - 1e-10
         edge = _threshold_value(threshold, float(z), h, energy, final_sector, cutoff, options)
         frequencies = fin.energies[:keep] - energy
         for a in np.flatnonzero(~elastic):
@@ -233,13 +291,13 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
                 poles["final"].append(int(a))
                 poles["initial"].append(int(members[b]))
         thresholds.append(edge)
-        totals.append(float(np.mean(total)))
+        totals.append(float(total))
         energies.append(energy)
         above = frequencies[np.isfinite(edge) & (frequencies >= edge - degeneracy_tolerance)]
         details.append(dict(twist=float(z), initial_dimension=int(ini.basis.dimension), final_dimension=int(dimension),
                             lowest_continuum=float(above.min()) - edge if len(above) else None,
                             final_states=int(keep), elastic_states=int(elastic.sum()),
-                            initial_group=[int(m) for m in members], top_final_energy=float(fin.energies[-1]) if keep else None))
+                            initial_group=[int(m) for m in members], top_final_energy=float(fin.energies[keep-1]) if keep else None))
     count = len(poles["frequencies"])
     spectrum = TwistedSpectrum(values, None, poles["twist_index"], poles["frequencies"], poles["strengths"],
                                poles["velocities"], poles["bound"], np.zeros(count, int), poles["final"],
@@ -253,12 +311,12 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
         initial_energy_spread=float(np.ptp(energies)), seconds=perf_counter() - start,
         onset_offset=min((d["lowest_continuum"] for d in details if d["lowest_continuum"] is not None), default=None),
         completeness=spectrum.completeness.tolist(), max_velocity=spectrum.max_velocity(),
-        convention="omega_f = E_f - E_i; strength |<f|X|i>|^2 averaged over the initial multiplet")
+        convention="omega_f = E_f - E_i; connected strengths averaged over the initial multiplet")
     return spectrum
 
 
 def _lanczos(apply, start, *, upper, tolerance, max_steps, lower=-np.inf, check=10, min_steps=10):
-    """Lanczos coefficients with full reorthogonalization, until the Ritz values in [lower, upper] converge."""
+    """Fully reorthogonalized Lanczos; check both the poles and their normalized weights."""
     norm = np.linalg.norm(start)
     if norm == 0:
         return np.array([0.]), np.array([]), 0., dict(steps=0, converged=True, invariant=True)
@@ -266,12 +324,11 @@ def _lanczos(apply, start, *, upper, tolerance, max_steps, lower=-np.inf, check=
     basis[0] = start/norm
     alphas, betas = [], []
     info = dict(converged=False, invariant=False)
+    previous = None
     for n in range(max_steps):
         w = apply(basis[n])
         alpha = float(np.vdot(basis[n], w).real)
         alphas.append(alpha)
-        if n + 1 == max_steps:
-            break
         for _ in range(2):
             w = w - basis[:n+1].T @ (basis[:n+1].conj() @ w)
         beta = float(np.linalg.norm(w))
@@ -283,9 +340,18 @@ def _lanczos(apply, start, *, upper, tolerance, max_steps, lower=-np.inf, check=
             residuals = beta*abs(vectors[-1])
             weight = vectors[0]**2
             relevant = (ritz >= lower) & (ritz <= upper) & (weight > 1e-14)
-            if np.all(residuals[relevant] < tolerance):
+            # An empty Ritz window can precede the arrival of even the strongest
+            # pole. Require two successive, nonempty and stable resolutions.
+            poles, weights = ritz[relevant], weight[relevant]
+            resolved = len(poles) > 0 and np.all(residuals[relevant] < tolerance)
+            if (resolved and previous is not None and len(poles) == len(previous[0])
+                    and np.max(abs(poles - previous[0])) < tolerance
+                    and np.sum(abs(weights - previous[1])) < 1e-10):
                 info["converged"] = True
                 break
+            previous = (poles, weights) if resolved else None
+        if n + 1 == max_steps:
+            break
         betas.append(beta)
         basis[n+1] = w/beta
     info["steps"] = len(alphas)
@@ -295,14 +361,17 @@ def _lanczos(apply, start, *, upper, tolerance, max_steps, lower=-np.inf, check=
 def twisted_resolvent(factory, probe, *, initial_sector, omega_max, twists=16, final_sector=None, cutoff=2,
                       final_cutoff=None, initial_state=0, options=None, orbital=None, tolerance=1e-8,
                       max_steps=2000, degeneracy_tolerance=1e-8) -> TwistedResolvent:
-    """Twist family of Lanczos continued fractions for ``<i|X^dagger (E - H)^-1 X|i>``, without final eigenstates.
+    """Twist family of Lanczos continued fractions for the connected probe response.
 
     The Lanczos recursion starts from the projected probe image ``X|i>`` in the final
-    sector and runs, with full reorthogonalization, until all Ritz values below the
-    frequency ``omega_max`` with nonzero weight have residuals below ``tolerance``
-    (energy units), or until ``max_steps``. A degenerate initial multiplet is averaged
-    uniformly. Within one sector the elastic projection on the initial multiplet is
-    removed from the starting vector. Arguments otherwise follow ``twisted_transitions``.
+    sector, with the same multiplet subtraction and averaging as ``twisted_transitions``.
+    At unequal cutoffs this can require low final states to identify the elastic subspace.
+    With full reorthogonalization, convergence requires an invariant Krylov space or
+    two consecutive checks ten steps apart resolving the same nonempty set of poles
+    below ``omega_max`` (normalized weight above 1e-14). Residuals and pole shifts
+    must be below ``tolerance`` in energy units, and the sum of absolute changes in
+    normalized weights below 1e-10. Inspect ``metadata["converged"]`` if the
+    recursion reaches ``max_steps``.
     """
     options = _options(options)
     final_sector = initial_sector if final_sector is None else final_sector
@@ -317,6 +386,8 @@ def twisted_resolvent(factory, probe, *, initial_sector, omega_max, twists=16, f
     for k, z in enumerate(values):
         h = factory(float(z))
         operator = _probe(h, probe, orbital)
+        h.check_sector(final_sector)
+        check_transition(operator, h.spins, h.eta_labels, initial_sector, final_sector)
         final_cutoff = min(cutoff + 1, h.bath_modes) if automatic else final_cutoff
         ini, members = _group_solve(h, cutoff, initial_sector, initial_state, options, degeneracy_tolerance)
         basis = FockBasis(h.nimp, h.spins, final_cutoff, final_sector, h.eta_labels, options.max_dimension)
@@ -325,21 +396,12 @@ def twisted_resolvent(factory, probe, *, initial_sector, omega_max, twists=16, f
         if steps*basis.dimension*itemsize > options.max_memory_gib*1024**3:
             raise MemoryError("the Lanczos basis exceeds max_memory_gib; reduce max_steps or the final sector")
         hamiltonian = ProjectedOperator(h.operator, basis)
-        elastic = None
-        if final_sector == initial_sector:
-            if same_basis(basis, ini.basis):
-                elastic = np.asarray(ini.vectors[:, members])
-            else:
-                low, _ = _group_solve(h, final_cutoff, final_sector, int(members[-1]), options,
-                                      degeneracy_tolerance)
-                overlaps = abs(low.overlaps(ini)[:, members])**2
-                elastic = np.asarray(low.vectors[:, np.mean(overlaps, axis=1) > .5])
-        for m in members:
-            image = np.asarray(_image(operator, ini, np.asarray(ini.vectors[:, m]), basis), complex)
-            if elastic is not None and elastic.size:
-                image = image - elastic @ (elastic.conj().T @ image)
+        with threadpool_limits(limits=options.threads):
+            images, _ = _probe_images(operator, ini, members, basis, options, degeneracy_tolerance)
+        for m, image in zip(members, images.T, strict=True):
             with threadpool_limits(limits=options.threads):
-                alphas, betas, norm, info = _lanczos(hamiltonian.action, image, upper=ini.energies[m] + omega_max,
+                alphas, betas, norm, info = _lanczos(hamiltonian.action, np.asarray(image, complex),
+                                                     upper=ini.energies[m] + omega_max,
                                                      tolerance=tolerance, max_steps=steps)
             entries["twist_index"].append(k)
             entries["alphas"].append(alphas)

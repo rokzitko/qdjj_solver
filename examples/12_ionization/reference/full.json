@@ -33,25 +33,25 @@
    "description": "Lanczos continued fractions minus eigenpair Lorentzians, relative to the peak"
   },
   "peak_frequency": {
-   "value": 1.205,
+   "value": 1.215,
    "atol": 1e-06,
    "format": ".3f",
    "description": "Frequency of the maximum of the gate spectrum"
   },
   "peak": {
-   "value": 0.06917797317517022,
+   "value": 0.046325703281276644,
    "rtol": 1e-06,
    "format": ".4f",
    "description": "Maximum of the twist-averaged gate spectrum"
   },
   "continuum_weight": {
-   "value": 0.08205361450904672,
+   "value": 0.06072248352202852,
    "rtol": 1e-06,
    "format": ".4f",
    "description": "Flow-box weight above $\\omega_c$ in the window $0.6<\\omega<2.6$"
   },
   "completeness": {
-   "value": 0.9860801452459697,
+   "value": 0.9892315454321882,
    "rtol": 1e-06,
    "format": ".4f",
    "description": "Smallest fraction of the sum rule in the computed lines"

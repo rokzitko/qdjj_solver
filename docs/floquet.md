@@ -323,8 +323,10 @@ tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sect
   states.
 - **`lines(initial, weights)`.** It returns `SpectralLines` out of the chosen initial states,
   by default the dressed ground state. Degenerate multiplets are merged, which makes the strengths
-  independent of the basis inside a multiplet. Expectation values (same state, $q=0$) are dropped;
-  elastic lines at $q\Omega$ are kept.
+  independent of the basis inside a multiplet. Photon numbers are [aligned to a common
+  branch](spectroscopy.md#inspect-the-line-list-before-broadening) before merging.
+  Within one multiplet the zero-frequency contribution is dropped; elastic lines at
+  nonzero multiples of $\Omega$ are kept.
 - **`spectrum(..., kind)`.** It broadens the lines with Lorentzian or Gaussian shapes (`width` is
   the half width at half maximum). The default `kind="signed"` gives $`S(\omega)=\sum_l s_l\,L(\omega-\omega_l)`$, with
   absorption at $\omega>0$ and stimulated emission at $\omega<0$; `kind="rate"` gives $S(\omega)+S(-\omega)$, the golden-rule
@@ -360,6 +362,8 @@ print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
   of the static state `label`, with frequencies relative to its static energy. `method="states"`
   diagonalizes the Sambe matrix densely and returns a `TwistedSpectrum`. `method="lanczos"`
   returns continued fractions of the Fock-space Sambe matrix (`TwistedResolvent`).
+  Check `metadata["converged"]`: the [Lanczos convergence checks](spectroscopy.md#spectra-into-the-continuum)
+  apply to both ends of `window`.
 - **`twisted_floquet_transitions`** gives probe lines from a dressed state into all Floquet
   states of a sector, with Sambe Hellmann–Feynman velocities. At vanishing drive it reproduces
   `twisted_transitions`.

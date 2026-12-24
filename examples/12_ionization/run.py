@@ -38,7 +38,7 @@ ROOT = HERE.parents[1]
 JUNCTION = dict(u=1., gamma=.5, phi=.8, detuning=.2, bandwidth=10., symmetry=False)
 PAIRS = 3
 CUTOFF = 1              # QP cutoff of the doublet; the final states use CUTOFF + 1
-OMEGA_MAX = 12.         # final states up to this probe frequency: all of them for this bath
+OMEGA_MAX = 12.         # final states up to this probe frequency; check the captured weight
 WINDOW = (.6, 2.6)      # plotted probe frequencies
 BIN = .05               # width of the flow-box bins
 ACCURACY = 1e-3         # target relative aliasing error of the twist-averaged Lorentzians
@@ -58,8 +58,12 @@ PROFILES = {
 def escape_spectrum(factory, probe, twists):
     """D -> S + QP: flow boxes, twist-averaged Lorentzians and Lanczos continued fractions."""
     common = dict(initial_sector=Sector(1, 1), cutoff=CUTOFF, omega_max=OMEGA_MAX, twists=twists)
+    # Both methods subtract the initial expectation before matching the doublet
+    # at the larger cutoff. Replacing n_d by n_d - 1 leaves the spectrum unchanged.
     lines = twisted_transitions(factory, probe, **common)
     fractions = twisted_resolvent(factory, probe, **common)
+    if not fractions.metadata["converged"]:
+        raise RuntimeError(f"Lanczos fractions did not converge for {probe}")
     edges = np.arange(WINDOW[0], WINDOW[1] + 1e-9, BIN)
     omega = np.linspace(*WINDOW, 401)
     eta = lines.suggested_eta(ACCURACY, window=WINDOW)
@@ -276,7 +280,7 @@ def plot(record, path):
     axes[3].axvline(decay["threshold"], color="gray", lw=.6, ls=":")
     axes[3].axvline(decay["onset"], color="gray", lw=.6, ls="--")
     axes[3].set(xlabel=r"drive frequency $\Omega/\Delta$", ylabel=r"decay rate $\times10^3$")
-    axes[3].legend(frameon=False, fontsize=8)
+    axes[3].legend(frameon=False, fontsize=8, loc="lower right", bbox_to_anchor=(.95, 0.))
     for axis, label in zip(axes, "abcd", strict=True):
         axis.set_title(f"({label})", loc="left", fontsize=10)
     fig.savefig(path, dpi=100)

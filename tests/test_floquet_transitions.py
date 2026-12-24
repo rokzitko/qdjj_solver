@@ -321,6 +321,53 @@ def test_undriven_limit_and_degenerate_merging():
     assert_tables_close(lines_as_set(first), lines_as_set(second))
 
 
+def test_degenerate_lines_align_photons_on_different_branches():
+    h = Hamiltonian(1.3*number(1) + 2.3*number(2), 3, (1, 1, 1))
+    periodic = PeriodicHamiltonian.from_callable(lambda t: h, 1., samples=8, assume_fixed_coordinates=True)
+    states = solve_floquet(periodic, 0, Sector(1, 1, particle_number=1),
+                           dict(floquet_cutoff=2, selection="all", method="dense"))
+    probe = hermitian_pair((create(1) + create(2))*annihilate(0))
+    # Shift one representative by -Omega, bringing the two final states to the same branch.
+    index = states.dressed_state(2)
+    energies, modes = states.quasienergies.copy(), states.modes.copy()
+    energies[index] -= 1.
+    modes[:, :, index] = np.roll(modes[:, :, index], -1, axis=0)
+    shifted = dataclasses.replace(states, quasienergies=energies, modes=modes)
+    # Mix the modes on the common branch, then return one to its original replica.
+    mixed = modes.copy()
+    pair = [states.dressed_state(1), index]
+    mixed[:, :, pair] = modes[:, :, pair] @ (np.array([[1., 1j], [1j, 1.]])/np.sqrt(2))
+    mixed[:, :, index] = np.roll(mixed[:, :, index], 1, axis=0)
+    for result in (states, shifted, dataclasses.replace(states, modes=mixed)):
+        table = result.matrix_elements(probe)
+        lines = table.lines()
+        assert_allclose(lines.frequencies, [1.3, 2.3], atol=1e-12)
+        assert_allclose(lines.strengths, [1., 1.], atol=1e-12)
+        assert np.diff(lines.photons).item() == 1
+        reverse = table.lines(initial=states.dressed_state(1))
+        assert_allclose(reverse.frequencies, [-2.3, -1.3], atol=1e-12)
+        assert_allclose(reverse.strengths, [.5, .5], atol=1e-12)
+    assert_allclose(states.matrix_elements(probe).lines(merge_degenerate=False).frequencies, [1.3, 2.3], atol=1e-12)
+
+
+def test_degenerate_elastic_lines_drop_only_the_physical_zero():
+    h = Hamiltonian(number(0), 2, (1, -1))
+    periodic = PeriodicHamiltonian.from_callable(lambda t: h, 1., samples=8, assume_fixed_coordinates=True)
+    states = solve_floquet(periodic, 0, Sector(1, None), dict(floquet_cutoff=2, selection="all", method="dense"))
+    flip = hermitian_pair(create(0)*annihilate(1))
+    # A static spin flip has raw q=0 but physical frequencies +/-Omega. The
+    # counter-rotating Fourier components also generate a physical zero at raw q=+/-1.
+    table = states.matrix_elements({0: flip, -1: flip, 1: flip})
+    lines = table.lines()
+    assert_allclose(lines.frequencies, [-2., -1., 1., 2.], atol=1e-12)
+    assert_allclose(lines.photons, [-2, -1, 1, 2])
+    assert_allclose(lines.strengths, .5, atol=1e-12)
+    assert np.all(lines.elastic) and len(table.lines(elastic=False)) == 0
+    selected = states.matrix_elements(flip, bra_states=[states.dressed_state(1)], ket_states=[states.dressed_state(0)])
+    assert_allclose(selected.lines().frequencies, [1.], atol=1e-12)
+    assert selected.lines().elastic[0]
+
+
 def test_sambe_propagator_and_static_paths_agree():
     periodic = drive()
     sector = Sector(0, 0)
