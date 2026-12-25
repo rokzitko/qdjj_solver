@@ -112,8 +112,9 @@ and coordinate errors.
 
 ### Quadratic error budget
 
-For $\Delta/D=10^{-4}$ and $\epsilon_d/\Gamma=0,4$, the table gives maximum
-absolute curve errors divided by the analytic peak height. Quadrature is
+For $\Delta/D=10^{-4}$, the table gives the larger of the two normalized errors
+at $\epsilon_d/\Gamma=0,4$ in the [convergence data](output/convergence/convergence.csv).
+Each is the maximum absolute curve error divided by its analytic peak height. Quadrature is
 compared with the **finite-band continuum at the same complex frequency**;
 broadening/band error compares that continuum with the unbroadened wide-band
 formula.
@@ -123,9 +124,9 @@ formula.
 | 512 | 0.02 | 0.0854 | 0.01005 |
 | 1024 | 0.02 | 0.00585 | 0.01005 |
 | 2048 | 0.02 | 0.0000714 | 0.01005 |
-| 4096 | 0.01 | 0.0000716 | 0.00502 |
-| 8192 | 0.01 | $3.94\times10^{-7}$ | 0.00502 |
-| 8192 | 0.005 | 0.0000685 | 0.00251 |
+| 4096 | 0.01 | 0.0000715 | 0.00501 |
+| 8192 | 0.01 | $3.93\times10^{-7}$ | 0.00501 |
+| 8192 | 0.005 | 0.0000684 | 0.00250 |
 
 Reducing broadening requires refining the bath simultaneously. The quick
 128-cell calculation is deliberately a coarse check of the procedure; its spectral amplitudes

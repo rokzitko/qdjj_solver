@@ -27,8 +27,10 @@ coordinates, and identify the relevant undriven transition before choosing a
 frequency. [Probe matrix elements and spectra](spectroscopy.md) supplies a small,
 self-contained spectroscopy example.
 
-Energies, the drive frequency $\Omega$ and tolerances are in the units of the
-Hamiltonian (typically $\Delta=1$), with $\hbar=1$. The period is
+Energies and the drive frequency $\Omega$ use the Hamiltonian's energy unit
+(typically $\Delta=1$), with $\hbar=1$. `residual_tolerance` and
+`step_tolerance` use this unit; the ARPACK `tolerance` is relative.
+The period is
 $T=2\pi/\Omega$ and the time origin is $t=0$. A periodic Hamiltonian is stored as
 harmonics
 
@@ -61,7 +63,11 @@ mean energy
 \bar E=\varepsilon-\Omega\langle m\rangle=\frac{1}{T}\int_0^T\langle\psi(t)\vert H(t)\vert\psi(t)\rangle\,dt
 ```
 
-is invariant under this choice and is always reported as `mean_energies`.
+is invariant under this choice. Sambe and rotating-wave results use the
+centroid formula for `mean_energies`. The propagator uses the time average
+before truncating the mode harmonics. Its `centroids` are normalized by
+the retained weight, so substituting them in the formula can give a
+different value at finite $M$.
 
 Quasienergies are reported on one branch:
 
@@ -69,12 +75,12 @@ Quasienergies are reported on one branch:
   assigned to a Floquet state. The branch is chosen so that the centroid of the
   projection onto $a$,
   $c_a=\sum_m m\lvert\langle a\vert u_m\rangle\rvert^2/\sum_m\lvert\langle a\vert u_m\rangle\rvert^2$,
-  lies in the interval from $-1/2$ to $1/2$. The quasienergy then tends to the
-  static energy as the drive vanishes. It also varies continuously through a
-  one-photon resonance and under strong diagonal driving.
+  lies in $[-1/2,1/2)$. For a uniquely assigned nonresonant state the
+  quasienergy then tends to the static energy as the drive vanishes. Labels
+  can exchange at a resonance; follow both members of the resonant pair.
 - `branch="centroid"`, the default for `selection="all"`: the total centroid
-  $\langle m\rangle$ lies in the interval from $-1/2$ to $1/2$.
-- `folded` maps every quasienergy into the zone from $c-\Omega/2$ to $c+\Omega/2$,
+  $\langle m\rangle$ lies in $[-1/2,1/2)$.
+- `folded` maps every quasienergy into the zone $[c-\Omega/2,c+\Omega/2)$,
   where $c$ is `zone_center`.
 
 The branch shift can move mode components beyond $\lvert m\rvert=M$. The stored
@@ -95,7 +101,8 @@ in the chosen gauge.
 For a decoupled dot driven by $\epsilon(t)=\epsilon_0+A\cos\Omega t$, a state of
 charge $n_d$ has harmonic weights $J_m((n_d-1)A/\Omega)^2$ with the constants kept
 and $J_m(n_dA/\Omega)^2$ with them dropped. Keeping them measures the charge from
-half filling, which centres the sidebands and needs a smaller Floquet cutoff $M$.
+half filling, reducing the largest Bessel argument across all charge sectors
+from $2A/\Omega$ to $A/\Omega$ for $A>0$.
 
 ## Specifying a drive
 
@@ -158,14 +165,15 @@ aliasing. With $N=33$ the harmonic is resolved. For nonlinear drives, refine
 canonical coordinates as the reference, compared through `coordinate_fingerprint()`,
 a checksum of the declared electron-to-canonical map; otherwise construction raises
 `ValueError`. The implemented methods assume fixed coordinates; a moving basis
-would additionally require the connection term $-iU^\dagger\partial_tU$. The
-following drives are therefore rejected:
+would additionally require the connection term $-iU^\dagger\partial_tU$.
+Examples of changes that can cause rejection are:
 
 - the gap $\Delta$ or the bath grid, which define the Bogoliubov transformation;
 - a phase drive with paired-mode compression, whose retained modes depend on $\phi$;
-- a detuning or $\rho W_N$ drive of `reference_model(symmetry=True)`, which
+- a detuning or $\rho W_N$ drive of `reference_model(symmetry=True)` that
   switches the eta representation on and off;
-- driven phases or direct hopping with `bath_reference="coupled"`.
+- driven phases or direct hopping that change the reservoir eigenmodes
+  with `bath_reference="coupled"`.
 
 Build Floquet models with `symmetry=False, compress=False`. The check compares
 coordinates rather than options, so a drive that leaves them fixed, such as $U$
@@ -214,7 +222,7 @@ to each of these matrices separately; `metadata["sambe_nnz"]` can be larger.
     runs ARPACK. The default targets are the static energies of the tracked states
     plus `target_shift` (default $10^{-7}$ in energy units).
   - The vectors from all targets are merged by pivoted QR and a Rayleigh–Ritz
-    step, and duplicate replicas are removed.
+    step, and identified replicas are removed.
   - Each tracked state must be assigned a distinct Floquet state with at least
     `tracking_threshold` weight on it. Near a resonance, the eigenpairs closest to
     one target can be replicas of the state assigned at another target; the number
@@ -232,19 +240,24 @@ to each of these matrices separately; `metadata["sambe_nnz"]` can be larger.
     splitting a multiplet raises `ValueError`.
   - `fock_residuals` reports each state's residual in the full cutoff Fock
     space, providing a diagnostic of convergence in the number $K$ of retained static states.
-- `selection="tracked"` (default) assigns the lowest `states` static states to
-  Floquet states by maximizing their static weights. A weight below
+- `selection="tracked"` (default) matches up to `states` low-lying static states
+  (at most the sector dimension) to Floquet states by maximizing the sum of
+  their assigned weights. An assigned weight below
   `tracking_threshold` raises `RuntimeError`.
-- `selection="all"` keeps one replica per distinct state found, ordered by
+- `selection="all"` returns the candidates left after removing identified replicas, ordered by
   quasienergy **before** the reporting branch shift. The returned quasienergies
   need not be sorted. Labels can repeat; `dressed_state(a)` uses the unique
   state labelled `a` if available, otherwise the largest static weight on `a`.
-  Use dense diagonalization for a complete representation. Shift-invert requires
+  For a complete set, use dense diagonalization and check `metadata["complete"]`.
+  This flag compares the state count with the representation dimension. At small
+  $M$, distorted replicas can survive the overlap test. Check the residuals and
+  repeat with a larger $M$ even if the count agrees. Shift-invert requires
   explicit `targets` with this selection and finds only nearby states.
 
 `residuals` combine two parts:
 
-- the window residual $\lVert(Q-\varepsilon)u\rVert$, which measures eigensolver
+- the window residual $\lVert(Q_M-\varepsilon)u\rVert$ of the truncated matrix
+  before the reporting branch shift, which measures eigensolver
   accuracy and is enforced against `residual_tolerance`;
 - the leakage of $H$ into the omitted harmonics $\lvert m\rvert>M$.
 
@@ -303,12 +316,13 @@ avoids the extended (Sambe) space.
   per period. The initial `steps` must exceed `2*floquet_cutoff + 1`,
   including when `step_check=True`. This is separate from the number of
   `samples` used to construct the drive.
-  Exponentials come from eigendecompositions, so every step is exactly unitary.
-- **Quasienergies.** Folded quasienergies are $-\arg\lambda/T$ for the eigenvalues
-  $\lambda$ of $U(T)$, obtained by complex Schur decomposition.
+  Exponentials come from eigendecompositions, so every step is unitary up to roundoff.
+- **Quasienergies.** Complex Schur decomposition gives the eigenvalues $\lambda$
+  of $U(T)$. The solver folds $-\arg\lambda/T$ into the zone centred on `zone_center`.
 - **Modes.** Mean energies from time averages select the central replica. The
   modes are then Fourier transformed and truncated to $\lvert m\rvert\le M$;
-  `boundary_weights` reports the weight outside this window.
+  `boundary_weights` reports the weight outside this window. `static_weights`
+  sums only the retained harmonics, so increasing $M$ can change state assignments.
 - **Step check.** With `step_check=True` (default) the propagation is done with
   `steps` and with `2*steps` steps, and the finer result is reported.
   `metadata["step_errors"]` holds the Richardson estimate
@@ -332,18 +346,18 @@ provides an independent check of the Floquet cutoff $M$ for small $D$.
 order $\Omega^{-n}$, where $n$ is `order` (0, 1 or 2, default 2); the expansion is
 given in the physics manual, section “The high-frequency expansion” (`sec:van-vleck`).
 
-The commutators are formed in the full fermionic algebra before any QP
-truncation. The result is a static `Hamiltonian` in the same coordinates, which
-`solve` can treat with either backend. Its eigenvalues approximate the
-quasienergies with error $O(\Omega^{-(n+1)})$ at order $n$. The first-order term
-vanishes when $H_{-k}=H_k$, as for a single-parameter cosine drive.
+For $\Omega$ large compared with the many-body spectral width, the order-$n$
+quasienergy error is $O(\Omega^{-(n+1)})$ at fixed drive harmonics. The
+first-order term vanishes when each $H_k$ commutes with $H_{-k}$, as for a
+single cosine drive with any phase. For subgap resonances use Sambe
+diagonalization or the propagator.
 
-The expansion requires $\Omega$ to exceed the many-body spectral width,
-including the bath bandwidth. It provides a check for small models in that regime.
-For subgap resonances with $\Omega$ of the order of $\Delta$, use Sambe diagonalization or the propagator. The
-number of operator terms grows with products of the harmonics' term counts. The
-copied observables are time averages without the $O(1/\Omega)$ kick-operator
-correction.
+The result is a static `Hamiltonian` for either backend. The commutators
+are formed before QP truncation: projecting a commutator can retain virtual
+transitions lost by projecting each harmonic first. Use `cutoff=None` on
+both sides to test the predicted scaling against Sambe results for a small
+finite bath. The copied observables are time averages without the
+$O(1/\Omega)$ kick-operator correction.
 
 ### Rotating-wave model
 
@@ -354,17 +368,21 @@ pairs $\vert a_i,n_i\rangle$ of static states and photon numbers:
 Q^{\mathrm{RWA}}_{ij}=\big(H_{n_i-n_j}\big)_{a_ia_j}+n_i\Omega\,\delta_{ij}.
 ```
 
-Choose the photon numbers so that the energies $E_{a_i}+n_i\Omega$ are nearly
-degenerate. For absorption from $a$ to $b$ with $E_b-E_a\approx\Omega$, use
-`states=[a, b]` and `photons=[0, -1]`. At resonance the splitting is
-$2\lvert(H_{n_a-n_b})_{ab}\rvert$, which for a weak phase drive is
-$A\lvert\langle a\vert\partial_\phi H\vert b\rangle\rvert$. The model neglects
+Choose the photon numbers so that the diagonal entries
+$(H_0)_{a_i a_i}+n_i\Omega$ are nearly degenerate. For absorption from $a$
+to $b$ with $E_b-E_a\approx\Omega$, use `states=[a, b]` and `photons=[0, -1]`.
+When the two diagonal entries coincide, the matrix has splitting
+$2\lvert(H_1)_{ab}\rvert$. For a weak phase drive this is
+$A\lvert\langle a\vert\partial_\phi H\vert b\rangle\rvert$ to leading order;
+the time average $H_0$ itself changes at order $A^2$. The model neglects
 counter-rotating terms (Bloch–Siegert shift) and the AC Stark shifts from all
 other states, both of second order in the drive amplitude. `effective_matrix`
 holds $Q^{\mathrm{RWA}}$. Supply equal-length, nonempty lists of integer
 indices and photon numbers, with distinct pairs. Repetition of a static
 index at different photon numbers is allowed. All levels of this matrix
-are returned. `residuals` refers to this small matrix alone; zero
+are returned, with the reporting branch shift applied to `quasienergies`.
+Use `np.linalg.eigvalsh(result.effective_matrix)` for the unshifted levels.
+`residuals` refers to this small matrix alone; zero
 `boundary_weights` here carries no information about omitted harmonics.
 
 At the particle–hole-symmetric point ($\epsilon=0$, $\rho W_N=0$), a phase drive
@@ -375,25 +393,24 @@ example uses $\epsilon=0.2$.
 
 ## Transitions and spectra
 
-A weak probe $`X(t)=\sum_kX_k\,e^{ik\Omega t}`$ induces transitions between Floquet states
-at the frequencies $\pm(\varepsilon_\alpha-\varepsilon_\beta+q\Omega)$. By the golden rule, the
-line strengths are $\lvert X^{(q)}_{\alpha\beta}\rvert^2$, where $X^{(q)}_{\alpha\beta}$ are the
-harmonics of the matrix element between the two Floquet states. Positive line frequencies absorb a probe
-quantum; negative ones describe stimulated emission. For a complete set of final states the
-strengths obey a sum rule. The physics manual derives these results and discusses the
-Mollow and Autler–Townes patterns (`ch:probes`).
+For a probe $`X(t)=\sum_kX_k\,e^{ik\Omega t}`$, the $q$-th harmonic of the
+matrix element from $\beta$ to $\alpha$ gives a line of strength
+$\lvert X^{(q)}_{\alpha\beta}\rvert^2$ at $\varepsilon_\alpha-\varepsilon_\beta+q\Omega$.
+Positive frequencies indicate absorption and negative ones stimulated emission.
+For the sum rule and the Mollow and Autler–Townes patterns see
+“Probing the driven junction” (`ch:probes`).
 
 Continue with `periodic` and the imports from [Specifying a drive](#specifying-a-drive):
 
 ```python
-states = solve_floquet(periodic, cutoff=2, sector=Sector(0, 0),
-                       options=dict(floquet_cutoff=6, selection="all", method="dense"))
-table = states.matrix_elements("charge")                    # FloquetTransitions
-lines = table.lines(initial=states.dressed_state(0))        # out of the dressed ground state
+options = dict(floquet_cutoff=6, selection="all", method="dense")
+states = solve_floquet(periodic, 2, Sector(0, 0), options)
+table = states.matrix_elements("charge")
+lines = table.lines(initial=states.dressed_state(0))
 omega_grid = np.linspace(0., 1.5, 1501)
 spectrum = table.spectrum(omega_grid, width=0.002, kind="rate")
-odd = solve_floquet(periodic, cutoff=2, sector=Sector(1, 1), options=dict(floquet_cutoff=6, states=2))
-tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sectors
+odd = solve_floquet(periodic, 2, Sector(1, 1), dict(floquet_cutoff=6, states=2))
+tunnelling = odd.matrix_elements("d_up_dagger", states)
 ```
 
 - **Calling convention.** The [QP function](reference/api.md#qp-backend-qdjj_solverqp_solver)
@@ -409,8 +426,8 @@ tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sect
   Sectors, QP cutoffs, representations and methods may differ.
 - **`FloquetTransitions`.** It holds `photons` ($q$), `elements` $X^{(q)}_{\alpha\beta}$,
   `frequencies`, `strengths`, `total` (the sum-rule value in the destination QP space)
-  and `completeness` (`captured/total`). `complete` refers only to the selected
-  representation. Check [captured strength and convergence](spectroscopy.md#check-captured-strength-and-convergence)
+  and `completeness` (`captured/total`). `complete` checks the final-state
+  selection and count. Check [captured strength and convergence](spectroscopy.md#check-captured-strength-and-convergence)
   even when it is true.
 - **`lines(initial, weights)`.** It returns `SpectralLines` out of the chosen initial states,
   by default the dressed ground state if selected. Merging complete degenerate
@@ -419,16 +436,16 @@ tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sect
   For a transition table formed from **one result object**, the zero-frequency
   contribution within one multiplet is dropped; elastic lines at nonzero
   multiples of $\Omega$ are kept by default.
-- **`spectrum(..., kind)`.** It broadens the lines with Lorentzian or Gaussian shapes (`width` is
-  the half width at half maximum). The default `kind="signed"` gives $`S(\omega)=\sum_l s_l\,L(\omega-\omega_l)`$, with
-  absorption at $\omega>0$ and stimulated emission at $\omega<0$; `kind="rate"` gives $S(\omega)+S(-\omega)$, the golden-rule
-  rate at probe frequency $\omega>0$; `kind="net"` gives absorption minus stimulated emission.
+- **`spectrum(..., kind)`.** The default `kind="signed"` gives $`S(\omega)=\sum_l s_l\,L(\omega-\omega_l)`$
+  with Lorentzian or Gaussian half width `width` at half maximum. `kind="net"` gives
+  absorption minus stimulated emission. `kind="rate"` gives $S(\omega)+S(-\omega)$.
+  For a probe $\lambda X(t)\cos(\omega t+\theta)$, multiply this sum by $\pi\lambda^2/2$
+  for the phase-averaged golden-rule rate at $\omega>0$ with $\hbar=1$.
 
-Steady-state populations of Floquet states, which determine the initial-state weights, require a
-separate model of the dissipative environment. Here the initial states and their weights are
-chosen explicitly. A probe of the pumped transition itself, started from one dressed state,
-shows the Mollow pattern of absorption, stimulated emission and elastic lines. The
-Autler–Townes doublet appears for an initial state outside the pumped pair.
+Choose the initial populations explicitly; predicting steady-state populations
+requires a model of relaxation. Probing the pumped pair from one dressed state
+gives the Mollow pattern. An initial state outside the pair can reveal the
+Autler–Townes doublet.
 
 ### Decay of dressed states
 
@@ -440,13 +457,15 @@ and its full width at half maximum estimates the decay rate in units with $\hbar
 
 ```python
 from qdjj_solver import ParameterDrive, Sector
-from qdjj_solver.qp_solver import periodic_reference_factory, twisted_dressed_spectrum
+from qdjj_solver.qp_solver import (periodic_reference_factory,
+                                   twisted_dressed_spectrum)
 
-# z -> PeriodicHamiltonian.from_parameters(reference_model, base + twisted_grid(2, z), drive, omega)
-family = periodic_reference_factory(2, ParameterDrive.cosine("detuning", .2), 2.2, samples=16,
-                                    u=2., gamma=.4, geometry="single", detuning=0.)
-dressed = twisted_dressed_spectrum(family, 0, sector=Sector(1, 1), window=(-.3, .3), cutoff=2,
-                                   twists=8, options=dict(floquet_cutoff=2))
+family = periodic_reference_factory(
+    2, ParameterDrive.cosine("detuning", .2), 2.2, samples=16,
+    u=2., gamma=.4, geometry="single", detuning=0.)
+dressed = twisted_dressed_spectrum(
+    family, 0, sector=Sector(1, 1), window=(-.3, .3), cutoff=2,
+    twists=8, options=dict(floquet_cutoff=2))
 resonance = dressed.resonance(0., .1)              # quartiles of the twist-averaged weight
 print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
 ```
@@ -464,8 +483,8 @@ print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
 - **Line shape.** `resonance` infers the width from quartiles assuming a truncated
   Lorentzian. Inspect the peak and vary the fitting window. Overlapping peaks,
   a nearby threshold or an infinite `hwhm` invalidate a simple lifetime estimate.
-- **`twisted_floquet_transitions`** gives probe lines from a dressed state into all Floquet
-  states of the retained representation, with Sambe Hellmann–Feynman velocities.
+- **`twisted_floquet_transitions`** gives probe lines from a dressed state to the
+  selected Floquet candidates, with Sambe Hellmann–Feynman velocities.
   The final sector always uses dense Sambe diagonalization with `selection="all"`.
   The same sector reuses this result and excludes **all** harmonics within the
   initial multiplet. A different initial sector uses the supplied method and
@@ -473,6 +492,10 @@ print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
   both endpoints. Set a negative lower limit to include stimulated emission.
   To recover the static lines at zero drive, match the bath, sectors, initial
   state and frequency window and use `final_cutoff=cutoff` in `twisted_transitions`.
+- **Replica checks.** For dense Sambe calculations, inspect `metadata["twists"]`
+  at each twist. Compare `bra_states` (transitions) or `floquet_states` (dressed
+  spectrum) with `sambe_dimension` divided by $2M+1$. Excess replicas at small
+  $M$ can double-count spectral weight. Check `max_residual` and repeat at larger $M$.
 - **Bound states.** Both eigenstate calculations classify a Floquet state
   as bound when its time-averaged weight on the selected static subspace
   exceeds one half. `bound_states="auto"` selects static levels at least
@@ -531,16 +554,15 @@ print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
   by their stability under bath refinement. Average over a twisted bath family to obtain
   the decay rate ([decay of dressed states](#decay-of-dressed-states)).
 - **Degeneracies.** The modes and labels of states inside a degenerate static
-  multiplet depend on the basis. Compare whole multiplets. At a resonance both
-  dressed states carry weights close to one half on the resonant static states.
-- **Resonant chains.** At a resonance the replicas $\vert a,m\rangle$ and $\vert b,m-1\rangle$ form
-  a chain through the whole Sambe space. A small Floquet cutoff cuts it and creates edge states that
-  perturb the interior replicas at the order of the Rabi coupling. Use several harmonics even
-  for weak drives ($M\gtrsim5$). The solver raises an error when two tracked states are
-  replicas of one Floquet state.
-- **Branches.** Quasienergies that differ by multiples of $\Omega$ describe the
-  same state. Branch choices near zone edges and resonances are conventions;
-  `folded` and `mean_energies` are the robust quantities. The choice of a lowest
+  multiplet depend on the basis. Compare whole multiplets. At an isolated
+  two-state resonance the rotating-wave model gives equal weights on both states.
+- **Resonances.** A harmonic window can retain only one member of a resonant
+  pair $\vert a,m\rangle$, $\vert b,m-1\rangle$ at its edge. Check convergence
+  in $M$ even for weak drives. The solver raises an error if it identifies two
+  tracked states as replicas of one Floquet state.
+- **Branches.** Replicas differ in quasienergy by multiples of $\Omega$.
+  Distinct degenerate states can also have equal `folded` values.
+  A branch shift leaves `folded` and `mean_energies` unchanged. The choice of a lowest
   quasienergy depends on the selected zone; use the label of the dressed static
   ground state to identify that reference state.
 

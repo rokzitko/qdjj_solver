@@ -240,7 +240,7 @@ TeNPy's combined energy/entropy stopping flag, separate from the full finite-pro
 
 ### `sweep_energy_converged`
 
-Stability of the last three sweep energies within four times energy_tolerance.
+True for exact special cases or when at least three energies were recorded and the range of the last three is at most four times energy_tolerance.
 
 ### `sweeps`
 
@@ -264,7 +264,7 @@ Norm of TeNPy's canonical-form diagnostic; absent for exact special cases.
 
 ### `sweep_statistics`
 
-TeNPy per-sweep arrays. Add search_energy_shift to the recorded E values to restore the original energy convention. Non-finite diagnostics are encoded as null. Names depend on the installed TeNPy version.
+TeNPy arrays with one entry per iteration (two sweeps). Add search_energy_shift to the recorded E values to restore the original energy convention. Non-finite diagnostics are encoded as null. Names depend on the installed TeNPy version.
 
 ### `seed_trials`
 

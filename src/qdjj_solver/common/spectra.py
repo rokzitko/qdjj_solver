@@ -151,7 +151,8 @@ class FloquetTransitions:
     """True when bra and ket come from the same ``FloquetStates`` object. Only then can
     ``lines`` identify and remove elastic contributions."""
     complete: bool
-    """All states of the bra representation were returned without a bra subset. Check ``completeness`` separately."""
+    """Sambe or propagator with ``selection="all"``, the expected bra state count and no bra subset.
+    Check ``completeness`` and harmonic convergence separately."""
     default_initial: int
     """Initial state used by ``lines()`` without arguments: the dressed ground state of the ket sector,
     ``dressed_state(0)``, or the first ket state if that state was not selected."""

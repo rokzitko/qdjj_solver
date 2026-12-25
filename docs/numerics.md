@@ -150,15 +150,23 @@ the largest Ritz value in any $k$-dimensional trial space bounds the $k$-th exac
 eigenvalue from above. Distinct product states form an exactly orthonormal trial
 space. Subtracting a value above this bound places all requested eigenvalues below
 the artificial zeros, without an extensive shift from empty high-energy modes.
-In `metadata["roots"][i]["sweep_statistics"]`, TeNPy's `E` values refer to
-the shifted search Hamiltonian. Add `metadata["search_energy_shift"]` to
+TeNPy records one entry in `metadata["roots"][i]["sweep_statistics"]` per
+iteration of two sweeps. It checks stopping conditions at these boundaries.
+For example, TeNPy 1.1.1 stops on the sweep limit when the count **exceeds**
+`max_sweeps`: a trial with `min_sweeps=max_sweeps=4` can run six sweeps,
+with entries at sweeps 2, 4 and 6. Inspect `metadata["roots"][i]["sweeps"]`
+for the actual count.
+
+The recorded `E` values refer to the shifted search Hamiltonian.
+Add `metadata["search_energy_shift"]` to
 express that history in the original energy convention. For physical results
 use `result.energies`: the solver evaluates the original Hamiltonian on the
 final normalized states. Trial energies and residuals also use that Hamiltonian.
 
-The shift is also used when seeking a single eigenstate. TeNPy's energy check
-divides by $\max(E,1)$, so a negative search energy makes `energy_tolerance` an absolute
-per-sweep criterion, independent of extensive empty-mode energies.
+The shift is also used when seeking a single eigenstate. TeNPy divides the
+energy change between records by the number of sweeps in the iteration and
+by $\max(E,1)$. For negative search energy $E$, `energy_tolerance` therefore
+applies to the absolute value of the mean change per sweep.
 
 Initial product states are chosen to have low local energies and the requested
 conserved quantum numbers. By default, each eigenstate is sought from four

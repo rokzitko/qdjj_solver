@@ -30,7 +30,7 @@ _CHOICES = dict(basis=("fock", "eigen"), selection=("tracked", "all"),
 
 @dataclass(frozen=True)
 class FloquetOptions:
-    """Floquet settings; energies and tolerances share the Hamiltonian's units.
+    """Floquet settings. Energies and frequencies use Hamiltonian units with hbar=1.
 
     ``floquet_cutoff`` is M (blocks m=-M..M). ``basis='eigen'``
     truncates the many-body space to the ``basis_states`` lowest static
@@ -44,24 +44,26 @@ class FloquetOptions:
     """``"fock"`` uses the full QP Fock space of the sector, ``"eigen"`` the ``basis_states`` lowest static
     eigenstates."""
     states: int = 4
-    """Number of lowest static states tracked through the drive; they label the dressed states."""
+    """Number of lowest static states tracked through the drive, capped at the sector dimension."""
     basis_states: int = 32
-    """Size K of the static eigenbasis for ``basis="eigen"``; choose K at a gap of the static spectrum,
+    """Requested size K of the static eigenbasis for ``basis="eigen"``, capped at the sector dimension.
+    Choose K at a gap of the static spectrum,
     retaining complete degenerate multiplets. Must be at least ``states``. Supply K+1 static
     eigenpairs to check the gap unless K reaches the full sector dimension."""
     selection: str = "tracked"
-    """``"tracked"`` follows the tracked static states. ``"all"`` keeps distinct Floquet states found by the
-    solver; shift-invert requires explicit ``targets`` and finds only nearby states."""
+    """``"tracked"`` follows the tracked static states. ``"all"`` keeps all candidates after removing
+    identified replicas; shift-invert requires explicit ``targets`` and finds only nearby states."""
     branch: str = "auto"
-    """Replica that defines the reported quasienergy: ``"label"`` continues the assigned static state,
+    """Replica that defines the reported quasienergy: ``"label"`` centres the projection on the assigned static state,
     ``"centroid"`` is the replica whose harmonic centroid lies in [-1/2, 1/2); ``"auto"`` uses ``"label"``
     for ``selection="tracked"`` and ``"centroid"`` for ``selection="all"``."""
     method: str = "auto"
     """Sambe eigensolver: ``"dense"``, ``"shift-invert"`` or ``"auto"`` (dense up to ``dense_dimension``).
     Shift-invert falls back to dense below dimension ``max(8, 2*eigenpairs_per_target + 2)``."""
     dense_dimension: int = 2000
-    """Dense selection threshold for automatic Sambe and static solves; hard upper limit on the
-    propagator dimension. Explicit dense Sambe solves still check dimension and memory budgets."""
+    """Automatic Sambe dense threshold and hard limit on the propagator dimension. Static solves
+    use dense diagonalization up to this threshold and QP automatic dispatch above it.
+    Explicit dense Sambe solves still check dimension and memory budgets."""
     targets: tuple[float, ...] | None = None
     """Explicit shift-invert target quasienergies, used once without offsets. The default uses the
     tracked static energies plus ``target_shift`` and permits adaptive doubling."""
@@ -91,7 +93,8 @@ class FloquetOptions:
     """Remove scalar parts of nonzero harmonics. This redistributes mode weights and leaves
     quasienergies unchanged in the infinite harmonic space; check finite-cutoff convergence."""
     tolerance: float = 1e-11
-    """Eigensolver tolerance of the static solution and of the shift-invert iterations."""
+    """Relative ARPACK tolerance for iterative static solves and the shift-invert operator.
+    Unused by dense diagonalization."""
     residual_tolerance: float = 2e-9
     """Largest accepted window residual of the Sambe and static solutions, in energy units."""
     maxiter: int = 10000
@@ -152,8 +155,8 @@ class FloquetStates:
     basis or in the static eigenbasis (``representation='static'``). The stored
     window ``|m| <= M'`` can exceed the Floquet cutoff M, because the branch choice
     shifts the harmonic index. Quasienergies belong to the chosen branch;
-    ``mean_energies`` (eps-omega<m>) are branch invariant. ``static_weights[n, a]``
-    is the time-averaged weight of static state a.
+    ``mean_energies`` are branch invariant. ``static_weights[n, a]`` is the
+    contribution of the stored harmonics to the time-averaged weight of static state a.
     """
 
     kind: ClassVar[str] = "floquet"
@@ -168,7 +171,8 @@ class FloquetStates:
     folded: np.ndarray
     """Quasienergies folded into the zone around ``zone_center``, shape (n,)."""
     mean_energies: np.ndarray
-    """Replica-independent time-averaged energies eps - omega <m>, shape (n,)."""
+    """Replica-independent mean energies, shape (n,). Sambe and rotating-wave: eps - omega <m>.
+    Propagator: time average of the energy before truncating the mode harmonics."""
     harmonic_indices: np.ndarray
     """Harmonic indices m of the stored modes, shape (2M'+1,)."""
     modes: np.ndarray
@@ -177,13 +181,14 @@ class FloquetStates:
     harmonic_weights: np.ndarray
     """Harmonic weights, the squared norms of u_m, shape (n, 2M'+1)."""
     centroids: np.ndarray
-    """Harmonic centroids <m>, shape (n,)."""
+    """Harmonic centroids <m> normalized by the total stored weight, shape (n,)."""
     boundary_weights: np.ndarray
     """Weight in the outermost harmonic blocks m = -M and M (Sambe) or outside the window -M <= m <= M
     (propagator); zero for the rotating-wave model; shape (n,)."""
     static_weights: np.ndarray
-    """Time-averaged weights of the static eigenstates a, the sum over m of the squared overlaps of a with u_m;
-    shape (n, s), with s = ``states`` for the Fock basis and s = K for the static basis."""
+    """Squared overlaps of static states with u_m summed over stored m, shape (n, s).
+    Sambe and propagator: s is ``states`` (Fock) or ``basis_states`` (static), capped at the
+    sector dimension. Rotating-wave: s is one plus the largest requested static index."""
     labels: np.ndarray
     """Index of the static state assigned to each Floquet state, shape (n,)."""
     residuals: np.ndarray
@@ -385,7 +390,7 @@ def _shifted_overlap(a, b, shift):
 
 
 def _distinct(energies, modes, centroids, omega):
-    """Keep one replica (smallest |<m>|) of each Floquet state.
+    """Filter likely replicas, preferring small |<m>|. A short window can leave duplicates.
 
     A replica shifted by l harmonics has quasienergy eps+l*omega. It is recognized
     by its projection on the kept states of that energy, which also handles
@@ -498,7 +503,7 @@ def _finish(problem, method, energies, modes, residuals, extra, per_state=None, 
                     method=method, options=asdict(options), branch=branch, branch_shifts=shifts.tolist(),
                     selection="all" if method == "rwa" else options.selection,
                     zone_center=options.zone_center, coordinates_sha256=problem.periodic.coordinate_fingerprint())
-    # Complete: every Floquet state of the representation is present (needed for sum rules).
+    # This tests the state count; use the probe sum rule to check captured weight.
     complete = method != "rwa" and options.selection == "all" and len(selected) == problem.dimension
     gap = problem.static_gap
     scale = max(1., abs(float(problem.static.energies[0])))
@@ -810,8 +815,10 @@ def rwa_model(periodic, states, photons, cutoff=None, sector=DEFAULT_SECTOR, opt
     """Few-level rotating-wave model: the Sambe matrix restricted to ``|a_i, n_i>``.
 
     Q_ij=(H_{n_i-n_j})_{a_i a_j}+n_i omega delta_ij, in static eigenstates of the
-    reference Hamiltonian. Choose photon numbers so that E_a+n_a omega are nearly
-    degenerate; at resonance the splitting is ``2|(H_{n_a-n_b})_{ab}|``.
+    reference Hamiltonian. Choose photon numbers so the diagonal entries
+    ``(H_0)_{aa} + n_a omega`` are nearly degenerate. For two equal diagonal
+    entries the splitting of the two-state matrix is ``2|(H_{n_a-n_b})_{ab}|``.
+    Reported quasienergies include branch shifts by multiples of omega.
     """
     options = _options(options)
     states = [int(a) for a in states]

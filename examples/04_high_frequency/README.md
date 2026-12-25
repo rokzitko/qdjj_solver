@@ -11,22 +11,25 @@ internal process, and compute:
 - the drive-induced crossing at which the doublet becomes the lowest dressed state, and the
   decoupling of the dot at the first zero of $J_0$;
 - the van Vleck effective Hamiltonians of orders 0, 1 and 2, solved like any static
-  Hamiltonian and compared with exact Sambe quasienergies, and the scaling of their error with
+  Hamiltonian and compared with finite-cutoff Sambe quasienergies, and the scaling of their error with
   $\Omega$.
 
 ## Physics in brief
 
 In the reference junction the phase $\phi=\phi_R-\phi_L$ enters each tunnelling amplitude as a
 factor $e^{\pm i\phi/4}$. For the drive $\phi(t)=\phi_0+A\cos\Omega t$ the Jacobi–Anger
-expansion gives harmonics $H_k\propto J_k(A/4)$, and the time average $H_0$ is the junction
-with a renormalized hybridization:
+expansion gives tunnelling harmonics proportional to $J_k(A/4)$. The time average
+$H_0$ has modified hopping amplitudes $t_l$ and hence a renormalized hybridization:
 
 ```math
-H_0=H(\phi_0)\big\vert_{\Gamma\to\Gamma J_0(A/4)^2}.
+H_0=H(\phi_0)\big\vert_{t_l\to t_l J_0(A/4)},\qquad
+\Gamma_{\mathrm{eff}}=\Gamma J_0(A/4)^2.
 ```
 
-When $\Omega$ exceeds the width of the many-body spectrum, the quasienergies are the eigenvalues
-of the van Vleck effective Hamiltonian
+When $J_0$ becomes negative, changing the sign of the dot operators restores
+positive hoppings without changing the spectrum. For $\Omega$ large compared
+with the many-body spectral width, the quasienergies are approximated by the
+eigenvalues of the van Vleck effective Hamiltonian
 
 ```math
 H_{\mathrm{eff}}=H_0+\frac{1}{\Omega}\sum_{m\ge1}\frac{[H_m,H_{-m}]}{m}+O\big(\Omega^{-2}\big),
@@ -36,7 +39,8 @@ and its truncation at order $n$ has an error of order $\Omega^{-(n+1)}$. A singl
 cosine drive is even in time, $H_{-k}=H_k$, so the first-order term vanishes and $H_0$ alone is
 accurate to order $\Omega^{-2}$.
 
-As $A$ grows, the effective coupling decreases. The doublet becomes the lowest dressed state
+Up to the first zero of $J_0$, the effective coupling decreases with $A$.
+To leading order, the doublet becomes the lowest dressed state
 when $\Gamma J_0(A/4)^2$ falls below the critical coupling $\Gamma_c$ of the static
 singlet–doublet transition, the 0–π transition of the junction: a level crossing induced by
 the drive. At $A=4\times2.405\approx9.62$, the first zero of $J_0(A/4)$, the time-averaged
@@ -110,9 +114,12 @@ scans, and `high_frequency.png`.
 The quick profile fits the error exponents to three frequencies instead of seven, so its
 exponents differ slightly from those of the full profile.
 
-The full profile reproduces both panels of the figure of chapter
-“Example: the high-frequency limit” (`ch:ex-highfreq`), as panels (c) and (a), and adds the
-deviation from the renormalized junction in panel (b):
+Panel (a) uses the junction of panel (b) in “Example: the high-frequency limit”
+(`ch:ex-highfreq`), with Floquet cutoff $M=4$ here and $M=3$ in the manual.
+Panel (b) shows the deviation from the renormalized junction. Panel (c) tests the
+same scaling law as the manual with different single-lead parameters. It uses
+the largest error of the two parity-sector ground branches at full QP cutoff
+and $M=6$; the manual compares the entire odd $S_z=1/2$ sector at $M=4$.
 
 ![Quasienergies versus phase-drive amplitude, deviation from the renormalized junction and van Vleck error versus drive frequency](expected.png)
 
@@ -120,8 +127,8 @@ deviation from the renormalized junction in panel (b):
 
 - **Panel (a).** The Floquet quasienergies (markers) lie on the static levels of the junction
   with $\Gamma J_0(A/4)^2$ (lines). The doublet crosses below the singlet at $A=3.767$ (solid
-  vertical line). At the zero of $J_0$ (dotted line) the singlets meet at $U/2$ and the doublet
-  returns to 0. Beyond it, $J_0$ changes sign, $J_0^2$ and the coupling grow again, and the
+  vertical line). At the zero of $J_0$ (dotted line) the **static** singlets meet at $U/2$
+  and the static doublet returns to 0. Beyond it, $J_0$ changes sign, $J_0^2$ and the coupling grow again, and the
   levels turn back.
 - **Panel (b).** The quasienergies differ from the renormalized junction by at most
   $8\times10^{-4}$, a correction of order $\Omega^{-2}$. The second-order van Vleck Hamiltonian

@@ -7,7 +7,7 @@ their positions and strengths.
 
 \section{The Floquet golden rule}
 
-Add to the driven Hamiltonian a weak probe $\lambda X(t)\cos\omega_pt$, where $X(t)$ is an
+Add to the driven Hamiltonian a weak probe $\lambda X(t)\cos(\omega_pt+\theta)$, where $X(t)$ is an
 operator, possibly modulated by the drive, with harmonics $X(t)=\sum_kX_k\ee^{\ii k\Omega t}$.
 Between Floquet states the probe matrix element oscillates at a ladder of frequencies,
 \begin{equation}\label{eq:floquet-element}
@@ -15,14 +15,16 @@ Between Floquet states the probe matrix element oscillates at a ladder of freque
   \ee^{\ii(\qe_\alpha-\qe_\beta+q\Omega)t},\qquad
   X^{(q)}_{\alpha\beta}=\sum_{m,k}\matel{u_{\alpha,m+k-q}}{X_k}{u_{\beta,m}} .
 \end{equation}
-First-order perturbation theory, averaged over many drive periods, gives the transition rate
-from $\beta$ to $\alpha$,
+First-order perturbation theory, averaged over many drive periods and over the probe
+phase $\theta$, gives the transition rate from $\beta$ to $\alpha$,
 \begin{equation}\label{eq:floquet-golden}
   \Gamma_{\beta\to\alpha}(\omega_p)=\frac{\pi\lambda^2}2\sum_q\abs{X^{(q)}_{\alpha\beta}}^2
   \Bigl[\delta\bigl(\omega_p-\omega^{(q)}_{\alpha\beta}\bigr)+\delta\bigl(\omega_p+\omega^{(q)}_{\alpha\beta}\bigr)\Bigr],
   \qquad \omega^{(q)}_{\alpha\beta}=\qe_\alpha-\qe_\beta+q\Omega ,
 \end{equation}
 the Floquet generalization of Fermi's golden rule~\cite{grifoni1998driven,kohler2005driven}.
+The phase average matters when $2\omega_p$ is an integer multiple of $\Omega$:
+absorption and emission amplitudes from different harmonics can then interfere.
 Each pair of Floquet states contributes a ladder of lines separated by the drive frequency.
 In the photon picture of \cref{sec:photons}, $q$ counts the drive photons exchanged during
 the transition, and $\abs{X^{(q)}_{\alpha\beta}}^2$ is the strength of the $q$-photon line. A
@@ -32,8 +34,9 @@ corresponds to stimulated emission into the probe.
 The set of lines is a property of the physical Floquet states. Choosing another replica for
 the final state, $(\qe_\alpha+\ell\Omega,u_{\alpha,m-\ell})$, relabels $X^{(q)}\to
 X^{(q+\ell)}$ but leaves every line frequency and strength unchanged. For a Hermitian probe,
-$\overline{X^{(q)}_{\alpha\beta}}=X^{(-q)}_{\beta\alpha}$. Without a drive only $q=0$
-survives, and $X^{(0)}$ reduces to the static matrix element.
+$\overline{X^{(q)}_{\alpha\beta}}=X^{(-q)}_{\beta\alpha}$. For a static Hamiltonian
+and a time-independent $X$, choosing the static energies as quasienergies leaves
+only $q=0$, with $X^{(0)}$ the static matrix element.
 
 \paragraph{Sum rule.}
 Parseval's theorem and the completeness of the Floquet states give
@@ -44,8 +47,9 @@ Parseval's theorem and the completeness of the Floquet states give
 the time-averaged weight of the state $X(t)\ket{\psi_\beta}$. For a restricted destination
 sector or QP cutoff, replace $X$ by its projection into that space.
 The code reports the two sides as \code{captured} and \code{total}. The latter
-is evaluated before truncating to $K$ static eigenstates. The flag \code{complete}
-refers to the retained representation alone. The ratio \code{completeness} can
+is evaluated before projecting the probe image onto the final $K$ static eigenstates.
+The flag \code{complete} checks the final state count in the retained representation
+with \code{selection="all"} and no final-state restriction. The ratio \code{completeness} can
 therefore be small even with this flag set. A finite harmonic window also spoils
 orthonormality at individual times, so the ratio can exceed unity. Check its
 approach to one for nonzero total strength as $K$ and $M$ increase.

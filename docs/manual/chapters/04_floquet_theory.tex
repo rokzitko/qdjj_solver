@@ -84,7 +84,7 @@ which acts in the extended (Sambe) space of $T$-periodic states with scalar prod
 $\langle\!\langle a\vert b\rangle\!\rangle=T^{-1}\int_0^T\dd t\,\braket{a(t)}{b(t)}$~\cite{sambe1973steady}.
 The diagonal blocks are copies of the time-averaged Hamiltonian $H_0$ shifted by multiples
 of $\Omega$; the off-diagonal blocks are the drive harmonics. For a monochromatic drive
-linear in a parameter, only $H_{\pm1}$ are nonzero and $Q$ is block-tridiagonal. \pkg{}
+linear in a parameter, only $H_0$ and $H_{\pm1}$ can be nonzero and $Q$ is block-tridiagonal. \pkg{}
 truncates the matrix to the blocks $\abs m\le M$, where $M$ is the \emph{Floquet cutoff}
 (option \code{floquet_cutoff}).
 
@@ -95,9 +95,9 @@ Every physical Floquet state therefore appears as an infinite ladder of \emph{re
 one per Brillouin zone. The harmonic weights $\norm{u_m}^2$ sum to one (for
 $\langle\!\langle u\vert u\rangle\!\rangle=1$), and their centroid
 $\expval m=\sum_m m\norm{u_m}^2$ shifts by $\ell$ from one replica to the next. The
-truncation distorts the replicas near the edges of the window $\abs m\le M$. The code
-therefore works with the most central replica and reports the weight in the outermost
-blocks as a convergence diagnostic.
+truncation distorts the replicas near the edges of the window $\abs m\le M$. The Sambe
+solver therefore favours central replicas (\cref{sec:sambe-method}) and reports the
+weight in the outermost blocks as a convergence diagnostic.
 
 \paragraph{Mean energy.}
 Taking the expectation value of \eqref{eq:sambe} in a normalized Floquet mode gives
@@ -135,8 +135,9 @@ would cross; the drive opens a gap $b$ between them, the Rabi splitting. A syste
 $\ket\up$ oscillates as $P_\dn(t)=(b^2/w^2)\sin^2(wt/2)$, so the Rabi splitting at resonance
 equals the frequency of the Rabi oscillations. For a linearly polarized field,
 $b\cos(\Omega t)\sigma_x$, the same picture holds up to counter-rotating corrections of
-order $b^2/\omega_0$ (\cref{ch:ex-tls}). \pkg{} reproduces \cref{eq:circular} to machine
-precision with all its methods, and the code is tested against it.
+order $b^2/\omega_0$ (\cref{ch:ex-tls}). For the circular drive the resonant
+two-state block is exact. The tests compare Sambe, rotating-wave and propagator
+quasienergies with \cref{eq:circular}, and check the van Vleck expansion order by order.
 
 \section{The photon picture}\label{sec:photons}
 
@@ -158,7 +159,7 @@ energy that is defined only up to multiples of $\Omega$.
 Two bare levels $E_a$ and $E_b$ are resonant when $E_b-E_a=k\Omega$ for some integer $k$:
 in the photon picture, the states $\ket a\otimes\ket{\bar N}$ and $\ket b\otimes\ket{\bar
 N-k}$ are degenerate, and absorbing $k$ photons transfers the system from $a$ to $b$ without
-energy cost. The drive couples them, and the Floquet spectrum shows an avoided crossing, the
+energy cost. If the drive couples them, the Floquet spectrum shows an avoided crossing, the
 Autler--Townes splitting~\cite{autler1955stark}. For $k=1$ its size is set directly by the
 first harmonic of the drive. For $k>1$ it comes from the harmonic $H_k$, from virtual
 intermediate states, or, for strong modulation, from Bessel functions of the modulation
@@ -190,7 +191,7 @@ time-dependent electrochemical potential, i.e.\ a voltage (\cref{sec:phase-volta
 Without the drive, $\qe_a=E_a$ and $\ket{u_m}=\delta_{m0}\ket a$. To second order in the
 drive, the quasienergy of a nondegenerate state shifts by the dynamical (AC) Stark shift
 \begin{equation}\label{eq:ac-stark}
-  \delta\qe_a=\sum_{(b,m)\ne(a,0)}\frac{\abs{\matel b{H_m}a}^2}{E_a-E_b-m\Omega},
+  \delta\qe_a=\sum_{m\ne0}\sum_b\frac{\abs{\matel b{H_m}a}^2}{E_a-E_b-m\Omega},
 \end{equation}
 obtained by perturbation theory in the Sambe space. Here $E_a$ and $\ket a$ are the
 eigenvalues and eigenstates of the time-averaged Hamiltonian $H_0$. For a drive linear in a
@@ -201,8 +202,8 @@ $E_b-E_a=-m\Omega$, where degenerate perturbation theory, the rotating-wave appr
 of \cref{sec:rwa}, must be used.
 
 \paragraph{Resonant driving.}
-Near a one-photon resonance the two coupled states $\ket a\otimes\ket{\bar N}$ and $\ket
-b\otimes\ket{\bar N-1}$ form an isolated two-level system. Its splitting at resonance, the
+Near an isolated one-photon resonance the rotating-wave approximation retains
+$\ket a\otimes\ket{\bar N}$ and $\ket b\otimes\ket{\bar N-1}$. Their splitting at resonance, the
 Rabi splitting, is $2\abs{\matel b{H_{-1}}a}$; it equals the frequency of Rabi
 oscillations between $a$ and $b$~\cite{rabi1937space}. The counter-rotating
 couplings shift the resonance by an amount of second order in the drive, the

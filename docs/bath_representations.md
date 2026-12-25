@@ -184,7 +184,7 @@ covering large normal-state energies. Coordinates and weights are exactly mirror
 
 An omitted bath section in a `qdjj-solver` reference-model input selects a
 cosh grid with `pairs=8`. For reproducible work, write the bath section explicitly.
-The bath's JSON `kind` must be **`"cosh-grid"`**.
+Use `"kind": "cosh-grid"` or omit `kind` for this quadrature.
 
 `bath.metadata["measure_error"]` records $\sum_iw_i-1$. Preserve the computed
 quadrature weights and reduce this error by refining the quadrature.
@@ -261,7 +261,7 @@ maximum relative error is an additional diagnostic alongside the least-squares o
 | `frequency_min` | `1e-3` | Positive lower fitting frequency, strictly below `frequency_cutoff`. Decreasing it adds low-frequency decades to the objective; zero itself is not sampled. |
 | `frequency_cutoff` | `100.0` | Finite upper fitting frequency in the same energy units. Extending it tests sensitivity to high-frequency information. It need not equal $D$. |
 | `frequency_points` | `1000` | Integer mesh size, at least 10. Increase it to test mesh convergence at fixed pole count; refine bath size separately through `levels`. |
-| `starts` | `4` | Positive integer number of optimization starts. One deterministic initialization is followed by randomized starts. More starts can improve robustness and increase fitting cost. |
+| `starts` | `4` | Positive integer number of optimization starts. After the deterministic first start, only nonzero initial energies are randomized and the initial residues are derived from them. For `levels=1` every start is identical. |
 | `seed` | `1729` | Random-number seed for initial guesses. A fixed seed aids reproducibility; save the final coefficients to reuse the identical bath with other library versions. |
 | `relative_weight` | `0.0` | Any finite exponent is accepted. Values between zero and one interpolate between the absolute and relative objectives. Weighting the high-frequency relative error more strongly can change low-energy accuracy at fixed $L$. |
 | `max_nfev` | `5000` | Keyword-only positive integer: maximum function evaluations **per start**. Each start receives its own budget; fit accuracy is assessed separately. Booleans are rejected. |
@@ -793,7 +793,7 @@ identifies the source revision, solver files, and numerical-library versions;
   and an 8 GiB limit on estimated storage. This avoids an automatic
   change between sparse and matrix-free diagonalization being mistaken for a
   bath-family effect. DMRG refinement calculations use two initial-state trials,
-  up to 60 sweeps, energy tolerance `1e-11`, and physical residual tolerance `1e-7`.
+  `max_sweeps=60`, energy tolerance `1e-11`, and physical residual tolerance `1e-7`.
 - Timings have one untimed warm-up followed by five bath-construction repetitions
   or three many-body repetitions. Each task runs in a fresh process, serially,
   with one computational thread. Individual samples, medians, and quartiles are

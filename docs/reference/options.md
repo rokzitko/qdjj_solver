@@ -5,7 +5,8 @@
 Option objects are immutable dataclasses with fields fixed at construction.
 Unified `qdjj_solver.solve` and the Floquet entry points
 also accept dictionaries; direct static backend solvers require their own option objects.
-Energies and tolerances are in the units of the Hamiltonian. The descriptions are the field
+Energies and Hamiltonian residuals use the Hamiltonian's energy unit. Relative tolerances,
+probabilities and overlaps are dimensionless. The descriptions are the field
 docstrings in the source; [Using the solver and saving results](../interfaces.md) explains how to
 choose the settings.
 
@@ -35,9 +36,9 @@ choose the settings.
 |---|---|---|---|
 | `eigenpairs` | `int` | `1` | Number of eigenstates to calculate, optimized sequentially. |
 | `chi_max` | `int` | `128` | Maximum MPS bond dimension. |
-| `max_sweeps` | `int` | `60` | Maximum number of sweeps per initial-state trial and eigenstate. |
+| `max_sweeps` | `int` | `60` | TeNPy stopping threshold per trial and eigenstate. Checks occur every two sweeps; the actual count can exceed this setting. |
 | `min_sweeps` | `int` | `10` | Minimum number of sweeps per initial-state trial and eigenstate. |
-| `energy_tolerance` | `float` | `1e-11` | Absolute energy tolerance, in energy units: TeNPy's sweep-to-sweep energy criterion and the stability test of the last sweep energies; the local Lanczos tolerance `E_tol` is derived from it. |
+| `energy_tolerance` | `float` | `1e-11` | Energy tolerance for the mean change per sweep between TeNPy checks at negative search energy and for the stability of the last three recorded energies. The local Lanczos tolerance `E_tol` is derived from it. |
 | `entropy_tolerance` | `float` | `1e-8` | Dimensionless entropy-change threshold of TeNPy's stopping test. |
 | `residual_tolerance` | `float` | `1e-7` | Maximum accepted physical residual norm for convergence of the finite problem, in energy units. |
 | `orthogonality_tolerance` | `float` | `1e-8` | Tolerance on deviations of the overlap matrix from the identity and on overlaps with earlier eigenstates. |
@@ -66,12 +67,12 @@ choose the settings.
 |---|---|---|---|
 | `floquet_cutoff` | `int` | `4` | Floquet cutoff M: the Sambe matrix retains the harmonic blocks m = -M, ..., M. |
 | `basis` | `str` | `"fock"` | `"fock"` uses the full QP Fock space of the sector, `"eigen"` the `basis_states` lowest static eigenstates. |
-| `states` | `int` | `4` | Number of lowest static states tracked through the drive; they label the dressed states. |
-| `basis_states` | `int` | `32` | Size K of the static eigenbasis for `basis="eigen"`; choose K at a gap of the static spectrum, retaining complete degenerate multiplets. Must be at least `states`. Supply K+1 static eigenpairs to check the gap unless K reaches the full sector dimension. |
-| `selection` | `str` | `"tracked"` | `"tracked"` follows the tracked static states. `"all"` keeps distinct Floquet states found by the solver; shift-invert requires explicit `targets` and finds only nearby states. |
-| `branch` | `str` | `"auto"` | Replica that defines the reported quasienergy: `"label"` continues the assigned static state, `"centroid"` is the replica whose harmonic centroid lies in [-1/2, 1/2); `"auto"` uses `"label"` for `selection="tracked"` and `"centroid"` for `selection="all"`. |
+| `states` | `int` | `4` | Number of lowest static states tracked through the drive, capped at the sector dimension. |
+| `basis_states` | `int` | `32` | Requested size K of the static eigenbasis for `basis="eigen"`, capped at the sector dimension. Choose K at a gap of the static spectrum, retaining complete degenerate multiplets. Must be at least `states`. Supply K+1 static eigenpairs to check the gap unless K reaches the full sector dimension. |
+| `selection` | `str` | `"tracked"` | `"tracked"` follows the tracked static states. `"all"` keeps all candidates after removing identified replicas; shift-invert requires explicit `targets` and finds only nearby states. |
+| `branch` | `str` | `"auto"` | Replica that defines the reported quasienergy: `"label"` centres the projection on the assigned static state, `"centroid"` is the replica whose harmonic centroid lies in [-1/2, 1/2); `"auto"` uses `"label"` for `selection="tracked"` and `"centroid"` for `selection="all"`. |
 | `method` | `str` | `"auto"` | Sambe eigensolver: `"dense"`, `"shift-invert"` or `"auto"` (dense up to `dense_dimension`). Shift-invert falls back to dense below dimension `max(8, 2*eigenpairs_per_target + 2)`. |
-| `dense_dimension` | `int` | `2000` | Dense selection threshold for automatic Sambe and static solves; hard upper limit on the propagator dimension. Explicit dense Sambe solves still check dimension and memory budgets. |
+| `dense_dimension` | `int` | `2000` | Automatic Sambe dense threshold and hard limit on the propagator dimension. Static solves use dense diagonalization up to this threshold and QP automatic dispatch above it. Explicit dense Sambe solves still check dimension and memory budgets. |
 | `targets` | `tuple[float, ...] \| None` | `None` | Explicit shift-invert target quasienergies, used once without offsets. The default uses the tracked static energies plus `target_shift` and permits adaptive doubling. |
 | `eigenpairs_per_target` | `int` | `8` | Initial number of shift-invert eigenpairs per target; doubled for a default target until its tracked state is assigned a distinct Floquet state with at least `tracking_threshold` weight. |
 | `max_eigenpairs_per_target` | `int` | `64` | Upper limit on `eigenpairs_per_target` during successive doubling. |
@@ -82,7 +83,7 @@ choose the settings.
 | `step_tolerance` | `float \| None` | `None` | If set, raise an error when any propagator step error estimate exceeds it, in energy units, before state selection. Requires `step_check=True`. |
 | `zone_center` | `float` | `0.` | Centre c of the zone [c - omega/2, c + omega/2) of the `folded` quasienergies. |
 | `drop_scalar_harmonics` | `bool` | `False` | Remove scalar parts of nonzero harmonics. This redistributes mode weights and leaves quasienergies unchanged in the infinite harmonic space; check finite-cutoff convergence. |
-| `tolerance` | `float` | `1e-11` | Eigensolver tolerance of the static solution and of the shift-invert iterations. |
+| `tolerance` | `float` | `1e-11` | Relative ARPACK tolerance for iterative static solves and the shift-invert operator. Unused by dense diagonalization. |
 | `residual_tolerance` | `float` | `2e-9` | Largest accepted window residual of the Sambe and static solutions, in energy units. |
 | `maxiter` | `int` | `10000` | Maximum number of iterations of the static and shift-invert eigensolvers. |
 | `max_dimension` | `int` | `5_000_000` | Largest Fock-basis dimension. `solve_floquet` also applies it to the Sambe dimension; the dressed-spectrum Lanczos path checks the Lanczos storage separately. |

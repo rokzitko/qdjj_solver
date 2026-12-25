@@ -95,9 +95,10 @@ Residual evaluation has its own temporary memory cost, described in
 
 The local Lanczos threshold `lanczos_probability_tolerance` (TeNPy's `P_tol`, default
 `1e-14`) is independent of `energy_tolerance` and of the residual tolerance
-`residual_tolerance`. Check the full-state residual explicitly to assess the combined accuracy. The
-solver passes the local threshold to TeNPy for each calculation, preserving TeNPy's defaults. Saved results
-record the value used in `metadata["options"]`.
+`residual_tolerance`. The solver derives the local `E_tol` from `energy_tolerance`
+and the search shift. It disables TeNPy's adaptive updates of both local
+tolerances based on truncation error. Saved results record the input settings
+in `metadata["options"]`. Check the full-state residual explicitly.
 
 ### Results and transitions
 

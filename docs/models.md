@@ -16,8 +16,9 @@ general construction with matched Python and JSON examples.
 
 ## Units and energy reference
 
-Energies, gaps, hybridizations, and energy/residual tolerances use the units
-of the supplied Hamiltonian. Both numerical methods use these units directly.
+Energies, gaps, hybridizations and Hamiltonian residual norms use the units
+of the supplied Hamiltonian. The units of solver tolerances depend on the
+[method and criterion](reference/options.md).
 `Impurity.anderson(u, detuning, field)` constructs
 
 ```math
@@ -57,9 +58,10 @@ electron Hamiltonian is therefore
 E_{\mathrm{conventional}}=E_{\mathrm{reported}}+\epsilon_d+E_{\mathrm{BCS}}^{(0)}.
 ```
 
-A coupled-reservoir QP vacuum retains its exact energy difference from that same
-reference. Additive constants are retained in the operator expression and
-saved Hamiltonian.
+A coupled-reservoir QP vacuum retains its energy difference from that same
+reference in `metadata["bath_vacuum_shift"]` and in the Hamiltonian.
+At `gamma=0` the dot decouples, but a direct interlead contact can still
+shift the reservoir ground energy and carry current.
 A user-built `Hamiltonian` uses exactly its specified additive constant.
 
 ## Reservoir measure
@@ -184,14 +186,16 @@ variational papers are listed there as well.
 | `rho_ws` | `0.0` | Dimensionless spin-dependent direct contact $\rho W_S$ defined above |
 | `rho_wn` | `0.0` | Dimensionless spin-independent direct contact $\rho W_N$ defined above |
 | `geometry` | `"junction"` | `"junction"` for two leads or `"single"` for one; the latter requires both direct contacts to be zero |
-| `detuning` | `0.0` | $\epsilon_d+U/2$, in energy units; zero is half filling |
+| `detuning` | `0.0` | $\epsilon_d+U/2$, in energy units; zero makes the empty and doubly occupied **isolated dot** degenerate |
 | `field` | `0.0` | Local Zeeman energy; positive values raise spin-up |
 | `symmetry` | `True` | Use eta coordinates when eligible; otherwise keep physical-impurity coordinates |
 | `compress` | `True` | Freeze dark modes in their vacuum when eligible; use `False` for the full finite-bath spectrum |
 | `bath_reference` | `"isolated"` | `"isolated"` BCS reservoirs or `"coupled"` quadratic environment |
 | `coefficient_tolerance` | `1e-14` | Nonnegative Hamiltonian-coefficient cleanup tolerance, in energy units |
 
-All scalar physical parameters and the cleanup tolerance must be finite. Eta
+All scalar physical parameters and the cleanup tolerance must be finite.
+At zero detuning, a particle–hole asymmetric bath or nonzero `rho_wn` can
+shift the mean dot occupation away from one. Eta
 coordinates require a junction with an exactly mirrored bath, `detuning=0`,
 `rho_wn=0`, and `bath_reference="isolated"`. Compression additionally requires
 `rho_ws=0`. Inspect `h.metadata["paired_mode_compression"]` for the actual choice.
@@ -271,8 +275,10 @@ to the full operator **before** projection. For a bath-QP annihilation operator
 $c$ and a projector $P$ onto its vacuum, $Pc c^\dagger P=P$, whereas
 $(PcP)(Pc^\dagger P)=0$. This matters for composite observables at cutoff boundaries.
 
-`Hamiltonian` checks mode ranges, parity, Hermiticity, and requested symmetries.
-The symmetry checks apply to every surviving term. In `make_model` and
+`Hamiltonian` checks its operator's mode ranges and parity. It accepts a
+Hermiticity error up to $10^{-12}$ times the largest coefficient magnitude.
+`h.check_sector(sector)` checks the requested symmetries term by term;
+both solvers call it. In `make_model` and
 `reference_model`, `coefficient_tolerance` sets an absolute energy scale:
 `FermionOperator.cleaned` zeros the real and imaginary parts **separately**
 when their absolute values are strictly below the tolerance. For example, at
@@ -319,7 +325,7 @@ Eta/paired-mode reduction is restricted to verified symmetric single-dot models.
 **`compress=True` fixes discarded dark modes in their vacuum.** The resulting
 spectrum is restricted to that subspace. Both QP and DMRG act on the modes retained
 by the constructor. For a full finite-bath spectrum, retain all modes with
-`compress=False`; the `qdjj-solver` terminal command uses this setting for both methods.
+`compress=False`; the `qdjj-solver` terminal command defaults to this setting for both methods.
 
 Transforming an arbitrary electron operator with `h.physical_operator` requires
 an uncompressed model: multiplying separately projected electron operators

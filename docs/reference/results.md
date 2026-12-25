@@ -48,13 +48,13 @@ in the source.
 | `omega` | `float` | Drive frequency. |
 | `quasienergies` | `np.ndarray` | Quasienergies, shape (n,), on the chosen branch. |
 | `folded` | `np.ndarray` | Quasienergies folded into the zone around `zone_center`, shape (n,). |
-| `mean_energies` | `np.ndarray` | Replica-independent time-averaged energies eps - omega <m>, shape (n,). |
+| `mean_energies` | `np.ndarray` | Replica-independent mean energies, shape (n,). Sambe and rotating-wave: eps - omega <m>. Propagator: time average of the energy before truncating the mode harmonics. |
 | `harmonic_indices` | `np.ndarray` | Harmonic indices m of the stored modes, shape (2M'+1,). |
 | `modes` | `np.ndarray` | Mode harmonics, shape (2M'+1, d, n): u_m of state j is `modes[i, :, j]` with `harmonic_indices[i] == m`, in the basis given by `representation`. |
 | `harmonic_weights` | `np.ndarray` | Harmonic weights, the squared norms of u_m, shape (n, 2M'+1). |
-| `centroids` | `np.ndarray` | Harmonic centroids <m>, shape (n,). |
+| `centroids` | `np.ndarray` | Harmonic centroids <m> normalized by the total stored weight, shape (n,). |
 | `boundary_weights` | `np.ndarray` | Weight in the outermost harmonic blocks m = -M and M (Sambe) or outside the window -M <= m <= M (propagator); zero for the rotating-wave model; shape (n,). |
-| `static_weights` | `np.ndarray` | Time-averaged weights of the static eigenstates a, the sum over m of the squared overlaps of a with u_m; shape (n, s), with s = `states` for the Fock basis and s = K for the static basis. |
+| `static_weights` | `np.ndarray` | Squared overlaps of static states with u_m summed over stored m, shape (n, s). Sambe and propagator: s is `states` (Fock) or `basis_states` (static), capped at the sector dimension. Rotating-wave: s is one plus the largest requested static index. |
 | `labels` | `np.ndarray` | Index of the static state assigned to each Floquet state, shape (n,). |
 | `residuals` | `np.ndarray` | Shape (n,). Sambe: window residual combined with harmonic leakage, in energy units. Propagator: dimensionless diagonalization residual of the numerical U(T); check time steps separately. Rotating-wave model: residual of the restricted matrix in energy units. |
 | `basis` | `FockBasis` | The QP `FockBasis` of the sector. |
@@ -82,7 +82,7 @@ in the source.
 | `ket_indices` | `np.ndarray` | Indices of the initial states in their `FloquetStates`. |
 | `total` | `np.ndarray` | Time-averaged squared probe-image norm in the destination QP space, before static-basis truncation. |
 | `same_states` | `bool` | True when bra and ket come from the same `FloquetStates` object. Only then can `lines` identify and remove elastic contributions. |
-| `complete` | `bool` | All states of the bra representation were returned without a bra subset. Check `completeness` separately. |
+| `complete` | `bool` | Sambe or propagator with `selection="all"`, the expected bra state count and no bra subset. Check `completeness` and harmonic convergence separately. |
 | `default_initial` | `int` | Initial state used by `lines()` without arguments: the dressed ground state of the ket sector, `dressed_state(0)`, or the first ket state if that state was not selected. |
 | `probe` | `str` | Name of the probe. |
 | `metadata` | `dict` | Probe harmonics, sectors, methods and the matrix-element convention. |

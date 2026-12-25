@@ -24,7 +24,7 @@ Default: `0.4`. Nonnegative finite total hybridization, summed over the leads; e
 
 ### `phi`
 
-Default: `1.8849555921538759`. Finite phase difference phi_R-phi_L in radians; junction phases are [-phi/2, +phi/2].
+Default: `1.8849555921538759`. Finite phase difference phi_R-phi_L in radians; junction phases are [-phi/2, +phi/2]. A single reservoir has phase zero regardless of phi.
 
 ### `rho_ws`
 
@@ -40,7 +40,7 @@ Default: `'junction'`. 'junction' for two leads or 'single' for one.
 
 ### `detuning`
 
-Default: `0.0`. Finite epsilon_d+U/2 in energy units; zero is particle-hole symmetry.
+Default: `0.0`. Finite epsilon_d+U/2 in energy units; zero is the particle–hole symmetry point of the isolated dot.
 
 ### `field`
 
@@ -100,7 +100,7 @@ Default: `False`. Freeze discarded dark modes; requires eligible eta coordinates
 
 ### `bath_reference`
 
-Default: `'isolated'`. 'isolated' or 'coupled'. Coupled coordinates require spin-conserving direct hopping and a nonzero reservoir excitation gap.
+Default: `'isolated'`. 'isolated' or 'coupled'. Coupled coordinates require spin-conserving direct hopping, an unpolarized vacuum and a minimum excitation energy of at least 1e-12 times the smallest lead gap.
 
 ### `coefficient_tolerance`
 
@@ -240,7 +240,7 @@ Default: `100.0`. Positive normal-state half-bandwidth.
 
 ### `samples`
 
-Default: `64`. Number of time samples per period, independent of the number of bath twists.
+Default: `64`. Integer number of time samples per period, at least three, independent of the number of bath twists.
 
 ### `**base`
 
@@ -276,7 +276,7 @@ Default: `1000`. Integer number of logarithmically spaced fit points, at least t
 
 ### `starts`
 
-Default: `4`. Positive number of optimization attempts with different initial guesses; the successful fit with the smallest objective value is retained.
+Default: `4`. Positive integer number of optimization attempts. After the first start, the nonzero initial energies are randomized. The successful fit with the smallest objective value is retained.
 
 ### `seed`
 
@@ -288,7 +288,7 @@ Default: `0.0`. Finite real exponent controlling frequency weighting of the resi
 
 ### `max_nfev`
 
-Default: `5000`. Positive maximum number of function evaluations per optimization attempt. Assess the resulting bath accuracy through fit diagnostics and observable convergence.
+Default: `5000`. Positive integer limit on function evaluations per optimization attempt. Assess the resulting bath accuracy through fit diagnostics and observable convergence.
 
 ## Padé chain-expansion reservoir
 
@@ -296,7 +296,7 @@ Default: `5000`. Positive maximum number of function evaluations per optimizatio
 
 ### `levels`
 
-Default: `required`. Positive number of spinful sites in one reservoir, returned in mirrored star coordinates.
+Default: `required`. Positive integer number of spinful sites in one reservoir, returned in mirrored star coordinates.
 
 ### `delta`
 
@@ -392,11 +392,11 @@ Default: `64`. Integer number of equally spaced samples per period, at least thr
 
 ### `coefficient_tolerance`
 
-Default: `1e-14`. Absolute threshold applied separately to real and imaginary parts of Hamiltonian and sampled observable harmonics. Independent of cleanup in the model builder.
+Default: `1e-14`. Finite nonnegative absolute threshold applied separately to real and imaginary parts of Hamiltonian and sampled observable harmonics. Independent of cleanup in the model builder.
 
 ### `sampling_tolerance`
 
-Default: `1e-09`. Acceptance scale for the midpoint interpolation-error bound, in energy units.
+Default: `1e-09`. Finite nonnegative upper bound on the midpoint interpolation error, in energy units.
 
 ### `verify`
 
@@ -432,11 +432,11 @@ Default: `False`. Bypass the coordinate fingerprint check, even for models with 
 
 ### `coefficient_tolerance`
 
-Default: `1e-14`. Absolute threshold applied separately to real and imaginary parts of Hamiltonian and sampled observable harmonics. Independent of cleanup in the model builder.
+Default: `1e-14`. Finite nonnegative absolute threshold applied separately to real and imaginary parts of Hamiltonian and sampled observable harmonics. Independent of cleanup in the model builder.
 
 ### `sampling_tolerance`
 
-Default: `1e-09`. Midpoint interpolation-error acceptance scale, in energy units.
+Default: `1e-09`. Finite nonnegative upper bound on the midpoint interpolation error, in energy units.
 
 ### `verify`
 
@@ -550,7 +550,7 @@ Twice-spin labels +1 or -1 for every canonical mode, in basis order.
 
 Type: `tuple[int, ...] | None`. Default: `None`.
 
-Optional +1/-1 eta label per mode; required when imposing eta parity.
+Optional +1/-1 eta label per mode; required when imposing eta parity or eta charge.
 
 ### `observables`
 
@@ -596,7 +596,7 @@ Optional nonnegative total occupation of the chosen canonical modes, compatible 
 
 Type: `int | None`. Default: `None`.
 
-Optional integer sum of spin times eta label over occupied modes, including the impurity. Requires eta labels and term-by-term conservation; distinct from eta parity.
+Optional integer sum of twice-spin labels times eta labels over occupied modes, including the impurity. Requires eta labels and term-by-term conservation; distinct from eta parity.
 
 ## Cosine component fields
 

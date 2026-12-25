@@ -2,11 +2,11 @@
 
 ## Goal
 
-Check a Floquet calculation of the phase-driven reference junction in each of its independent
-approximations:
+At fixed QP cutoff two, check four aspects of a Floquet calculation of the phase-driven
+reference junction:
 
 - the Floquet cutoff $M$ for a strong drive, with the rigorous residual bound;
-- the same quasienergies from the one-period propagator, which has no Floquet cutoff;
+- the same quasienergies from the eigenphases of the one-period propagator;
 - the size $K$ of the static basis against the full QP Fock space, with the Fock-space residual;
 - the bath discretization, by following the dressed singlet across the one-photon threshold of
   the continuum for several bath sizes.
@@ -24,19 +24,24 @@ within
 \lvert\varepsilon-\lambda\rvert\le\sqrt{r^2+\ell^2}
 ```
 
-of $\lambda$. This bound is reported as `residuals`. It is first order; for an isolated
+of $\lambda$ in the chosen many-body basis. The bound, reported as `residuals`,
+does not identify the nearby state. It is first order; for an isolated
 quasienergy the actual error is typically of second order in $\ell$, much smaller than the
 bound. The harmonics of a phase drive decay like Bessel functions $J_k(A/4)$, so the error
-falls exponentially with $M$. The one-period propagator $U(T)$ has no Floquet cutoff at all:
-its eigenphases give the quasienergies, and only the time step must be checked.
+falls rapidly with $M$ here. The eigenphases of the one-period propagator $U(T)$
+give the quasienergies modulo $\Omega$ independently of $M$. Check the time step
+and, for state tracking, the cutoff on the stored mode harmonics ($M=8$ here).
 
-A static basis of the $K$ lowest undriven eigenstates retains the resonant couplings among these states,
-but a weak drive also shifts each level by the AC Stark shift
+A basis of the $K$ lowest undriven eigenstates omits virtual transitions to higher states.
+Away from resonances, the second-order contribution from the oscillating harmonics is
 
 ```math
-\delta\varepsilon_a=\sum_{(b,m)\ne(a,0)}\frac{\lvert\langle b\vert H_m\vert a\rangle\rvert^2}{E_a-E_b-m\Omega}.
+\delta\varepsilon_a=\sum_{m\ne0}\sum_b\frac{\lvert\langle b\vert H_m\vert a\rangle\rvert^2}{E_a-E_b-m\Omega}.
 ```
 
+Here the energies and states are those of the time average $H_0$. For a phase
+drive, $H_0$ itself changes at order $A^2$. The AC Stark shifts reported below
+are **total shifts from the undriven energies**, including this change.
 The phase drive couples the subgap states to quasiparticle states at all energies up to the
 bandwidth, and each adds a small term. These contributions are missing from a small static
 basis; `fock_residuals` measures the residual of the static-basis result in the full Fock
@@ -98,14 +103,14 @@ numbers below and the data of the figure, and `convergence.png`.
 | Quasienergy of $S^*$ at $A=1.5$ with the reference cutoff | `strong_Sstar` | -0.102080 | -0.153805 | ±1e-08 |
 | Smallest $M$ with both residual bounds below $10^{-6}$ | `converged_harmonics` | 9 | 9 | exact |
 | Decrease of the error per harmonic, in decades, from $M=2$ to 7 | `decades_per_harmonic` | 1.51 | 1.28 | ±1e-03 |
-| Largest ratio of the actual error to the residual bound | `max_error_over_bound` | at most 1e+00 | at most 1e+00 | upper bound |
+| Largest ratio of the difference from the Sambe reference to the residual bound | `max_error_over_bound` | at most 1e+00 | at most 1e+00 | upper bound |
 | Distance of the propagator quasienergies from the Sambe reference | `propagator_deviation` | at most 1e-09 | at most 1e-09 | upper bound |
 | Estimated time-step error of the propagator | `propagator_step_error` | at most 1e-09 | at most 1e-09 | upper bound |
 | Fock-space quasienergy of $S$ at $A=0.3$ | `fock_S` | -0.826600 | -0.820872 | ±1e-09 |
 | Fock-space quasienergy of $S^*$ at $A=0.3$ | `fock_Sstar` | -0.101083 | -0.112382 | ±1e-09 |
 | AC Stark shift $\varepsilon_S-E_S$ in the Fock space | `stark_shift` | 0.001312 | 0.001282 | ±1e-09 |
 | Static-basis error at $K\approx10$ | `basis_error_small` | 1.63e-03 | 3.37e-03 | ±1e-09 |
-| Static-basis error at the largest $K$ below the Fock dimension | `basis_error_large` | 6.95e-05 | 5.36e-05 | ±1e-09 |
+| Static-basis error at the largest tested $K$ below the Fock dimension | `basis_error_large` | 6.95e-05 | 5.36e-05 | ±1e-09 |
 | Largest ratio of the static-basis error to the Fock-space residual | `max_error_over_fock_residual` | at most 1e+00 | at most 1e+00 | upper bound |
 | One-photon threshold $E_D+\Delta-E_S$, four level pairs | `threshold` | 1.095788 | 1.095788 | ±1e-09 |
 | AC Stark shift of $S$ at $\Omega=1$, two level pairs | `shift_below_2` | 0.002419 | 0.002419 | ±1e-09 |
@@ -119,8 +124,9 @@ numbers below and the data of the figure, and `convergence.png`.
 The quick profile uses a smaller bath, so most of its values differ from those of the full
 profile; the numbers quoted below are those of the full profile.
 
-The full profile reproduces the figure of chapter “Example: numerical convergence”
-(`ch:ex-numerics`):
+The full profile reproduces the scans in “Example: numerical convergence”
+(`ch:ex-numerics`) with 24 time samples per period, adds a propagator comparison
+and omits the final $K=546$ point of the static-basis scan:
 
 ![Quasienergy error versus Floquet cutoff and static basis size, and dressed-singlet shift and weight versus drive frequency for three bath sizes](expected.png)
 
@@ -132,20 +138,29 @@ The full profile reproduces the figure of chapter “Example: numerical converge
   at $M=6$ the bound is about $10^{-4}$ and the error about $10^{-8}$. Using the bound therefore requires
   a few more harmonics than the actual error would require (`converged_harmonics`), giving a conservative convergence criterion.
 - **The propagator.** The one-period propagator in the same static basis agrees with the Sambe
-  reference to $2\times10^{-12}$ (dotted line in panel (a)). This difference equals its own
-  time-step estimate, so it is limited by the time steps of the fourth-order Magnus integrator
-  and not by the Floquet cutoff.
+  reference to about $2.3\times10^{-12}$ (dotted line in panel (a)), consistent with the
+  time-step estimate of the fourth-order Magnus integrator.
 - **Panel (b), the static basis.** The error is already about $10^{-3}$ for $K\approx10$, comparable
   to the AC Stark shift of $S$ itself (dotted line), and decreases only slowly until $K$
   approaches the Fock dimension. The far-off-resonant states that a small basis omits each
   contribute little, but together they shift $S$ by about $10^{-3}$. The Fock residual
   (dashed) exceeds the error by more than an order of magnitude: a rigorous but loose bound.
-- **Panels (c, d), the bath.** The legend gives the Fock dimension of each bath. Below the
-  threshold (dotted) the dressed singlet has nearly the same AC Stark shift for every bath,
-  within about 1.5% at $\Omega=1$ (`shift_below_2` to `shift_below_8`). Above it, every bath
+- **Panels (c, d), the bath.** The legend gives the Fock dimension of each bath.
+  The scan uses $M=3$ and retains static levels below $E_S+2.4\Delta$, completing
+  multiplets ($K=10,18,34$ for two, four and eight pairs). Within this window the
+  shifts agree to about 1.5% at $\Omega=1$ (`shift_below_2` to `shift_below_8`).
+  Above the one-photon threshold (dotted for four pairs), every bath
   shows narrow avoided crossings, at which the static weight of $S$ drops to about one half, at
   positions that differ from bath to bath. The few narrow dips below the threshold are
   two-photon resonances, $2\Omega=E_a-E_S$, with discrete continuum levels $a$.
+
+**Check the static basis separately.** At four pairs and $\Omega=1$, the shift
+is $0.00239446\Delta$ for $K=18$. Repeating the `below` calculation in `run.py`
+with `basis="fock"`, `method="shift-invert"`, `states=1` and `floquet_cutoff=3`
+gives $0.00122654\Delta$ in the full 546-dimensional sector at QP cutoff two.
+Increasing $M$ to 5 changes each shift by less than $10^{-10}\Delta$. The
+small spread across baths therefore gives little information about the
+absolute accuracy of the shift.
 
 ## Try next
 

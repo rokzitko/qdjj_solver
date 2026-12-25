@@ -52,7 +52,7 @@
   },
   "max_error_over_bound": {
    "max": 1.0,
-   "description": "Largest ratio of the actual error to the residual bound"
+   "description": "Largest ratio of the difference from the Sambe reference to the residual bound"
   },
   "propagator_deviation": {
    "max": 1e-09,
@@ -90,7 +90,7 @@
    "value": 6.946452959810667e-05,
    "atol": 1e-09,
    "format": ".2e",
-   "description": "Static-basis error at the largest $K$ below the Fock dimension"
+   "description": "Static-basis error at the largest tested $K$ below the Fock dimension"
   },
   "max_error_over_fock_residual": {
    "max": 1.0,

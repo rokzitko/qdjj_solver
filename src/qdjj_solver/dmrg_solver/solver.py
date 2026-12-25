@@ -24,19 +24,21 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class SolverOptions:
-    """Numerical settings of the DMRG solver; energies and tolerances share the Hamiltonian's units."""
+    """Numerical settings of the DMRG solver. Energy and residual tolerances use Hamiltonian units."""
 
     eigenpairs: int = 1
     """Number of eigenstates to calculate, optimized sequentially."""
     chi_max: int = 128
     """Maximum MPS bond dimension."""
     max_sweeps: int = 60
-    """Maximum number of sweeps per initial-state trial and eigenstate."""
+    """TeNPy stopping threshold per trial and eigenstate. Checks occur every two sweeps;
+    the actual count can exceed this setting."""
     min_sweeps: int = 10
     """Minimum number of sweeps per initial-state trial and eigenstate."""
     energy_tolerance: float = 1e-11
-    """Absolute energy tolerance, in energy units: TeNPy's sweep-to-sweep energy criterion and the
-    stability test of the last sweep energies; the local Lanczos tolerance ``E_tol`` is derived from it."""
+    """Energy tolerance for the mean change per sweep between TeNPy checks at negative search
+    energy and for the stability of the last three recorded energies. The local Lanczos
+    tolerance ``E_tol`` is derived from it."""
     entropy_tolerance: float = 1e-8
     """Dimensionless entropy-change threshold of TeNPy's stopping test."""
     residual_tolerance: float = 1e-7

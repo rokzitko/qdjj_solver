@@ -12,7 +12,7 @@ values as `result.observables[name]`. The definitions are in `OBSERVABLE_DOCS`
 | `impurity_charge` | Total physical impurity electron occupation | Every `Impurity` | Electron count; multiply by $-e$ for the electric charge |
 | `impurity_spin_z` | Sum of $(n_\uparrow-n_\downarrow)/2$ over the impurity orbitals | Every `Impurity` | Units of $\hbar$ |
 | `double_occupancy_0` | $n_{0\uparrow}n_{0\downarrow}$; further orbitals use `_1`, `_2`, ... | Every `Impurity`, one per orbital | Dimensionless probability |
-| `phase_derivative` | $\partial H/\partial\phi$ of a reference junction; in general the derivative along the supplied `phase_velocities` of `make_model` | Reference junctions, or nonzero `phase_velocities` | Energy per radian; the current is $2e/\hbar$ times its expectation value |
+| `phase_derivative` | $\partial H/\partial\phi$ of a reference junction; in general the derivative along the supplied `phase_velocities` of `make_model` | Reference junctions, or nonzero `phase_velocities` | For a phase bias: energy per radian; multiply by $2e/\hbar$ for current. In general: energy per unit of the chosen parameter |
 | `rho_ws_derivative` | $\partial H/\partial(\rho W_S)$ | Reference junctions, including `rho_ws=0` | Energy |
 
 ## Probes

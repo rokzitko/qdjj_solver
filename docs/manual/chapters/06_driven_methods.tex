@@ -12,7 +12,7 @@ monochromatic modulation of a parameter on which the Hamiltonian depends linearl
 faster than exponentially once $k>A_\phi/4$, so a modest $N$ suffices. The construction is
 checked at the midpoints $t_{j+1/2}$, where the model is rebuilt and compared with the
 Fourier series. The largest $\ell_1$ norm of the coefficient differences bounds the
-operator-norm error of the interpolated Hamiltonian at those midpoints and must stay below
+operator-norm error of the interpolated Hamiltonian at those midpoints and must not exceed
 \code{sampling_tolerance}. For example, $\cos(2N\Omega t)$ equals one on both grids,
 so it aliases to a constant even when this test passes. The observables of the
 model, e.g.\ $\partial H/\partial\phi$, are sampled too, but the midpoint test
@@ -27,7 +27,7 @@ Increase $N$ and check weak probe matrix elements against this tolerance.
 \code{floquet_cutoff}) and diagonalizes it. The many-body space in each block is either the full
 QP Fock space of the sector (\code{basis="fock"}) or the static basis of the $K$ lowest
 eigenstates of the undriven Hamiltonian (\code{basis="eigen"}, $K$ set by
-\code{basis_states}). In the static basis the harmonics become the $K\times K$ matrices
+\code{basis_states}, capped at the sector dimension). In the static basis the harmonics become the $K\times K$ matrices
 $\matel a{H_k}b$ between the static eigenstates. The Sambe dimension is $(2M+1)d$, where
 $d$ is the dimension of the Fock space of the sector or $d=K$. Small problems are
 diagonalized densely. In either basis, large problems by default use shift-invert Arnoldi iterations
@@ -39,8 +39,9 @@ energies of the tracked states plus a small offset \code{target_shift}.
 Let $v$ be a normalized eigenvector of the truncated matrix $Q_M$ with eigenvalue $\lambda$, and
 embed it in the infinite Sambe space. The residual of the embedded vector has two parts:
 the window residual $r=\norm{(Q_M-\lambda)v}$, which measures the eigensolver accuracy, and
-the \emph{leakage} $\kappa=\norm{\sum_{m'}H_{m-m'}v_{m'}}$ into the omitted blocks
-$\abs m>M$. Because the infinite Sambe operator is self-adjoint, it has an eigenvalue within
+the \emph{leakage} into the omitted blocks, with
+$\kappa^2=\sum_{\abs m>M}\norm{\sum_{\abs{m'}\le M}H_{m-m'}v_{m'}}^2$.
+Because the infinite Sambe operator is self-adjoint, it has an eigenvalue within
 \begin{equation}\label{eq:residual-bound}
   \abs{\qe-\lambda}\le\sqrt{r^2+\kappa^2}
 \end{equation}
@@ -55,8 +56,9 @@ truncation. Verify the reference Hamiltonian: the same canonical coordinates
 can describe different physical parameters and hence different retained subspaces.
 
 \paragraph{Branches and tracking.}
-Each Floquet state appears in many replicas (\cref{sec:sambe}). The solver keeps one replica
-per state, the one whose harmonic centroid $\expval m$ is smallest in magnitude. It
+Each Floquet state appears in many replicas (\cref{sec:sambe}). Dense diagonalization
+first limits the candidates to $\abs{\expval m}\le1$. The solver considers
+the candidates in order of increasing $\abs{\expval m}$. It
 recognizes the other replicas by their quasienergy, shifted by a multiple of $\Omega$, and
 by their overlap after a shift of the harmonic index; for degenerate multiplets it projects
 onto all retained states with that quasienergy. With \code{selection="tracked"} (the default), the
@@ -66,16 +68,16 @@ reach \code{tracking_threshold}. Near a resonance the eigenpairs closest to one 
 target can be replicas of the state assigned at another target. For the default targets the solver doubles
 the number of eigenpairs requested at that target until the corresponding static state is assigned, up to
 \code{max_eigenpairs_per_target}. Explicit targets receive neither the offset nor the doubling. With
-\code{selection="all"}, one replica of each distinct state found is returned.
-Use dense diagonalization to obtain a complete representation for the sum-rule
-check of \cref{ch:probes}; shift-invert with this selection finds only states
+\code{selection="all"}, all candidates left after removing identified replicas are
+returned. For the sum-rule check of \cref{ch:probes}, use dense diagonalization
+and check that the number of states equals $d$. A small $M$ can distort replicas
+enough that several survive. Shift-invert with this selection finds only states
 near explicit \code{targets}. The reported quasienergy is placed on a
 definite branch:
 \begin{itemize}
 \item \code{branch="label"} (default for tracked states) chooses the replica in which the
-component on the assigned static state $a$ has its harmonic centroid in $[-\tfrac12,\tfrac12)$,
-so that $\qe_\alpha\to E_a$ as the drive vanishes and $\qe_\alpha$ varies continuously
-through a one-photon resonance;
+component on the assigned static state $a$ has its harmonic centroid in $[-\tfrac12,\tfrac12)$.
+For a uniquely assigned nonresonant state, $\qe_\alpha\to E_a$ as the drive vanishes;
 \item \code{branch="centroid"} (default for \code{selection="all"}) uses the replica with
 total centroid in $[-\tfrac12,\tfrac12)$;
 \item \code{folded} gives every quasienergy in the zone $[c-\Omega/2,c+\Omega/2)$,
@@ -83,7 +85,8 @@ $c=$\code{zone_center}.
 \end{itemize}
 
 \begin{caution}
-At a resonance the dressed states are equal mixtures of two static states, and the
+At an isolated two-level resonance the dressed states in the rotating-wave
+approximation are equal mixtures of the two static states. The
 labels may swap from one side of the resonance to the other. Plot both branches together,
 as in the rotating frame of \cref{fig:tls-weak}, to follow the complete resonant pair.
 \end{caution}
@@ -99,12 +102,13 @@ scheme~\cite{blanes2006fourth,alvermann2011high,blanes2009magnus} (\cref{app:cfm
   \alpha_{1,2}=\frac{3\mp2\sqrt3}{12},\quad H_{1,2}=H\bigl(t+(\tfrac12\mp\tfrac{\sqrt3}6)h\bigr),
 \end{equation}
 where $h$ is the time step. The exponentials are evaluated by eigendecomposition, so that
-each step is exactly unitary. The eigenphases of $U(T,0)$ give the folded quasienergies. The
+each step is unitary up to roundoff. The eigenphases of $U(T,0)$ give the folded quasienergies. The
 mean energies \eqref{eq:mean-energy}, accumulated along a second propagation, select the
 central replica, and the Fourier transform of $\ket{u(t)}$ on the time grid gives the
-harmonics. To extract modes through $\abs m=M$, the initial step count per
+harmonics. The stored harmonics are truncated, so their centroid need not
+reproduce the directly averaged energy. To extract modes through $\abs m=M$, the initial step count per
 period must exceed $2M+1$. With \code{step_check=True} the calculation is repeated with half the time step,
-and $\abs{\qe_h-\qe_{h/2}}/15$ estimates the remaining error of the time stepping.
+and $\abs{\qe_h-\qe_{h/2}}/15$, using the distance modulo $\Omega$, estimates the remaining error.
 The dimensionless residuals of the eigendecomposition of $U(T,0)$ test only the
 diagonalization of the numerical propagator. The propagator approach is also used by QuTiP's Floquet
 module~\cite{johansson2012qutip,lambert2026qutip}. In \pkg{} it serves as an independent
@@ -130,8 +134,11 @@ Hermitian $g_k$. A finite first-order term requires, for example, several parame
 with relative phases. The commutators are evaluated with the full
 fermionic operators, before any QP truncation. The result is an ordinary
 \code{Hamiltonian} in the same coordinates (\code{periodic.van_vleck(order)}), which both the
-QP and the DMRG solver can solve. The error at order $n$ scales as $\Omega^{-(n+1)}$
-(\cref{fig:highfreq}). Because the bath bandwidth enters the many-body spectral width, the
+QP and the DMRG solver can solve. At fixed drive harmonics the order-$n$ error is
+$O(\Omega^{-(n+1)})$ in the full finite model (\cref{fig:highfreq}).
+Check the QP cutoff separately: for a projector $P$ onto the retained space,
+$P[H_m,H_{-m}]P$ can differ from $[PH_mP,PH_{-m}P]$ through virtual transitions
+to discarded states. Because the bath bandwidth enters the many-body spectral width, the
 expansion serves as a check for small models and as a conceptual tool in the high-frequency
 regime. Treat subgap resonances at $\Omega\sim\Delta$ with Sambe diagonalization or the propagator.
 
@@ -142,10 +149,13 @@ restricts $Q$ to the pairs $\ket{a_i,n_i}$ of a static state $a_i$ and a photon 
 \begin{equation}\label{eq:rwa}
   Q^{\mathrm{RWA}}_{ij}=\bigl(H_{n_i-n_j}\bigr)_{a_ia_j}+n_i\Omega\,\delta_{ij},
 \end{equation}
-with matrix elements in the static eigenbasis. The photon numbers are chosen so that the
-diagonal entries $E_{a_i}+n_i\Omega$ are nearly degenerate. For example, absorption from $a$
-to $b$ with $E_b-E_a\approx\Omega$ uses \code{states=[a, b]} and \code{photons=[0, -1]}. At
-resonance the splitting is $2\abs{(H_{n_a-n_b})_{ab}}$. The model neglects the
+with matrix elements in the reference eigenbasis. Choose the photon numbers so that the
+diagonal entries $(H_0)_{a_i a_i}+n_i\Omega$ are nearly degenerate. For a phase drive
+$H_0$ differs from the undriven Hamiltonian (\cref{eq:phase-h0}). For absorption from $a$
+to $b$ with $E_b-E_a\approx\Omega$ use \code{states=[a, b]} and \code{photons=[0, -1]}.
+When the two diagonal entries coincide, the splitting of this matrix is
+$2\abs{(H_{n_a-n_b})_{ab}}$. Compare reported quasienergies modulo $\Omega$.
+The model neglects the
 counter-rotating terms (Bloch--Siegert shift) and the AC Stark shifts from all other
 states, both of second order in the drive. It is exact for a two-level system with a
 circularly polarized drive.
@@ -161,7 +171,7 @@ Method & Controlled by & Use for \\
 \midrule
 Sambe, Fock basis & $M$, QP cutoff, bath & reference results; moderate Fock dimensions; shift-invert for tracked states \\
 Sambe, static basis & $M$, $K$ & large Fock spaces, scans over $\Omega$ or amplitude; check \code{fock_residuals} \\
-Propagator & time steps, basis & independent check without Floquet cutoff; strong slow drives \\
+Propagator & time steps, basis, $M$ for modes & independent check of quasienergies; strong slow drives \\
 Van Vleck & order in $1/\Omega$ & $\Omega$ above the many-body width; effective Hamiltonians, DMRG \\
 RWA & chosen states & interpretation of resonances, Rabi splittings \\
 \bottomrule
@@ -170,7 +180,7 @@ RWA & chosen states & interpretation of resonances, Rabi splittings \\
 
 Convergence must be checked separately with respect to the Floquet cutoff $M$, the size
 $K$ of the static basis, the QP cutoff, the bath, the number of drive samples and, for the
-propagator, the number of time steps. \Cref{ch:ex-numerics} works through each of them.
+propagator, the number of time steps. \Cref{ch:ex-numerics} varies $M$, $K$ and the bath.
 
 \section{Validation}\label{sec:validation-driven}
 

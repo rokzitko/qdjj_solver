@@ -9,7 +9,7 @@ text = 'Energies use the units of the Hamiltonian parameters, usually with $\Del
 
 [[convention]]
 quantity = "Impurity"
-text = '$H_d=\tfrac U2(n_d-1)^2+\epsilon(n_d-1)+B\,S^z_d$; the detuning $\epsilon=\epsilon_d+U/2$ vanishes at half filling; $B>0$ raises the spin-up level'
+text = '$H_d=\tfrac U2(n_d-1)^2+\epsilon(n_d-1)+B\,S^z_d$; the detuning $\epsilon=\epsilon_d+U/2$ vanishes at the symmetry point of the isolated dot; $B>0$ raises the spin-up level'
 
 [[convention]]
 quantity = "Reservoirs"
@@ -25,11 +25,11 @@ text = 'Factors $\mathrm{e}^{\mathrm{i}\phi_l/2}$ on the tunnelling terms $C^\da
 
 [[convention]]
 quantity = "Energy zero"
-text = 'The isolated BCS vacuum energies are subtracted: at $\Gamma=0$ the energies are the atomic energies of $H_d$, with the reservoirs in their quasiparticle vacuum'
+text = 'The isolated BCS vacuum energies are subtracted. At $\Gamma=0$ with no direct interlead hopping, the reservoir vacuum contributes zero to the atomic energies of $H_d$'
 
 [[convention]]
 quantity = "Current"
-text = '$I=(2e/\hbar)\,\partial E/\partial\phi=(2e/\hbar)\langle\partial H/\partial\phi\rangle$, the electric current from the left to the right lead (electron charge $-e$, $e>0$); reported as $\langle\partial H/\partial\phi\rangle$ in units of $\Delta$'
+text = '$I=(2e/\hbar)\,\partial E/\partial\phi=(2e/\hbar)\langle\partial H/\partial\phi\rangle$, the electric current from the left to the right lead ($e>0$). The reported phase derivative uses the Hamiltonian energy unit, giving $I$ in units of $2e\Delta/\hbar$ when $\Delta=1$'
 
 [[convention]]
 quantity = "Voltage"
@@ -37,7 +37,7 @@ text = '$V=V_L-V_R$, the electric potential of the left lead relative to the rig
 
 [[convention]]
 quantity = "Sectors"
-text = 'Fermion parity (0 even, 1 odd), $2S_z$, optional eta parity and particle number'
+text = 'Fermion parity (0 even, 1 odd); optional $2S_z$, eta parity, additive eta charge and canonical particle number'
 
 [[convention]]
 quantity = "Drives"

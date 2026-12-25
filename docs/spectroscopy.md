@@ -144,7 +144,7 @@ lines, with the squared probe-image norm in the destination QP space.
 
 | Diagnostic | What it tests |
 |---|---|
-| `table.complete` | All final states of the chosen representation were returned without a `bra_states` restriction. The representation may itself be truncated. |
+| `table.complete` | Sambe or propagator with `selection="all"`, the expected final state count in the chosen representation and no `bra_states` restriction. Check harmonic and basis convergence separately. |
 | `table.completeness` | `captured/total` per initial state with nonzero strength. `total` precedes projection onto the retained static eigenstates. A finite harmonic window can give ratios above one. |
 | `states.residuals` | For Sambe diagonalization, the eigenvector residual including harmonic leakage in the chosen representation. |
 | `states.fock_residuals` | For Sambe diagonalization in a static eigenbasis, the corresponding residual in the full destination sector at the chosen QP cutoff. |

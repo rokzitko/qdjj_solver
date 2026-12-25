@@ -29,7 +29,7 @@ def build_parser():
     command.add_argument("--delta", type=float, default=1., help="superconducting gap")
     command.add_argument("--bandwidth", type=float, default=100., help="normal-state half-bandwidth")
     command.add_argument("--frequency-cutoff", type=float, default=100., help="largest imaginary frequency of the logarithmic fitting mesh")
-    command.add_argument("--starts", type=int, default=4, help="number of optimization attempts with different initial guesses")
+    command.add_argument("--starts", type=int, default=4, help="number of optimization attempts; only nonzero initial energies are randomized after the first")
     command.add_argument("--output", type=Path, required=True, help="path of the output JSON bath file")
     return parser
 

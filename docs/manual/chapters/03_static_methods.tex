@@ -151,7 +151,8 @@ The supplied observables include the vacuum contractions of discarded modes;
 multiplying separately projected electron operators can lose these contractions.
 Both reductions
 depend on the parameters: the eta representation exists only at $\eps=0$, and the
-compressed modes depend on $\phi$. They are therefore switched off for driven calculations
+compressed modes depend on $\phi$. Set \code{symmetry=False} and
+\code{compress=False} for drives that would change the canonical coordinates
 (\cref{sec:fixed-coordinates}).
 
 For the symmetric half-filled junction at $W=0$, the eta basis also gives
@@ -209,7 +210,7 @@ level pairs per lead & bath modes & $q=2$ & $q=3$ & $q=4$\\
 \end{tabular}
 \end{table}
 
-A Floquet calculation multiplies these dimensions by the number of harmonic blocks, $2M+1$,
+A Fock-basis Sambe calculation multiplies these dimensions by the number of harmonic blocks, $2M+1$,
 where $M$ is the Floquet cutoff (\cref{sec:sambe}). For large baths the static eigenbasis of
 \cref{sec:sambe-method} is therefore useful.
 
@@ -236,7 +237,8 @@ to check how many states lie below a specified energy boundary.
 \section{Bath representations}\label{sec:bath}
 
 The finite bath is a quadrature of the continuous reservoir. The \code{cosh_grid}
-discretization places levels with logarithmic density near the gap edge, where the bound
+rule uses Gauss--Legendre nodes in $t=\mathrm{asinh}(\abs{\xi}/\Delta)$.
+The mapping $E=\Delta\cosh t$ concentrates levels near the gap edge, where the bound
 states draw their weight. Surrogate reservoirs fit a few levels to the hybridization
 function on the imaginary axis~\cite{baran2023surrogate}, and the Pad\'e chain expansion
 builds a short Wilson-like chain~\cite{bobok2025scalable}. In every case three distinct

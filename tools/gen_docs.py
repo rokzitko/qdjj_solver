@@ -134,7 +134,8 @@ def options_page():
              "Option objects are immutable dataclasses with fields fixed at construction.",
              "Unified `qdjj_solver.solve` and the Floquet entry points",
              "also accept dictionaries; direct static backend solvers require their own option objects.",
-             "Energies and tolerances are in the units of the Hamiltonian. The descriptions are the field",
+             "Energies and Hamiltonian residuals use the Hamiltonian's energy unit. Relative tolerances,",
+             "probabilities and overlaps are dimensionless. The descriptions are the field",
              "docstrings in the source; [Using the solver and saving results](../interfaces.md) explains how to",
              "choose the settings.",
              ""]

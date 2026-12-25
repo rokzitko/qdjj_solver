@@ -15,7 +15,7 @@ important cases are the following.
 \begin{description}[leftmargin=0pt]
 \item[Gate drive.] An ac voltage on a gate electrode modulates the dot level,
 $\eps(t)$. Because $\Hd$ is linear in $\eps$, $H(t)=H(\eps_0)+(n_d-1)\sum_nA_n\cos(n\Omega
-t+\theta_n)$. A monochromatic drive has only the harmonics
+t+\theta_n)$. A monochromatic gate modulation adds only the harmonics
 $H_{\pm1}=\tfrac{A_\eps}2\ee^{\pm\ii\theta}(n_d-1)$.
 This is the setting of photon-assisted tunnelling through quantum
 dots~\cite{kouwenhoven1994photon,kouwenhoven1994observation,oosterkamp1998microwave,platero2004photon}.
@@ -74,8 +74,10 @@ gives
 \begin{equation}\label{eq:phase-to-level}
   H'(t)=H(\phi=0)-\frac{\dot\phi(t)}2\,n_d ,
 \end{equation}
-i.e.\ a level drive $\eps(t)=\eps_0-\dot\phi/2$ with identical quasienergies. The code is
-tested against this identity (\cref{sec:validation-driven}). The same gauge freedom
+in units with $\hbar=1$. A level drive $\eps(t)=\eps_0-\dot\phi/2$ couples to $n_d-1$
+and thus differs from \eqref{eq:phase-to-level} by the scalar $+\dot\phi/2$.
+For periodic $\phi(t)$ this term has zero mean, so the quasienergies coincide
+(\cref{sec:validation-driven}). The same gauge freedom
 underlies the description of voltage-biased junctions and multiple Andreev reflection as
 Floquet scattering problems~\cite{averin1995ac,bratus1995theory,cuevas1996hamiltonian,cuevas2002subharmonic}.
 
@@ -87,36 +89,36 @@ $\ee^{\pm\ii(A/4)\cos(\Omega t+\theta)}$. The Jacobi--Anger expansion
 $\ee^{\ii z\cos\vartheta}=\sum_n\ii^nJ_n(z)\ee^{\ii n\vartheta}$~\cite{olver2026nist}
 gives the harmonics in closed form (\cref{app:jacobi}):
 \begin{align}
-  H_0&=H(\phi_0)\big\vert_{\Gamma\to\Gamma J_0(A/4)^2},\label{eq:phase-h0}\\
+  H_0&=H(\phi_0)\big\vert_{t_l\to t_l J_0(A/4)},\label{eq:phase-h0}\\
   H_k&=4(-1)^{(k-1)/2}J_k\!\left(\tfrac A4\right)\ee^{\ii k\theta}\,\frac{\partial H}{\partial\phi}\bigg\vert_{\phi_0}
   &&(k\ \mathrm{odd}),\label{eq:phase-hk}\\
   H_k&=(-1)^{k/2}J_k\!\left(\tfrac A4\right)\ee^{\ii k\theta}\,H_T(\phi_0)&&(k\ne0\ \mathrm{even}),
 \end{align}
 where $H_T$ is the tunnelling Hamiltonian. Three consequences are useful. First, for a weak drive
 $H_{\pm1}\approx\tfrac A2\ee^{\pm\ii\theta}\partial H/\partial\phi$: the phase drive
-couples through the current operator, and the one-photon Rabi splitting between two states
-is $A\abs{\matel b{\partial H/\partial\phi}a}$. Second, the time-averaged hybridization is
-reduced by the factor $J_0(A/4)^2$, which vanishes at $A\approx9.62$ (\cref{ch:ex-highfreq}).
-Third, the even harmonics are proportional to $H_T$ and the odd ones to
+couples through the current operator, and the leading splitting at an isolated one-photon
+resonance is $A\abs{\matel b{\partial H/\partial\phi}a}$. Second, the hybridization of $H_0$ is
+reduced by the factor $J_0(A/4)^2$, which first vanishes at $A\approx9.62$ (\cref{ch:ex-highfreq}).
+If $J_0<0$, the common hopping sign can be absorbed into $d_\sigma\to-d_\sigma$.
+Third, the nonzero even harmonics are proportional to $H_T$ and the odd ones to
 $\partial H/\partial\phi$, so two-photon processes probe a different operator from
 one-photon processes.
 
 \section{From laboratory parameters to drive amplitudes}\label{sec:lab-units}
 
-The code works with energies in units of $\Delta$ and dimensionless phases. Typical
+Here energies are entered in units of $\Delta$ and phases in radians. Typical
 conversions are:
 \begin{itemize}
 \item \emph{Frequency.} $\Omega/\Delta=hf/\Delta$; for an aluminium gap $\Delta\approx
 180\,\mu$eV, $\Omega=1$ corresponds to $f\approx44$\,GHz, and a typical microwave frequency
 of $10$\,GHz to $\Omega\approx0.23$.
-\item \emph{Voltage drive.} An ac voltage $V_{\mathrm{ac}}\cos\Omega t$ across the junction
-gives $\dot\phi=(2e/\hbar)V_{\mathrm{ac}}\cos\Omega t$, hence the phase amplitude
-$A_\phi=2eV_{\mathrm{ac}}/(\hbar\Omega)$, the familiar Tien--Gordon modulation index of Cooper
-pairs.
+\item \emph{Voltage drive.} For a voltage $V_{\mathrm{ac}}\cos(2\pi f t)$, integrating
+the Josephson relation \eqref{eq:josephson} gives the phase amplitude
+$A_\phi=2eV_{\mathrm{ac}}/(hf)$, the Tien--Gordon modulation index for Cooper pairs.
 \item \emph{Flux drive.} In a loop threaded by a flux $\Phi$, $\phi=2\pi\Phi/\Phi_0$ with
 $\Phi_0=h/2e$, so a flux modulation $\delta\Phi$ gives $A_\phi=2\pi\,\delta\Phi/\Phi_0$.
 \item \emph{Gate drive.} An ac gate voltage of amplitude $V_g$ shifts the level by
-$\alpha eV_g$, with the lever arm $\alpha$; hence $A_\eps=\alpha eV_g/\Delta$.
+$\alpha eV_g$, with the lever arm $\alpha$; enter $A_\eps/\Delta=\alpha eV_g/\Delta$.
 \end{itemize}
 Microwave spectroscopy usually operates in the weak-drive regime, $A_\phi\ll1$ and
 $A_\eps\ll\Omega$. Floquet engineering and the strong-driving phenomena of

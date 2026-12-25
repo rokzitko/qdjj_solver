@@ -271,9 +271,10 @@ class PeriodicHamiltonian:
         """High-frequency (van Vleck) effective Hamiltonian through O(omega^-order).
 
         Commutators are formed in the full Fock space, before any QP truncation.
-        The expansion requires omega to exceed the many-body spectral width; its
-        cost grows with products of term counts. Observables are copied from the
-        time average without the O(1/omega) kick-operator correction.
+        Use omega large compared with the many-body spectral width and check QP
+        convergence separately. The cost grows with products of term counts.
+        Observables are copied from the time average without the O(1/omega)
+        kick-operator correction.
         """
         if order not in (0, 1, 2):
             raise ValueError("van Vleck order must be 0, 1 or 2")

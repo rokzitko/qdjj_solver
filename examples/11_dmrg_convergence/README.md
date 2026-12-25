@@ -76,9 +76,9 @@ The smallest bond-dimension limit deliberately returns an unconverged
 state. Its larger residual and ED discrepancy distinguish it from the final
 state. A small change in energy is not itself a residual check. After each refinement step, the callback function
 records the achieved bond dimensions, charge, overlap error and convergence flags.
-The energies in `history.json` use the same zero as ED. The [per-sweep
-energies](../../docs/numerics.md#excited-states-and-search-shift) in the
-checkpoint use TeNPy's shifted search Hamiltonian.
+The energies in `history.json` use the same zero as ED. The checkpoint's
+[search energies](../../docs/numerics.md#excited-states-and-search-shift)
+are recorded every two sweeps and use TeNPy's shifted search Hamiltonian.
 
 ## Try next
 

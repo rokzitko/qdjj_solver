@@ -94,7 +94,7 @@ class ProjectedOperator:
 
 @dataclass(frozen=True)
 class SolverOptions:
-    """Numerical settings of the QP solver; energies and tolerances share the Hamiltonian's units."""
+    """Numerical settings of the QP solver. The units of ``tolerance`` depend on the method."""
 
     method: str = "auto"
     """Eigensolver: ``"auto"``, ``"dense"``, ``"sparse"``, ``"matrix-free"``, ``"schur"``, ``"block"`` or
@@ -417,8 +417,9 @@ def solve(hamiltonian: Hamiltonian, cutoff: int | None = None, sector=DEFAULT_SE
           _prepared=None) -> Eigenstates:
     """Lowest Ritz states in one sector. ``cutoff=None`` retains the complete finite bath.
 
-    Tolerances and residuals use the same energy units as the Hamiltonian, and the
-    returned energies and residuals refer to H as given. The ARPACK eigensolvers
+    Returned energies and residuals refer to H as given, in its energy units.
+    ARPACK uses a relative tolerance; Schur and LOBPCG use energy units.
+    The ARPACK eigensolvers
     internally work with H - sigma (sigma is recorded as ``metadata["spectral_shift"]``)
     and check their results against the diagonal (Ky Fan) bound.
     Iterative methods mix a seeded random component into each supplied starting

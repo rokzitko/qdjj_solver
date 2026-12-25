@@ -26,7 +26,7 @@ The four states in \cref{eq:atomic} are labelled by physical \emph{dot-electron 
 The Andreev-quasiparticle occupations of \cref{sec:abs-occupations} refer to a different basis.
 The states $\ket0$ and $\ket2=d_\up\dg d_\dn\dg\ket0$ are spin singlets;
 $\ket\up$ and $\ket\dn$ form a doublet. In the conventional Anderson
-notation, the first electron-addition energy is $\epsilon_d$ and the second is
+notation at $B=0$, the first electron-addition energy is $\epsilon_d$ and the second is
 $\epsilon_d+U$. A gate that moves these addition energies through the lead
 chemical potential changes the preferred charge. The interval
 $-U<\epsilon_d<0$, equivalently $|\eps|<U/2$, favours one electron on an
@@ -79,7 +79,7 @@ term, the energy of the isolated BCS vacuum, is subtracted from all energies rep
 \pkg{}.
 
 \paragraph{The continuum and its discretization.}
-A real reservoir has a continuum of levels with a flat normal-state density of states
+We model a reservoir by a continuum of levels with a flat normal-state density of states
 $\rho=1/(2D)$ per spin on $[-D,D]$; $D$ is the \emph{half}-bandwidth. The impurity
 couples to one combination of reservoir states, the contact orbital
 \begin{equation}\label{eq:contact}
@@ -87,10 +87,11 @@ couples to one combination of reservoir states, the contact orbital
 \end{equation}
 and the impurity couples to the reservoir through the corresponding hybridization function. A finite bath
 replaces the continuum by levels $\xi_{li}$ with weights $w_{li}$ that approximate this
-function as a quadrature rule. \pkg{} provides logarithmic (\code{cosh_grid}), fitted
+function as a quadrature rule. \pkg{} provides Gauss--Legendre quadrature in a
+hyperbolic coordinate (\code{cosh_grid}), fitted
 surrogate~\cite{baran2023surrogate} and Pad\'e chain-expansion~\cite{bobok2025scalable}
-representations. The bath and its weights are part of the model and are stored with every
-result. The continuum is recovered only in the limit of many levels; this limit must be
+representations. The model constructors record the levels and weights in the Hamiltonian
+metadata. The continuum is recovered only in the limit of many levels; this limit must be
 checked separately from all other approximations (\cref{sec:bath,ch:ex-numerics}).
 
 \section{Tunnelling, phases and the reference junction}\label{sec:tunnelling}
@@ -104,8 +105,8 @@ The phase factor $\ee^{\ii\phi_l/2}$ carries the superconducting phase $\phi_l$ 
 In the physical gauge the tunnelling amplitudes are real and the pairing term of lead $l$
 is $-\Delta_l\sum_i(\ee^{-\ii\phi_l}c_{li\up}\dg c_{li\dn}\dg+\mathrm{h.c.})$, so that the
 pair amplitude $\langle c_{li\up}\dg c_{li\dn}\dg\rangle$ is proportional to
-$\ee^{\ii\phi_l}$. The substitution $c_{li\sigma}\to\ee^{-\ii\phi_l/2}c_{li\sigma}$, generated
-by the unitary $W=\exp(-\ii\sum_l\phi_lN_l/2)$ with $N_l$ the electron number of lead $l$,
+$\ee^{\ii\phi_l}$. The substitution $c_{li\sigma}\to W\dg c_{li\sigma}W=\ee^{-\ii\phi_l/2}c_{li\sigma}$,
+with $W=\exp(-\ii\sum_l\phi_lN_l/2)$ and $N_l$ the electron number of lead $l$,
 makes the pair potential real, as in \eqref{eq:bcs}, and moves the phase into the
 tunnelling. Only phase differences are physical. $\Gamma$ denotes the \emph{total} hybridization. Papers
 often quote the coupling $\Gamma_l$ per lead instead, which for two identical leads is
@@ -132,11 +133,12 @@ by the Hellmann--Feynman theorem. With $\phi=\phi_R-\phi_L$ and the electron cha
 ($e>0$), $I$ is the electric current from the left to the right lead: the tunnelling
 changes the electron number of lead $l$ at the rate
 $\dot N_l=-(2/\hbar)\langle\partial H/\partial\phi_l\rangle$. The operator $\partial H/\partial\phi$ is available as
-the observable \code{phase_derivative}. It is reported in units of $\Delta$, so the
-current is in units of $2e\Delta/\hbar$. Further built-in observables are the impurity charge
-$n_d$, the impurity spin $\Sz_d$ and the double occupancy $n_\up n_\dn$. Because the BCS
-vacuum energies are subtracted, energies at $\Gamma=0$ are the atomic energies
-\eqref{eq:atomic}.
+the observable \code{phase_derivative}. It uses the Hamiltonian's energy unit, here
+$\Delta$, so the current is in units of $2e\Delta/\hbar$. Further built-in observables
+are the impurity charge $n_d$, the impurity spin $\Sz_d$ and the double occupancy
+$n_\up n_\dn$. At $\Gamma=0$ with no direct hopping, the states with the reservoirs
+in their BCS vacuum have the atomic energies \eqref{eq:atomic}. A direct interlead
+contact can shift the vacuum energy and carry current even when the dot is decoupled.
 
 The local orbital density matrix resolves occupations and pairing coherences.
 In the ordered basis $\ket0,\ket\up,\ket\dn,\ket2$, with
@@ -178,7 +180,7 @@ compare complete multiplets, or resolve them by additional quantum numbers.
 \section{Subgap states: singlet and doublet}\label{sec:subgap}
 
 \paragraph{Atomic limit.}
-For $\Gamma\to0$ the dot decouples. The spectrum consists of the atomic energies
+For $\Gamma\to0$ the dot decouples. Without direct hopping the spectrum consists of the atomic energies
 \eqref{eq:atomic} plus quasiparticle excitations of the leads, each costing at least $\Delta$. Even parity
 contains $\ket0$ and $\ket2$, odd parity the doublet $\ket\sigma$.
 
@@ -196,23 +198,24 @@ while $\ket0$ and $\ket2$ hybridize into two singlets,
 \begin{equation}\label{eq:singlets}
   E_{S,S^*}=\frac U2\mp\sqrt{\eps^2+\abs{\Gamma_\phi}^2}.
 \end{equation}
-The even subspace is therefore a two-level system with the pseudospin Hamiltonian
+Choosing the phase of $\ket2$ to make the pairing real and nonnegative gives the pseudospin Hamiltonian
 $\tfrac U2+\eps\tau_z-\abs{\Gamma_\phi}\tau_x$, where $\tau_z=\pm1$ for $\ket2$ and
-$\ket0$. At $B=0$ the ground state is a singlet when $\sqrt{\eps^2+\abs{\Gamma_\phi}^2}>U/2$ and
-a doublet otherwise; the phase dependence of $\Gamma_\phi$ drives the transition. This two-level
-system reappears in \cref{ch:ex-tls} as the simplest driven model.
+$\ket0$. At $B=0$ the lower singlet lies below the doublet for
+$R=\sqrt{\eps^2+\abs{\Gamma_\phi}^2}>U/2$ and above it for $R<U/2$.
+At $R=U/2$ they are degenerate. The even two-level system reappears in
+\cref{ch:ex-tls} as the simplest driven model.
 
 \subsection{Diagonalizing the even sector by hand}
 
-In the ordered electron basis $(\ket0,\ket2)$, the even block is
+In the original electron basis $(\ket0,\ket2)$, the even block is
 \begin{equation}\label{eq:atomic-even-block}
  H_{\mathrm{even}}=
  \begin{pmatrix}U/2-\eps&-\Gamma_\phi^*\\-\Gamma_\phi&U/2+\eps\end{pmatrix}.
 \end{equation}
-Its diagonal entries cross when $\eps=0$, but pair mixing turns that crossing
-into an avoided crossing of size $2|\Gamma_\phi|$. The lower eigenstate is a
-coherent superposition of empty and doubly occupied dot configurations.
-For $R=\sqrt{\eps^2+|\Gamma_\phi|^2}>0$, its charge follows either
+Its diagonal entries cross when $\eps=0$. For $\Gamma_\phi\ne0$, pair mixing
+opens a gap $2|\Gamma_\phi|$ there, and the lower eigenstate is a coherent
+superposition of empty and doubly occupied dot configurations.
+For $R>0$, the charge of the lower singlet follows either
 from its wavefunction or from the Hellmann--Feynman theorem:
 \begin{equation}
  \expval{n_d}_S-1=\frac{\partial E_S}{\partial\eps}=-\frac{\eps}{R}.

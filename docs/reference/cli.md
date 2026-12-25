@@ -72,7 +72,7 @@ Fit a particle-hole-symmetric BCS surrogate.
 | `--delta` | float | `1.0` | Superconducting gap |
 | `--bandwidth` | float | `100.0` | Normal-state half-bandwidth |
 | `--frequency-cutoff` | float | `100.0` | Largest imaginary frequency of the logarithmic fitting mesh |
-| `--starts` | int | `4` | Number of optimization attempts with different initial guesses |
+| `--starts` | int | `4` | Number of optimization attempts; only nonzero initial energies are randomized after the first |
 | `--output` | path | required | Path of the output JSON bath file |
 
 For basis counts use Python [`dimension()`](../qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory).

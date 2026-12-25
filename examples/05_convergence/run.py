@@ -3,12 +3,12 @@
     python -B examples/05_convergence/run.py                  # quick profile, about 7 s
     python -B examples/05_convergence/run.py --profile full   # the physics manual's junction, about 3 minutes
 
-The phase-driven junction phi(t) = phi0 + A cos(Omega t) is checked in four independent
-approximations: (1) the Floquet cutoff M, with the rigorous residual bound, for a strong
-drive; (2) a cross-check of (1) with the one-period propagator, which has no Floquet cutoff;
+Four checks for the phase-driven junction phi(t) = phi0 + A cos(Omega t) at QP cutoff two:
+(1) the Floquet cutoff M, with the rigorous residual bound, for a strong drive;
+(2) a cross-check of (1) with the eigenphases of the one-period propagator;
 (3) the size K of the static basis against the full QP Fock space, with the Fock-space
-residual, for a weak drive; (4) the bath discretization, by following the dressed singlet
-across the one-photon threshold of the continuum for several bath sizes. Results go to
+residual, for a weak drive; (4) the bath discretization in a fixed static energy window,
+following the dressed singlet across the one-photon threshold for several bath sizes. Results go to
 runs/examples/05_convergence/<profile>/ (results.json, and convergence.png if matplotlib is
 installed).
 """
@@ -93,7 +93,7 @@ def main(argv=None):
           f"E_S = {static.energies[0]:.6f}, E_S* = {static.energies[1]:.6f}")
 
     # 1. Floquet cutoff M for a strong drive, in a static basis of K states. A much larger cutoff
-    #    is the reference; the residual bound must lie above the actual error.
+    #    is the reference; the residual bounds the distance to the nearest exact quasienergy.
     strong = phase_drive(model, STRONG, OMEGA)
     kept = basis_size(static.energies, settings["basis_states"])
     options = dict(states=2, basis="eigen", basis_states=kept, dense_dimension=6000)
@@ -111,14 +111,14 @@ def main(argv=None):
     print(f"K = {kept}: residual bound below {BOUND:g} from M = {converged}; error falls by {decay:.2f} decades "
           f"per harmonic; largest error/bound = {np.max(error/bound):.2e}")
 
-    # 2. The one-period propagator: no Floquet cutoff, fourth-order Magnus steps checked by step doubling.
+    # 2. The propagator: M=8 for stored modes, fourth-order Magnus steps checked by step doubling.
     propagator = floquet_propagator(strong, CUTOFF, SECTOR, dict(options, floquet_cutoff=8), static=static)
     deviation = abs(np.angle(np.exp(2j*np.pi*(propagator.quasienergies - reference.quasienergies)/OMEGA)))*OMEGA/(2*np.pi)
     step_error = float(np.max(propagator.metadata["step_errors"]))
     print(f"propagator - Sambe: {deviation.max():.2e} (estimated step error {step_error:.2e})")
 
     # 3. Static basis K against the full Fock space at a weaker drive. The Fock-space result, from
-    #    sparse shift-invert iterations, is the reference; fock_residuals bound the static-basis errors.
+    #    sparse shift-invert iterations, is the reference for comparison with fock_residuals.
     weak = phase_drive(model, WEAK, OMEGA)
     fock = solve_floquet(weak, CUTOFF, SECTOR, dict(floquet_cutoff=4, states=2, method="shift-invert"), static=static)
     basis = []

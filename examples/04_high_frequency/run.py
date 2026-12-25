@@ -8,7 +8,7 @@ renormalizes the hybridization to Gamma J0(A/4)^2. The script computes (1) the F
 quasienergies of the singlets S, S* and the doublet D versus A, compared with the static
 junction with the renormalized coupling: the drive-induced singlet-doublet crossing and the
 decoupling of the dot at the first zero of J0; (2) the van Vleck effective Hamiltonians of
-orders 0, 1 and 2 against exact Sambe quasienergies; (3) the scaling of the van Vleck error
+orders 0, 1 and 2 against finite-cutoff Sambe quasienergies; (3) the scaling of the van Vleck error
 with Omega for a drive of the phase and the level with a relative phase. Results go to
 runs/examples/04_high_frequency/<profile>/ (results.json, and high_frequency.png if
 matplotlib is installed).
@@ -92,7 +92,7 @@ def floquet_levels(periodic, harmonics=HARMONICS):
     """Quasienergies of S, S* and D: the lowest Floquet states of each sector.
 
     Omega is far above the many-body spectrum, so the central replicas are not folded.
-    selection="all" avoids tracking where S and S* become degenerate (at the zero of J0).
+    selection="all" avoids tracking near the small S and S* splitting at the zero of J0.
     """
     options = dict(floquet_cutoff=harmonics, selection="all", method="dense")
     even = np.sort(solve_floquet(periodic, CUTOFF, Sector(0, 0), options).quasienergies)

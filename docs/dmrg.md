@@ -14,9 +14,10 @@ python -B examples/11_dmrg_convergence/run.py --output runs/dmrg-ladder
 ```
 
 This [complete tutorial](../examples/11_dmrg_convergence/README.md) uses the
-small installation-test Hamiltonian, retains all bath modes, and compares with
-full ED of the same finite Hamiltonian. It uses a sequence of increasing bond limits, saves each completed
-step, and finally saves, reloads and continues the MPS. The full profile adds
+physical parameters of the installation test with `symmetry=False` and
+`compress=False`. It compares DMRG with full ED of the same finite Hamiltonian.
+It records diagnostics at each bond limit, then saves, reloads and continues
+the final MPS. The full profile adds
 intermediate and final steps:
 
 ```sh
@@ -148,7 +149,8 @@ Read `assessment["empirical_convergence"]` as follows:
 ## Request excited states deliberately
 
 Set `eigenpairs` to the number of low states needed in the selected sector.
-They are optimized sequentially with penalties against previously found states.
+TeNPy optimizes them sequentially, projecting out previously found states
+with `orthogonal_to` and using a [shifted search Hamiltonian](numerics.md#excited-states-and-search-shift).
 Different initial trials can converge to different candidate eigenstates. Inspect the
 diagnostics for each state and the overlap matrix, especially near degeneracies. Comparing
 retained subspaces is more meaningful than comparing individual eigenvectors

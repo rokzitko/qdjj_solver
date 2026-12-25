@@ -6,7 +6,7 @@ from .algebra import FermionOperator
 
 @dataclass(frozen=True)
 class Sector:
-    """Symmetry sector of the canonical modes. ``None`` leaves a quantum number unrestricted."""
+    """Symmetry sector of the canonical modes. Parity is required; ``None`` leaves an optional label unrestricted."""
     parity: int = 1
     """Total fermion parity: zero is even and one is odd; it includes impurity and bath."""
     twice_sz: int | None = 1
@@ -16,7 +16,7 @@ class Sector:
     particle_number: int | None = None
     """Optional nonnegative total occupation of the chosen canonical modes, compatible with parity and spin."""
     eta_charge: int | None = None
-    """Optional integer sum of spin times eta label over occupied modes, including the impurity.
+    """Optional integer sum of twice-spin labels times eta labels over occupied modes, including the impurity.
     Requires eta labels and term-by-term conservation; distinct from eta parity."""
 
     def __post_init__(self):
@@ -129,7 +129,7 @@ class Hamiltonian:
     spins: tuple[int, ...]
     """Twice-spin labels +1 or -1 for every canonical mode, in basis order."""
     eta_labels: tuple[int, ...] | None = None
-    """Optional +1/-1 eta label per mode; required when imposing eta parity."""
+    """Optional +1/-1 eta label per mode; required when imposing eta parity or eta charge."""
     observables: dict[str, FermionOperator] = field(default_factory=dict)
     """Named operators in the same canonical coordinates as the Hamiltonian."""
     metadata: dict = field(default_factory=dict)

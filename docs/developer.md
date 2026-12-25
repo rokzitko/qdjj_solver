@@ -43,7 +43,8 @@ are defined in the physics manual and summarized in the
 - `bandwidth` is the normal-state **half**-bandwidth; bath weights represent the
   normal-state measure. Do not silently normalize coarse quadrature or surrogate weights.
 - `reference_model(gamma=...)` uses the **total** hybridization; papers may quote per-lead
-  couplings. `detuning=epsilon_d+u/2`, so half filling is detuning zero.
+  couplings. `detuning=epsilon_d+u/2` vanishes at the particle–hole symmetry
+  point of the isolated dot. Check the [junction symmetry](models.md#reference_model) separately.
 - Phases are in radians; the reference junction uses $[-\phi/2,+\phi/2]$ with
   $\phi=\phi_R-\phi_L$. A positive local `field` raises the spin-up level.
 - Python `solve(..., cutoff=None)` keeps the full declared finite bath, while the

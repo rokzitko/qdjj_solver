@@ -31,10 +31,17 @@ $\sum_{m'}H_{m-m'}v_{m'}$ outside it, which are orthogonal. Hence
   \operatorname{dist}(\lambda,\operatorname{spec}\mathcal Q)\le\sqrt{\norm{(Q_M-\lambda)v}^2+\sum_{\abs m>M}\Bigl\lVert\sum_{\abs{m'}\le M}H_{m-m'}v_{m'}\Bigr\rVert^2},
 \end{equation}
 which is \cref{eq:residual-bound}. Let $v$ now be an eigenvector of $Q_M$, so that $\lambda$
-equals the expectation value of $\mathcal Q$ in $v$. If the exact eigenvalue $\qe$ nearest to
-$\lambda$ is separated from the rest of the spectrum by a gap $g$, the Kato--Temple
-inequality improves the bound to $\abs{\qe-\lambda}\le\norm{(\mathcal Q-\lambda)v}^2/g$. This
-explains the quadratic relation between bound and error observed in \cref{fig:numerics}(a).
+equals the expectation value of $\mathcal Q$ in $v$. Suppose $\qe$ is the only spectral
+value in $(\lambda-g,\lambda+g)$, with $g>0$. The Kato--Temple bound is then
+\begin{equation}
+  \abs{\qe-\lambda}\le\frac{\norm{(\mathcal Q-\lambda)v}^2}{g}.
+\end{equation}
+Here $g$ measures separation from the Ritz value $\lambda$ to the rest of the
+spectrum. For $\qe\le\lambda$, the polynomial $(x-\qe)(x-\lambda-g)$ is nonnegative
+on the spectrum. Its expectation in $v$ is
+$\norm{(\mathcal Q-\lambda)v}^2-g(\lambda-\qe)$. For $\qe\ge\lambda$ use
+$(x-\qe)(x-\lambda+g)$. This explains the quadratic relation between the
+residual and the error observed in \cref{fig:numerics}(a).
 
 \section{The high-frequency expansion}\label{app:vanvleck}
 
@@ -51,8 +58,8 @@ is
 \end{equation}
 the first-order term of \cref{eq:van-vleck}. The next order follows in the same way,
 including the dependence of the energy denominators on $H_0$; the result is the
-$\Omega^{-2}$ term of \cref{eq:van-vleck}. Because the transformation is periodic in time,
-$\Heff$ is invariant under shifts of the time origin. The Floquet--Magnus Hamiltonian
+$\Omega^{-2}$ term of \cref{eq:van-vleck}. Each product in $\Heff$ has harmonic indices
+that sum to zero, so the phases from a shift of the time origin cancel. The Floquet--Magnus Hamiltonian
 $H_F[t_0]$, defined by $U(t_0+T,t_0)=\ee^{-\ii H_F[t_0]T}$, depends on $t_0$: it is related to $\Heff$ by
 the $t_0$-dependent kick operator of \cref{ch:floquet}, and only its exact spectrum is
 independent of $t_0$~\cite{bukov2015universal,goldman2014periodically}.

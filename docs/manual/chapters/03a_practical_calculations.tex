@@ -99,8 +99,8 @@ At exact degeneracy compare the complete relevant subspace.
 \begin{enumerate}
 \item Does the result solve its declared finite matrix problem? Inspect residuals
 and orthogonality; DMRG also provides sweep and independent-trial diagnostics.
-Use \code{result.energies} for the physical energies. The DMRG sweep history
-uses the search Hamiltonian with \code{search_energy_shift} subtracted.
+Use \code{result.energies} for the physical energies. DMRG records the search
+energy every two sweeps, with \code{search_energy_shift} subtracted.
 \item Is the many-body representation adequate? Refine QP cutoff or MPS bond
 dimension and compare the excitation, current or correlation actually reported.
 \item Is the bath adequate? Refine its nodes or fit at fixed physical parameters,
