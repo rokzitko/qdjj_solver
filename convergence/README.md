@@ -4,37 +4,123 @@ This study extends [Iličin and Žitko, arXiv:2610.08557v2, Appendix B,
 Table I](https://arxiv.org/html/2610.08557v2#A2.T1). It uses the doublet energy in
 the table, including when a singlet has lower energy. The two independent
 variables are the maximum number $K$ of bath quasiparticles (the paper's $Q$)
-and the number $N$ of **signed normal levels per lead**. Each parameter set
-has a signed energy-error table, a wall-time table and their two contour plots.
+and the number $N$ of **signed normal levels per lead**. We denote the
+resulting QP doublet energy by $E_{K,N}$.
 
-## Results
+## Separating the two errors
+
+For each $N$, let $D_N$ be the DMRG doublet energy on exactly the bath used
+by the QP solver, without a QP cutoff. We use $E_{\mathrm{ref}}=D_{40}$ as
+the continuum estimate. The two signed differences in gap units add to the
+total discrepancy:
+
+```math
+\begin{aligned}
+q_{K,N} &= \frac{E_{K,N}-D_N}{\Delta}
+&&\text{(QP truncation at fixed bath)},\\
+b_N &= \frac{D_N-D_{40}}{\Delta}
+&&\text{(bath discretization)},\\
+\delta_{K,N} &= q_{K,N}+b_N
+=\frac{E_{K,N}-D_{40}}{\Delta}.
+\end{aligned}
+```
+
+![QP truncation versus cutoff at 18 levels per lead and bath discretization versus level count for the four hybridizations](output/error_components.png)
+
+**(a)** Circles show the resolved QP errors at $N=18$, the largest bath
+available at all nine cutoffs. **(b)** Upward and downward triangles show
+positive and negative bath errors, respectively. Both panels use the same
+logarithmic scale for magnitudes. The gold band in (a) spans the four
+values of $\lvert b_{18}\rvert$ highlighted in (b). Crosses sit at the
+[resolution](#resolution-used-in-the-figures) of each difference. The grey
+region lies below the empirical resolution of $D_{40}$. Symbols within a
+column are offset horizontally for visibility.
+[Vector figure](output/error_components.svg).
+
+**Which parameter should I increase?** At $N=18$ the bath error is negative
+at all four hybridizations. Its magnitude first exceeds the QP truncation
+error at $K=6$ for $\Gamma/\Delta=0.4,0.8$ and at $K=7$ for
+$\Gamma/\Delta=1.2,1.6$. Beyond that point, increasing $K$ brings the energy
+closer to $D_{18}$ but farther from $D_{40}$. Refining the bath then matters
+more. The QP errors in (a) are also representative of finer baths: for
+$K=1,\ldots,6$, changing $N$ from 18 to 32 changes $q_{K,N}$ by less than
+0.03% at each hybridization.
+
+The tables retain the signs and flag unresolved values with a dagger.
+The links in the first column open the complete reports, including the
+contour plots of total error and computation time.
+
+| $\Gamma/\Delta$ | $D_{40}/\Delta$ | QP truncation | Bath discretization | Total discrepancy | QP time |
+|---:|---:|:---|:---|:---|:---|
+| [0.4](output/gamma0.4/README.md) | −1.0885207096 | [QP](output/gamma0.4/qp_error.md) | [Bath](output/gamma0.4/bath_error.md) | [Total](output/gamma0.4/error.md) | [Runtime](output/gamma0.4/time.md) |
+| [0.8](output/gamma0.8/README.md) | −2.1540900901 | [QP](output/gamma0.8/qp_error.md) | [Bath](output/gamma0.8/bath_error.md) | [Total](output/gamma0.8/error.md) | [Runtime](output/gamma0.8/time.md) |
+| [1.2](output/gamma1.2/README.md) | −3.1911956835 | [QP](output/gamma1.2/qp_error.md) | [Bath](output/gamma1.2/bath_error.md) | [Total](output/gamma1.2/error.md) | [Runtime](output/gamma1.2/time.md) |
+| [1.6](output/gamma1.6/README.md) | −4.1978493438 | [QP](output/gamma1.6/qp_error.md) | [Bath](output/gamma1.6/bath_error.md) | [Total](output/gamma1.6/error.md) | [Runtime](output/gamma1.6/time.md) |
+
+## When does QP cost as much as DMRG?
+
+![QP and DMRG wall times relative to DMRG at bond dimension 128, for QP cutoffs 6 to 9](output/cost_crossover.png)
+
+The dashed line is the DMRG wall time at $\chi_{\max}=128$. We normalize
+the QP times and the DMRG time at $\chi_{\max}=192$ (grey) to this baseline
+at the same $N$ and $\Gamma$. Lines and bands show the median and range
+of these ratios across the four hybridizations. All measured QP points
+outside the plot ($N\le12$ or $K\le5$) cost less than 8% of the baseline.
+Each DMRG time includes both starting states. Some DMRG jobs
+[ran concurrently](#timing-and-memory).
+[Vector figure](output/cost_crossover.svg).
+
+**Cost crossover.** As $N$ increases, the median QP time ratio first exceeds one at
+$N=18$ for $K=9$, $N=20$ for $K=8$ and $N=26$ for $K=7$. At $(K,N)=(7,24)$
+the ratio ranges from 0.68 to 1.12. At $K=6$ QP remains faster
+through $N=32$. All 440 QP solves took less time than the corresponding
+DMRG solve at $\chi_{\max}=192$.
+
+**Accuracy before crossover.** In all 32 cases with $N\le20$, the $K=7$
+solve took less than one third of the baseline time and gave
+$\lvert q_{7,N}\rvert < \lvert b_N\rvert$. For $N>20$, only 3 of the 13
+cases with a resolved bath error met this accuracy criterion at any
+measured $K$.
+
+## Accuracy at comparable cost
+
+For an accuracy target of $10^{-6}\Delta$, $(K,N)=(7,18)$ suffices for
+all four hybridizations in this study. The largest sum of magnitudes
+$\lvert q_{7,18}\rvert+\lvert b_{18}\rvert$ is $3.44\times10^{-7}$, with
+QP solve times of 4.2–6.8 s.
 
 At all four hybridizations, $(K,N)=(7,24)$ gives a smaller absolute
 discrepancy than $(6,32)$ at comparable wall time. The largest discrepancy
 falls from $5.20\times10^{-6}\Delta$ to $9.33\times10^{-8}\Delta$.
-The links open the full tables and figures. Here $\delta_{K,N}$ is the
-signed energy difference from DMRG in gap units and $t_{K,N}$ is the QP
-solve time.
+The improvement persists if we compare $\lvert q_{K,N}\rvert+\lvert b_N\rvert$
+to exclude cancellation. At $N=32$ the bath change is below the reference
+resolution throughout. At $N=24$ its contribution is visible. Times $t$ are
+for the QP solve alone.
 
-| $\Gamma/\Delta$ | $E_{\mathrm{ref}}/\Delta$ | $\delta_{6,32}$ | $t_{6,32}$ (s) | $\delta_{7,24}$ | $t_{7,24}$ (s) | Markdown tables |
-|---:|---:|---:|---:|---:|---:|:---|
-| [0.4](output/gamma0.4/README.md) | −1.0885207096 | +1.43e-09 | 41.9 | −1.62e-10 | 41.1 | [Errors](output/gamma0.4/error.md) · [Runtime](output/gamma0.4/time.md) |
-| [0.8](output/gamma0.8/README.md) | −2.1540900901 | +1.11e-07 | 49.2 | +1.73e-09 | 49.0 | [Errors](output/gamma0.8/error.md) · [Runtime](output/gamma0.8/time.md) |
-| [1.2](output/gamma1.2/README.md) | −3.1911956835 | +1.14e-06 | 69.1 | +1.89e-08 | 58.4 | [Errors](output/gamma1.2/error.md) · [Runtime](output/gamma1.2/time.md) |
-| [1.6](output/gamma1.6/README.md) | −4.1978493438 | +5.20e-06 | 79.0 | +9.33e-08 | 70.3 | [Errors](output/gamma1.6/error.md) · [Runtime](output/gamma1.6/time.md) |
+| $\Gamma/\Delta$ | $\delta_{6,32}$ | $t_{6,32}$ (s) | $q_{7,24}$ | $b_{24}$ | $\delta_{7,24}$ | $t_{7,24}$ (s) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.4 | +1.43e-09 | 41.9 | +6.67e-12 | −1.68e-10 | −1.62e-10 | 41.1 |
+| 0.8 | +1.11e-07 | 49.2 | +9.97e-10 | +7.36e-10 | +1.73e-09 | 49.0 |
+| 1.2 | +1.14e-06 | 69.1 | +1.47e-08 | +4.28e-09 | +1.89e-08 | 58.4 |
+| 1.6 | +5.20e-06 | 79.0 | +8.51e-08 | +8.21e-09 | +9.33e-08 | 70.3 |
 
-All 384 increases of $K$ at fixed $N$ lowered the computed energy. At
-$\Gamma/\Delta=0.4$, the six $N=32$ energies reproduce Table I to every
+All 384 increases of $K$ at fixed $N$ lowered the computed energy.
+All 412 resolved QP truncation differences are positive. Of the 28
+unresolved differences, six are negative by at most $8.49\times10^{-14}\Delta$.
+
+At $\Gamma/\Delta=0.4$, the six $N=32$ energies reproduce Table I to every
 printed digit. The largest difference from the [full-precision QP
 archive](../docs/benchmarks/qp_convergence/README.md) over both $N=24$ and
 $N=32$ was $1.98\times10^{-13}\Delta$.
 
-The largest DMRG energy changes on refining $N$ from 32 to 40 and
-$\chi_{\max}$ from 128 to 192 were $1.07\times10^{-11}\Delta$ and
-$3.37\times10^{-13}\Delta$, respectively. All four references reached the
-empirical reporting floor of $10^{-10}\Delta$. This resolves the $K=6$
-discrepancy at $N=32$ left unresolved in Table I. Only one of the 440
-points lies within the new resolution: $(7,26)$ at $\Gamma/\Delta=0.4$.
+Refining $N$ from 32 to 40 changed the DMRG energy by at most
+$1.07\times10^{-11}\Delta$. Increasing $\chi_{\max}$ from 128 to 192 at
+these two bath sizes changed it by at most $3.37\times10^{-13}\Delta$.
+All four references reached the empirical reporting floor of
+$10^{-10}\Delta$. This resolves the $K=6$ discrepancy at $N=32$ left
+unresolved in Table I. At this resolution, 11 of the 56 bath differences
+and only one of the 440 total discrepancies are unresolved. The latter
+occurs at $(7,26)$ for $\Gamma/\Delta=0.4$.
 
 ## Physical parameters
 
@@ -51,39 +137,38 @@ $K=1,\ldots,6$, at 26 for $K=7$, at 20 for $K=8$ and at 18 for $K=9$.
 This gives 110 measured cells per hybridization. The upper limits keep
 the largest basis below 27 million states. Empty cells lie outside the grid.
 
-For each $\Gamma$ we form
+### Why a QP energy can lie below the reference
+
+Write $E_{\infty,N}$ for the exact finite-bath energy without a QP cutoff.
+At fixed $N$ the QP spaces are nested, so the variational principle gives
 
 ```math
-\begin{aligned}
-\delta_{K,N}&=\frac{E_{K,N}-E_{\mathrm{ref}}}{\Delta}\\
-&=\frac{E_{K,N}-E_{\infty,N}}{\Delta}
-+\frac{E_{\infty,N}-E_{\mathrm{ref}}}{\Delta}.
-\end{aligned}
+E_{K,N}\ge E_{K+1,N}\ge E_{\infty,N}.
 ```
 
-Here $E_{\infty,N}$ is the exact finite-bath energy without a QP cutoff.
-Only the first term is variational and nonnegative. At fixed $N$ the
-energies must decrease or stay constant with $K$. At fixed $K$ the bath
-error can have either sign. An unusually small discrepancy on a coarse
-grid can result from cancellation. The tables retain the signs and flag
-unresolved values. The colour scale shows the magnitude; white dots mark
-resolved negative discrepancies. White contours interpolate logarithms
-between adjacent measured points; they do not fill missing cells.
+Increasing $N$ changes the Gauss–Legendre nodes and weights, hence the
+Hamiltonian. The variational principle gives no ordering between baths.
+The two signed errors reproduce all 440 original discrepancies exactly
+at the stored precision. In all 66 cases with a resolved negative
+discrepancy, the bath contribution is negative and larger in magnitude
+than the QP contribution. White dots mark these cases in the total-error
+maps. White contours interpolate logarithms between adjacent measurements
+and stop at missing cells.
 
-For example, at $\Gamma/\Delta=0.4$ the $K=7$ energy at $N=24$ is
-$6.67\times10^{-12}\Delta$ above DMRG on the **same bath**. The $N=24$
-DMRG energy lies $1.68\times10^{-10}\Delta$ below the $N=40$ reference,
-accounting for the negative discrepancy in the table. At
-$\Gamma/\Delta=1.6$ and $N=18$, increasing $K$ from 8 to 9 lowers the
-energy by just $8.60\times10^{-10}\Delta$ while the discrepancy remains
-about $-2.59\times10^{-7}\Delta$. Further accuracy then requires refining
-the bath.
+The two errors can nearly cancel. At $\Gamma/\Delta=0.4$ and $(K,N)=(5,16)$, the
+[QP error](output/gamma0.4/qp_error.md) is $+1.8152\times10^{-7}$ and the
+[bath error](output/gamma0.4/bath_error.md) is $-1.9467\times10^{-7}$.
+Their sum is only $-1.315\times10^{-8}$. Judging the calculation by the sum
+alone would suggest accuracy better than $10^{-7}$ even though each error
+exceeds that target.
 
 ## Reference and accuracy checks
 
-At each hybridization we run two-site DMRG independently at all six pairs
-of $N=24,32,40$ and $\chi_{\max}=128,192$. The reference is the result at
-$N=40$, $\chi_{\max}=192$. The DMRG calculation fixes odd parity,
+At each hybridization we run two-site DMRG independently at both
+$\chi_{\max}=128,192$ for every even $N$ from 6 to 32 and for $N=40$.
+We use $\chi_{\max}=192$ for every $D_N$. The analysis checks that the
+stored bath and Hamiltonian agree between the QP and DMRG calculations
+at each $N$. The DMRG calculation fixes odd parity,
 $2S_z=1$ and eta parity $+1$, with no additive-charge or QP-number
 restriction. We group equal-energy modes of the same eta label on each
 MPS site and place the dot between the two groups of sites. Each solve starts
@@ -92,6 +177,13 @@ physical expectation value is retained. The analysis checks the sweep flags
 for both seeds, the last three sweep energies of the selected state,
 normalization and the residual $r=\lVert(H-E)\psi\rVert$ from an untruncated
 MPO application and QR sweep.
+
+For $N=6,8,10$ we also diagonalized the full finite model in the same
+compressed coordinates using sparse ARPACK, with only odd parity and
+$2S_z=1$ fixed. The largest difference from $D_N$ across all twelve
+checks was $1.10\times10^{-13}\Delta$. The [tests](test_study.py) compare
+both bond dimensions with this calculation; the $N=10$ tests use the
+`slow` marker.
 
 The QP solver also fixes $C=\sum_i s_i\eta_i n_i=1$ in the canonical basis,
 where $s_i=\pm1$ is twice the spin projection and $\eta_i$ the eta label.
@@ -139,16 +231,41 @@ inequality gives the finite-bath bound
 0\le E-E_{\infty,N}\le \frac{r^2}{\beta-E}.
 ```
 
-These are numerical evaluations of the bound, subject to floating-point
-roundoff. The projected QP residual tests only the eigensolver in its
-truncated space. The bath discretization still requires independent checks.
+With $E=D_N$, denote the right-hand side divided by $\Delta$ by $T_N$.
+The finite-bond error in $D_N$ enters the two differences with opposite
+signs. In exact arithmetic,
+
+```math
+q_{K,N}\le\frac{E_{K,N}-E_{\infty,N}}{\Delta}\le q_{K,N}+T_N.
+```
+
+The numerical evaluation is subject to floating-point roundoff. We reject
+$q_{K,N}<-T_N-10^{-12}$. The projected QP residual tests only the
+eigensolver in its truncated space.
 
 ### Resolution used in the figures
 
-In gap units, let $d_N$ be the larger absolute change from 32 to 40 levels
-at fixed $\chi_{\max}$, and $d_\chi$ the larger change from bond dimension
-128 to 192 at fixed $N=32,40$. Let $d_s$ be the largest two-seed spread
-over all six solves and $d_T$ the larger Temple bound at $N=32,40$ with
+For **QP truncation**, both energies use the same bath. At each $N$, let
+$c_N$ be the absolute change from $\chi_{\max}=128$ to 192 and $s_N$ the
+larger two-seed spread at these bond dimensions, both in gap units. We mark
+$\lvert q_{K,N}\rvert\le\epsilon_N$ as unresolved, where
+
+```math
+\epsilon_N=\max\left(10^{-12},4(c_N+s_N+T_N)\right).
+```
+
+The floor allows for numerical roundoff in the two finite-bath energies.
+Across the 56 baths used by the QP solver, the largest $c_N$, $s_N$ and
+$T_N$ were $2.22\times10^{-13}$, $3.02\times10^{-14}$ and
+$1.32\times10^{-12}$, respectively. The bath tables give $\epsilon_N$
+for each column of the QP tables. Signed differences are retained even
+below this resolution.
+
+For **bath discretization and the total discrepancy**, let $d_N$ be the
+larger absolute change from 32 to 40 levels at fixed $\chi_{\max}$, and
+$d_\chi$ the larger change from bond dimension 128 to 192 at fixed
+$N=32,40$. Let $d_s$ be the largest two-seed spread over the six solves
+at $N=24,32,40$ and $d_T$ the larger Temple bound at $N=32,40$ with
 $\chi_{\max}=192$. The empirical resolution is
 
 ```math
@@ -156,9 +273,10 @@ $\chi_{\max}=192$. The empirical resolution is
 ```
 
 This reporting convention is an empirical estimate of stability under
-refinement. It gives no rigorous bound on the continuum error. We reject a
-resolution above $10^{-8}$ and mark $|\delta_{K,N}|\le\epsilon_{\mathrm{ref}}$
-as unresolved. The $N=24$ data provide a coarser check and permit direct
+refinement. It gives no rigorous bound on the continuum error. We require
+$\epsilon_N\le\epsilon_{\mathrm{ref}}\le10^{-8}$ throughout the full grid.
+We mark $b_N$ and $\delta_{K,N}$ as unresolved when their magnitudes are
+at most $\epsilon_{\mathrm{ref}}$. The $N=24$ data permit direct
 comparison with Appendix B. For $\Gamma/\Delta=0.4$ the six $N=32$ QP
 energies must reproduce the published digits and the reference must agree
 with the paper's $-1.08852071(1)$.
@@ -166,10 +284,12 @@ with the paper's $-1.08852071(1)$.
 ## Timing and memory
 
 The measurements use an Apple M1 Max (arm64, macOS) with `qdjj_solver` 0.5.0.
-The 440 QP points took 38.8 minutes including repetitions, and the 24 DMRG
-calculations took 59.9 minutes including both starts. These sums count solver
-calls only. The largest sampled process-tree RSS was 9.81 GB, at
-$(K,N)=(7,26)$ and $\Gamma/\Delta=1.2$.
+The 440 QP points took 38.8 minutes including repetitions. The initial 24
+DMRG calculations took 59.9 minutes and the additional 96 took 109.1
+minutes, summed over solver calls including both starts. The additional
+calculations ran concurrently across hybridizations, with a peak sampled
+process-tree RSS of 4.34 GB. The overall peak was 9.81 GB, at $(K,N)=(7,26)$
+and $\Gamma/\Delta=1.2$.
 
 Each cell starts in a fresh process. Times cover the entire call to
 `qdjj_solver.qp_solver.solve`: dimension check, enumeration, sparse assembly,
@@ -181,9 +301,11 @@ otherwise it gives one solve. The records contain every repetition, timings
 by stage for the last call and solver versions. Wall times depend on machine
 load, particularly at reduced priority.
 
-The runner uses a single worker, one numerical thread and niceness at least
-15. It checks basis and solver storage before allocation and limits sparse
-assembly to 300 million entries and an estimated budget of 21 GiB. A separate
+The timed QP study uses a single worker. The 96 additional DMRG solves
+use up to four workers, one per hybridization. Every worker uses one
+numerical thread and niceness at least 15. The QP runner checks basis and
+solver storage before allocation and limits sparse assembly to 300 million
+entries and an estimated budget of 21 GiB. A separate
 parent samples the summed resident memory of the process tree about every
 0.1 s and stops the worker at 26 decimal GB, leaving 6 GB of headroom below
 32 GB. It also checks the worker's OS high-water mark. Sampling cannot impose
@@ -198,22 +320,35 @@ for [building the solver](../README.md#install):
 python -m pip install -e '.[dmrg,plots,test]' psutil
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 nice -n 15 python -B -m pytest -q convergence/test_study.py
+nice -n 15 python -B -m pytest -q -m slow convergence/test_study.py
 nice -n 15 python -B -m convergence.run --profile quick
+nice -n 15 python -B -m convergence.references --profile quick
 nice -n 15 python -B -m convergence.report --profile quick
 nice -n 15 python -B -m convergence.run --profile full --dry-run
-nice -n 15 python -B -m convergence.run --profile full --report
+nice -n 15 python -B -m convergence.run --profile full
+nice -n 15 python -B -m convergence.references --profile full --jobs 4
+nice -n 15 python -B -m convergence.report --profile full
 ```
 
 `quick` checks the workflow on small baths at $\Gamma/\Delta=0.4$.
-Use `--gamma 0.8`, for example, to isolate one parameter set. A lock
-prevents concurrent study runs. Each completed point is saved
-atomically under `runs/`. Repeat the run command to resume with unchanged
-inputs, scripts, solver and environment. Preserve a previous run and any
+Its $N=6$ reference serves only this test. The additional $N=8,10$ baths
+use the full bond dimensions. Use `--gamma 0.8`, for example, to isolate one
+parameter set. Omit `--gamma` on the full report to draw both summary figures.
+
+The first calculation saves the timed grid and the reference ladder.
+[references.py](references.py) adds only the missing baths. A lock prevents
+concurrent study runs. Each completed point is saved atomically under `runs/`.
+Repeat the corresponding command to resume with unchanged inputs, worker
+count, scripts, solver and environment. Preserve a previous run and any
 reviewed `output/` separately before repeating the timed study. The report
-requires a complete grid. It writes the full study under `output/` and quick
-results under `runs/quick/output/`. Each `measurements.json` preserves the
-numerical rows, the original run checksum and the Python and package
-versions. The complete environment record stays in `runs/`.
+requires both grids. For a fresh run, omit `--report` on `convergence.run`
+and run `convergence.report` after `convergence.references`.
+The report writes the full study under `output/` and quick
+results under `runs/quick/output/`. Each `measurements.json` preserves
+the original rows, run checksum and software versions. The companion
+`bath_measurements.json` links the additional DMRG results to that run
+by checksum. The complete environment record stays in `runs/`.
+
 To regenerate the tables and figures from archived measurements alone:
 
 ```sh

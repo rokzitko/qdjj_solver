@@ -1,14 +1,61 @@
 # Lowest odd doublet at total hybridization 0.8 in gap units
 
-Rows give the maximum bath QP number $K$; columns give the number $N$ of signed normal levels per lead. See the [parameters and reference checks](../../README.md).
+**QP grids.** Rows give the maximum bath QP number $K$; columns give the number $N$ of signed normal levels per lead. See the [parameters and reference checks](../../README.md).
 
 DMRG: $E_{\mathrm{ref}}/\Delta=-2.1540900900927$ at $N=40$, $\chi_{\max}=192$. The estimated finite-bath energy error from Temple's inequality is at most 1.43e-13 in gap units. The empirical resolution including bath discretization is 1e-10. Extra digits are retained for subtraction.
 
-The largest energy changes in gap units were 1.88e-12 on the last bath refinement, 2.4e-14 on the last bond refinement and 2.66e-14 between starting states.
+For the two largest reference baths the largest energy changes in gap units were 1.88e-12 on refining the bath and 2.4e-14 on increasing the bond dimension. The largest spread between starting states at $N=24,32,40$ was 2.66e-14.
 
-The signed discrepancies $(E_{K,N}-E_{\mathrm{ref}})/\Delta$ include bath and QP truncation errors. Unresolved points: 0 of 110. A dagger marks values within the reference resolution; a dash marks points outside the grid. The colour map uses absolute discrepancies. White dots mark resolved negative values. White curves mark the levels indicated on the colour bars.
+The signed discrepancies $(E_{K,N}-E_{\mathrm{ref}})/\Delta$ are the sum of [QP truncation](qp_error.md) and [bath discretization](bath_error.md) errors.
+
+At each $N$, $D_N$ is the lower of the two DMRG energies obtained from different starting states at the larger bond dimension, without a QP cutoff.
+
+A dash marks points outside the grid. White curves mark the levels indicated on the colour bars.
+
+## QP truncation error at fixed bath size
+
+The signed difference $(E_{K,N}-D_N)/\Delta$ uses the same bath for both solves. A dagger (†) marks values within the [finite-bath resolution](bath_error.md) for that column. The sign of such a difference is unresolved.
+
+[Markdown table](qp_error.md) · [Full precision](qp_error.csv)
+
+| $K$ / $N$ | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | 28 | 30 | 32 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | +3.55e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 | +3.62e-01 |
+| 2 | +5.69e-02 | +5.80e-02 | +5.85e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 | +5.84e-02 |
+| 3 | +5.82e-03 | +5.50e-03 | +5.64e-03 | +5.64e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 | +5.63e-03 |
+| 4 | +3.15e-04 | +2.73e-04 | +2.82e-04 | +2.84e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 | +2.83e-04 |
+| 5 | +8.81e-06 | +7.09e-06 | +7.24e-06 | +7.40e-06 | +7.36e-06 | +7.35e-06 | +7.36e-06 | +7.36e-06 | +7.36e-06 | +7.36e-06 | +7.36e-06 | +7.36e-06 | +7.36e-06 | +7.36e-06 |
+| 6 | +1.39e-07 | +1.09e-07 | +1.07e-07 | +1.12e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 | +1.11e-07 |
+| 7 | +1.20e-09 | +1.02e-09 | +9.36e-10 | +1.01e-09 | +1.00e-09 | +9.96e-10 | +9.97e-10 | +9.97e-10 | +9.97e-10 | +9.97e-10 | +9.97e-10 | — | — | — |
+| 8 | +5.69e-12 | +6.02e-12 | +5.06e-12 | +5.60e-12 | +5.60e-12 | +5.54e-12 | +5.48e-12 | +5.48e-12 | — | — | — | — | — | — |
+| 9 | +1.55e-14† | +2.04e-14† | +2.18e-14† | +4.00e-15† | +8.88e-16† | +7.99e-15† | -8.48e-14† | — | — | — | — | — | — | — |
+
+## Bath discretization error
+
+The signed difference $(D_N-E_{\mathrm{ref}})/\Delta$ is independent of $K$. DMRG: $E_{\mathrm{ref}}/\Delta=-2.1540900900927$ at $N=40$, $\chi_{\max}=192$. A dagger (†) marks values within the empirical reference resolution of 1e-10. The last columns give the change with bond dimension, the largest spread between starting states, the numerical Temple bound on the DMRG energy error and the resolution used in the [QP table](qp_error.md). All energies are in gap units.
+
+[Markdown table](bath_error.md) · [Full precision](bath_error.csv)
+
+| $N$ | $\chi_{\max}$ | $D_N/\Delta$ | Bath error | Bond change | Seed spread | Temple bound | QP resolution |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 6 | 192 | -2.15190925227890 | +2.18e-03 | 0.00e+00 | 8.88e-16 | 1.68e-17 | 1.00e-12 |
+| 8 | 192 | -2.15426336980506 | -1.73e-04 | 0.00e+00 | 4.88e-15 | 6.16e-17 | 1.00e-12 |
+| 10 | 192 | -2.15421574592601 | -1.26e-04 | 4.44e-16 | 5.33e-15 | 8.18e-16 | 1.00e-12 |
+| 12 | 192 | -2.15408731758014 | +2.77e-06 | 7.11e-15 | 2.22e-15 | 4.61e-15 | 1.00e-12 |
+| 14 | 192 | -2.15408477720794 | +5.31e-06 | 4.44e-15 | 3.55e-15 | 1.06e-15 | 1.00e-12 |
+| 16 | 192 | -2.15409000426358 | +8.58e-08 | 8.88e-16 | 7.55e-15 | 8.12e-15 | 1.00e-12 |
+| 18 | 192 | -2.15409029276440 | -2.03e-07 | 3.11e-15 | 3.11e-15 | 1.39e-14 | 1.00e-12 |
+| 20 | 192 | -2.15409010138924 | -1.13e-08 | 1.11e-14 | 5.33e-15 | 2.39e-14 | 1.00e-12 |
+| 22 | 192 | -2.15409008261654 | +7.48e-09 | 4.88e-15 | 7.55e-15 | 4.99e-14 | 1.00e-12 |
+| 24 | 192 | -2.15409008935673 | +7.36e-10 | 1.15e-14 | 4.88e-15 | 5.83e-14 | 1.00e-12 |
+| 26 | 192 | -2.15409009035508 | -2.62e-10 | 8.88e-15 | 1.07e-14 | 1.03e-13 | 1.00e-12 |
+| 28 | 192 | -2.15409009013168 | -3.90e-11† | 8.88e-15 | 2.00e-14 | 1.22e-13 | 1.00e-12 |
+| 30 | 192 | -2.15409009008398 | +8.67e-12† | 2.93e-14 | 2.62e-14 | 9.13e-14 | 1.00e-12 |
+| 32 | 192 | -2.15409009009077 | +1.88e-12† | 4.44e-16 | 5.33e-15 | 1.68e-13 | 1.00e-12 |
 
 ## Signed energy discrepancy in gap units
+
+Unresolved discrepancies (†): 0 of 110. The colour map uses absolute discrepancies. White dots mark resolved negative values.
 
 [Markdown table](error.md) · [Full precision](error.csv) · [Vector figure](error.svg)
 
@@ -46,4 +93,4 @@ Wall times include basis construction and sparse assembly on one numerical threa
 
 ![QP solve time versus cutoff and bath size](time.png)
 
-[Reference checks and resource usage](summary.json) · [Raw measurements](measurements.json)
+[Reference checks and resource usage](summary.json) · [Original measurements](measurements.json) · [Additional DMRG measurements](bath_measurements.json)
