@@ -268,7 +268,10 @@ def cli_page():
     lines += ["For basis counts use Python [`dimension()`](../qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory).",
               "The legacy QP-only `qpsolver` rejects `backend` and defaults to `compress=true`",
               "for reference models. For example, `qpsolver dimension examples/qp_legacy.json`",
-              "reads the [legacy input](../../examples/qp_legacy.json).", ""]
+              "reads the [legacy input](../../examples/qp_legacy.json).", "",
+              "The separate [NRG comparison command](../interfaces.md#compare-a-legacy-qp-result-with-nrg)",
+              "(`python -m qdjj_solver.qp_solver.nrg`) consumes the legacy `qpsolver solve` output.",
+              "It has its own record requirements and exit codes.", ""]
     return "\n".join(lines)
 
 
@@ -289,8 +292,10 @@ def observables_page():
               "and `PeriodicHamiltonian.probe` (`PROBE_DOCS` in `src/qdjj_solver/common/probes.py`).",
               "For DMRG pass the operator explicitly, for example `mps.matrix_elements(h.probe(\"charge\"))`. The",
               "spin-flip and single-electron probes, and `charge` and `spin_z` when `orbital` is given, act on",
-              "one impurity orbital (`orbital`, default 0) and need an uncompressed model; any other name",
-              "selects a model observable.", "",
+              "one impurity orbital (`orbital`, default 0) and need an uncompressed electron map.",
+              "Omit `orbital` for `current` and for custom model observables.",
+              "Use [distinct names](../models.md#built-in-observables) for custom observables to avoid",
+              "ambiguity with the built-in probes.", "",
               "| Probe | Operator | Typical use |", "|---|---|---|"]
     lines += [f"| `{name}` | {operator} | {use} |" for name, (operator, use) in PROBE_DOCS.items()]
     return "\n".join(lines) + "\n"
@@ -369,9 +374,12 @@ API_HELPERS = (
     "qdjj_solver.dmrg_solver.convergence.compare_states",
     "qdjj_solver.common.io.model_from_config", "qdjj_solver.common.io.bath_from_config",
     "qdjj_solver.common.io.validate_config", "qdjj_solver.common.io.source_provenance",
+    "qdjj_solver.common.io.spectrum_from_config", "qdjj_solver.common.io.twisted_model_factory",
     "qdjj_solver.common.io.json_value", "qdjj_solver.common.io.complex_array", "qdjj_solver.common.io.write_json",
     "qdjj_solver.common.floquet.fold_quasienergies", "qdjj_solver.common.floquet.quasienergy_distance",
     "qdjj_solver.common.spectra.degenerate_groups",
+    "qdjj_solver.qp_solver.solver.preflight", "qdjj_solver.qp_solver.io.calculation_from_config",
+    "qdjj_solver.qp_solver.io.save_result", "qdjj_solver.qp_solver.nrg.compare",
     "qdjj_solver.dmrg_solver.legacy.dmrg_reference", "qdjj_solver.dmrg_solver.legacy.dmrg_chain_reference",
     "qdjj_solver.dmrg_solver.legacy.chain_coefficients",
 )

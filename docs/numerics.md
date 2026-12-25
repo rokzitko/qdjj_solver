@@ -48,7 +48,8 @@ and canonical basis fixed so that the retained Hilbert spaces are nested.
 Dense diagonalization, sparse ARPACK diagonalization, and a matrix-free method
 solve $PHP$. The matrix-free method applies the Hamiltonian to vectors without
 storing the full matrix. Automatic method selection depends on the Hilbert-space
-dimension, with basis and matrix-storage limits checked in advance.
+dimension. [Preflight checks](qp_workflow.md#choose-an-eigensolver) estimate
+basis and solver storage; sparse assembly has a separate entry limit.
 Near zero, ARPACK's relative convergence test has a very small absolute floor.
 An unshifted iteration can miss a zero eigenvalue and return higher states
 with small residuals. An example at risk is the doublet at $\Gamma=0$. The sparse and
@@ -99,7 +100,8 @@ require dimension at least five times `eigenpairs`; requests for nearly the
 whole spectrum follow the dense fallback described in the option reference.
 The starting block uses `seed` and may include supplied columns. Its tolerance
 is an absolute residual norm in energy units, capped at `residual_tolerance/10`.
-`ncv` applies only to ARPACK. Both block methods check the diagonal bound and
+Only ARPACK builds a Krylov space of dimension `ncv`; the non-block memory
+estimate also uses this parameter. Both block methods check the diagonal bound and
 the residual using the native operator action. Inspect `metadata["block_warnings"]`
 for warnings from the iteration.
 Validate the resulting multiplet against a dense or symmetry-resolved reference.
@@ -130,6 +132,9 @@ too large, this reduction is skipped and the original MPO is used.
 
 DMRG requires `cutoff=None`; a finite QP cutoff is rejected. If the entire model
 fits on one MPS site, the requested sector is solved by exact diagonalization.
+For a zero Hamiltonian on multiple sites, the solver returns distinct product
+states with zero energies. Both cases bypass the sweep and trial loops,
+so `sweeps=0` and `seed_trials=[]` in the root diagnostics are expected.
 DMRG includes every mode present in the supplied Hamiltonian. Any dark modes
 removed during model construction are already absent from that Hamiltonian.
 
@@ -145,8 +150,11 @@ the largest Ritz value in any $k$-dimensional trial space bounds the $k$-th exac
 eigenvalue from above. Distinct product states form an exactly orthonormal trial
 space. Subtracting a value above this bound places all requested eigenvalues below
 the artificial zeros, without an extensive shift from empty high-energy modes.
-The recorded shift affects optimization only; reported energies and residuals
-use the original Hamiltonian.
+In `metadata["roots"][i]["sweep_statistics"]`, TeNPy's `E` values refer to
+the shifted search Hamiltonian. Add `metadata["search_energy_shift"]` to
+express that history in the original energy convention. For physical results
+use `result.energies`: the solver evaluates the original Hamiltonian on the
+final normalized states. Trial energies and residuals also use that Hamiltonian.
 
 The shift is also used when seeking a single eigenstate. TeNPy's energy check
 divides by $\max(E,1)$, so a negative search energy makes `energy_tolerance` an absolute
@@ -156,9 +164,11 @@ Initial product states are chosen to have low local energies and the requested
 conserved quantum numbers. By default, each eigenstate is sought from four
 initial states: a product state or a previously calculated MPS, followed by
 independently randomized states. Local random unitary transformations preserve
-the chosen quantum numbers, and their random-number seeds are recorded for
-reproducibility. These additional trials can reach conserved subspaces missed
-by a particular product state.
+the chosen quantum numbers. Each additional trial uses the seed sequence
+`[seed, root, attempt]` with zero-based indices. After each random layer the
+seed is compressed to at most `min(8, chi_max)` with `svd_min=1e-14`; the
+optimization then uses the requested limits. These trials can reach conserved
+subspaces missed by a particular product state.
 
 A **candidate** is the normalized MPS obtained from one such optimization trial.
 For an excited state, its largest absolute overlap with an earlier state,
@@ -174,9 +184,13 @@ error if the final finite-problem checks fail.
 
 The optional `excitation_operator` specifies a model observable used to generate
 an initial fluctuation state $(O-\langle O\rangle)\lvert\psi\rangle$ from the previous
-eigenstate. It must preserve the chosen quantum numbers. This can accelerate
-the search for a physically motivated excitation; the full variational space
-and the other independent trials remain available.
+eigenstate. It must preserve the chosen quantum numbers. A continuation state
+for that root takes priority. The code divides the fluctuation operator by
+the sum of its absolute coefficients before testing the squared norm of the
+image. A zero scale or squared norm at most $10^{-24}$ leaves the product
+seed in place. Near an exact cancellation, even roundoff can survive this
+rescaling; choose a probe with appreciable variance and inspect the trial
+overlaps. See [trial selection](dmrg.md#request-excited-states-deliberately).
 
 A small residual places the energy close to some eigenvalue. To identify the
 lowest requested states, examine trial energies, energy
@@ -260,8 +274,13 @@ adequate solver convergence at each size.
 Saved diagnostics include sweep histories for each eigenstate, actual bond
 dimensions, normalization errors, independent trials, residuals, and the full
 overlap matrix $G_{ij}=\langle\psi_i\vert\psi_j\rangle$ (the Gram matrix).
-`finite_problem_converged` requires stable sweep energies, acceptable residuals,
-an overlap matrix close to the identity, and eigenstates ordered by energy.
+For `finite_problem_converged`, each iteratively obtained root must have at
+least three recorded sweep energies with a range over the last three no larger
+than `4*energy_tolerance`. All residuals must be available and at most
+`residual_tolerance`. The Frobenius norm of $G-I$ must be at most
+`orthogonality_tolerance`, which can fail even if each individual off-diagonal
+overlap passes. In the order found, no consecutive energy may fall by more
+than `energy_tolerance`.
 TeNPy's combined energy/entropy stopping criterion is recorded
 separately: eigenvectors can rotate inside a degenerate eigenspace, changing
 their entanglement entropy even after their residuals have converged.

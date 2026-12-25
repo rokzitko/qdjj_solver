@@ -15,6 +15,14 @@ from .io import write_json
 
 
 def compare(reference, result, qp_uncertainty, state=0):
+    """Compare a legacy QP state with convention-matched external NRG observables.
+
+    Pass decoded version-1 ``bcs-qp-nrg-reference`` and ``bcs-qp-eigenstates``
+    records. ``state`` is a zero-based QP index. The same absolute QP uncertainty
+    is added to each reference uncertainty. The returned dictionary contains
+    ``comparisons`` with signed QP minus NRG differences and an overall
+    ``consistent`` flag. The caller must establish convergence of both methods.
+    """
     if reference.get("format") != "bcs-qp-nrg-reference" or reference.get("format_version") != 1:
         raise ValueError("unsupported NRG reference format")
     if reference.get("status") != "converged-reference":

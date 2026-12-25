@@ -354,6 +354,14 @@ helpers use their own reference interfaces, with the signatures documented below
 ```
 
 ```{eval-rst}
+.. autofunction:: qdjj_solver.common.io.spectrum_from_config
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.common.io.twisted_model_factory
+```
+
+```{eval-rst}
 .. autofunction:: qdjj_solver.common.io.json_value
 ```
 
@@ -375,6 +383,22 @@ helpers use their own reference interfaces, with the signatures documented below
 
 ```{eval-rst}
 .. autofunction:: qdjj_solver.common.spectra.degenerate_groups
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.solver.preflight
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.io.calculation_from_config
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.io.save_result
+```
+
+```{eval-rst}
+.. autofunction:: qdjj_solver.qp_solver.nrg.compare
 ```
 
 ```{eval-rst}

@@ -91,6 +91,22 @@ for Sphinx 9.1.1 and 9.2.0. Neither manual has an overall page limit; page estim
 additions are planning aids, not build constraints. The checker reports the page count
 for information.
 
+For a focused check, select a chapter or tutorial from the repository root:
+
+```sh
+python -B tools/run_doc_examples.py --page docs/spectroscopy.md --require-all
+python -B tools/run_manual_listings.py --list
+python -B tools/check_tutorials.py 00_first_calculation --profile quick --keep runs/tutorial-check
+```
+
+`--page` selects one Markdown session including its declared prerequisites.
+`--require-all` fails if a needed backend is missing. To include blocks
+marked `weekly`, set `QDJJ_DOCS_WEEKLY=1` for this runner or the `docs` tests.
+`--list` prints source locations and lengths without running the listings.
+The tutorial checker accepts several catalogue directory names, defaulting
+to all quick profiles. `--keep DIR` retains outputs under
+`DIR/<tutorial>/<profile>/`; by default the temporary directory is removed.
+
 ### Code blocks in Markdown
 
 The Python blocks of the user-manual pages run in order, and later blocks use the variables
@@ -99,8 +115,8 @@ of earlier ones. HTML comments, invisible on GitHub and on the site, steer them:
 - `<!-- docs-test: continue README.md -->` first runs the blocks of another page;
   include a visible link to the required calculation. Show all imports, aliases
   and grids in the session the reader runs.
-- `<!-- docs-test: skip -->` skips the next block, and `<!-- docs-test: weekly -->` runs it
-  only in the weekly job.
+- `<!-- docs-test: skip -->` skips the next block, and `<!-- docs-test: weekly -->`
+  selects it for the weekly checks.
 - `<!-- docs-test: requires dmrg -->` declares the next block's optional backend;
   release checks require all declared dependencies rather than silently skipping them.
 

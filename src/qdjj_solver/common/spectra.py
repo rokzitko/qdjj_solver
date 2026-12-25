@@ -148,7 +148,8 @@ class FloquetTransitions:
     total: np.ndarray
     """Time-averaged squared probe-image norm in the destination QP space, before static-basis truncation."""
     same_states: bool
-    """True when bra and ket come from the same ``FloquetStates`` object."""
+    """True when bra and ket come from the same ``FloquetStates`` object. Only then can
+    ``lines`` identify and remove elastic contributions."""
     complete: bool
     """All states of the bra representation were returned without a bra subset. Check ``completeness`` separately."""
     default_initial: int
@@ -191,13 +192,17 @@ class FloquetTransitions:
               tolerance=1e-8):
         """Spectral lines originating from the specified initial states (indices of the ket result).
 
-        Default: ``default_initial`` with unit weight. Merging distributes each initial
+        Default: ``default_initial`` with unit weight. Multiple initial states
+        share unit weight equally unless explicit weights are supplied. Explicit
+        weights are nonnegative and used without normalization. Merging distributes each initial
         weight uniformly over its degenerate group and sums the strengths of degenerate
         final states, which makes the lines independent of the basis chosen within
         degenerate multiplets. Each group uses the branch of its lowest selected state
-        index; photon numbers are shifted accordingly before merging. Within one group
-        the zero-frequency term is dropped. Lines weaker than ``threshold`` (default:
-        1e-12 of the strongest line, i.e. numerical zeros) are omitted.
+        index; photon numbers are shifted accordingly before merging. With the
+        same result object on both sides, the zero-photon term within each
+        group is dropped; ``elastic=False`` also drops its other harmonics.
+        Keep strengths strictly above the absolute ``threshold``, which defaults
+        to 1e-12 times the strongest merged line.
         """
         if merge_degenerate and self.metadata.get("multiplet_split"):
             raise ValueError("the computed states split a degenerate static multiplet; increase states or basis_states")
@@ -497,9 +502,10 @@ class TwistedSpectrum:
     def lines(self, tolerance=1e-8):
         """Twist-averaged discrete (bound) lines as ``SpectralLines``.
 
-        Degenerate bound poles of one twist are merged; the k-th line of every twist is
-        averaged, so each twist must have the same number of bound lines. The spread of
-        each line over the twists is recorded in ``metadata['spread']``.
+        Merge degenerate bound poles per photon number and twist, sort by
+        frequency then photon number, and average by rank. Counts must agree.
+        Check crossings separately: labels come from the first twist. The
+        frequency range of each line is recorded in ``metadata['spread']``.
         """
         per_twist = []
         for k in range(len(self.twists)):

@@ -78,8 +78,9 @@ checks for the finite Hamiltonian. QP results must always pass the projected-res
 Use `qdjj_solver.qp_solver.SolverOptions` or a dictionary of its fields. All fields, defaults and
 units are listed in the [option reference](reference/options.md#qp-solver).
 
-Requesting nearly the whole spectrum can force dense
-diagonalization even with an iterative method.
+Requesting all or all but one eigenpair forces dense diagonalization. Check
+[the selected method and storage](qp_workflow.md#choose-an-eigensolver) before
+requesting many states.
 
 ### DMRG solver options
 
@@ -141,8 +142,16 @@ addition = odd.matrix_elements("d_up_dagger", even)   # <D|d_up^dagger|S>, <D|d_
 pair = even.matrix_elements("current")                 # includes <S|dH/dphi|S*>
 ```
 
-The QP sector check raises `ValueError` if no operator term connects the requested sectors. For
-single vectors, `ProjectedOperator` gives direct access:
+The QP sector check requires at least one term with the right quantum-number
+changes. A label left unrestricted on either side imposes no test. To avoid
+counting roundoff from a change of coordinates, a term counts only if its
+coefficient magnitude **exceeds** $10^{-12}$ times the largest in the operator.
+For Floquet probes this test is applied separately to each harmonic; one
+connecting harmonic suffices. This test can reject a small physical component
+of a mixed probe. Pass that component separately to study it. The check leaves
+the operator coefficients intact, and a permitted matrix element can still vanish.
+
+For single vectors, `ProjectedOperator` gives direct access:
 
 ```python
 from qdjj_solver.qp_solver import ProjectedOperator
@@ -177,9 +186,24 @@ all_rho = orbital_density_matrix(qp, orbital=0, state=None)  # shape (k, 4, 4)
 ```
 
 `weights` must be real, finite, nonnegative, one per retained state, and have a
-positive sum. They are normalized to sum one and describe an **incoherent**
+positive sum. Supply them with `state=None`. They are normalized to sum one and describe an **incoherent**
 mixture. A complete, equally weighted degenerate eigenspace has a
 basis-independent RDM; an individual degenerate eigenvector generally does not.
+For comparison, [Floquet line strengths](spectroscopy.md#choose-populations-and-line-shape-conventions)
+scale with the supplied populations.
+
+`orbital_density_properties` accepts one finite $4\times4$ matrix at a time.
+It checks Hermiticity, unit trace and positivity to absolute tolerance $10^{-9}$
+without repairing the input. Its dictionary contains:
+
+| Keys | Meaning |
+|---|---|
+| `empty`, `up`, `down`, `double` | Diagonal probabilities in basis order |
+| `single`, `even_weight`, `occupation` | `up + down`, `empty + double` and `single + 2*double` |
+| `pair_amplitude` | Complex $F=\rho[3,0]$ |
+| `plus`, `minus` | `even_weight/2` plus or minus $`\mathrm{Re}\,F`$ |
+| `phase_optimized_plus`, `phase_optimized_minus` | Extremal probabilities as the relative phase varies: `even_weight/2` plus or minus $\lvert F\rvert$ |
+| `purity` | $\mathrm{Tr}(\rho^2)$ |
 
 The default `physical=True` transforms physical impurity-electron operators
 through the saved coordinate map. The impurity-only eta map also supports
@@ -232,8 +256,8 @@ continued_qp = solve(h, cutoff=2, sector=sector,
 The vector is used by sparse/matrix-free iterations. The block eigensolver also
 accepts a starting array of shape `(D, n)` and supplements it with random columns
 up to the requested number of states. Dense and Schur methods compute their
-states directly. QP continuation across cutoffs requires an explicit embedding
-into the new Fock basis. A [QP workspace](qp_workflow.md#reuse-preparation-and-check-spectrum-coverage)
+states directly. QP continuation across cutoffs requires an [explicit embedding
+into the new Fock basis](qp_workflow.md#refine-the-cutoff-at-fixed-bath). A [QP workspace](qp_workflow.md#reuse-preparation-and-check-spectrum-coverage)
 reuses compatible preparation and starting states across repeated calculations.
 
 DMRG takes a prior DMRG `Eigenstates` object:
@@ -264,9 +288,12 @@ The `qdjj-solver` command reads a JSON input file, with settings enclosed in
 | `bath` | Object | `{"pairs": 8}` for a reference model; other model kinds specify their own modes/reservoirs |
 | `sector` | Object | `{"parity": 1, "twice_sz": 1}`; unrestricted eta/number |
 | `solver` | Object | Chosen method's `SolverOptions` defaults |
+| `spectrum` | Object | Required by `spectrum`; unused by `solve` |
 
-Unknown setting names are reported with their location, such as
-`model.impurity.terms[0]`, to help identify errors in the input. Use JSON
+Unknown top-level keys and unknown settings in the sections used by the
+command are reported with their location, such as `model.impurity.terms[0]`.
+`solve` ignores the contents of `spectrum`; only `reference` models read
+the top-level `bath`. Even unused sections must be JSON objects. Use JSON
 `true`/`false` for yes/no settings and integers for the cutoff and sector labels.
 Where a bath or model specification accepts `metadata`, that dictionary can
 contain your own notes. Place such notes inside the supported bath or model entry.
@@ -289,6 +316,41 @@ of [`examples/dmrg.json`](../examples/dmrg.json).
 The command uses an uncompressed reference-model bath by default for both
 methods. Switching only the method therefore preserves the finite Hamiltonian;
 any dark-mode restriction must be requested explicitly with `compress=true`.
+
+### Reproduce a command-line input in Python
+
+`validate_config` checks the version, top-level keys, object types, cutoff
+and selected integer and boolean fields. It does not instantiate the model,
+sector or solver options. For example, `validate_config({"solver": {"typo": 1}})`
+succeeds; constructing the selected backend's options rejects `typo`.
+`model_from_config` constructs only the Hamiltonian. For a QP input, reproduce
+the unified `solve` command's defaults as follows:
+
+```python
+from qdjj_solver.common.io import model_from_config, validate_config
+
+config = validate_config({
+    "bath": {"pairs": 1, "bandwidth": 5.0},
+    "model": {"u": 1.6, "gamma": 0.3, "phi": 0.8},
+})
+backend = config.get("backend", "qp")
+settings = dict(backend=backend, sector=Sector(**config.get("sector", {})),
+                cutoff=config.get("cutoff", 2 if backend == "qp" else None),
+                options=config.get("solver", {}))
+full_model = model_from_config(config, default_compress=False)
+compact_model = model_from_config(config)
+assert solve(full_model, **settings).basis.dimension == 31
+assert solve(compact_model, **settings).basis.dimension == 10
+```
+
+Both counts use cutoff two and the same odd sector. The second call freezes
+eligible dark modes because `default_compress=True` in the Python loader.
+An explicit `model.compress` takes precedence in both calls. To reproduce a
+`--backend` override, change `backend` before resolving the cutoff and options.
+Keep an explicit JSON `null` as `None`; it has a different meaning from an
+omitted QP cutoff.
+
+### Specify the physical model
 
 Model kinds:
 
@@ -389,6 +451,19 @@ for even twist counts and, for `flow`, the histogram between consecutive grid po
 [input reference](reference/configuration.md#continuum-spectrum-block) lists every key and the
 [record reference](reference/records.md#continuum-spectrum-record) every output field.
 
+The parser checks even unused estimator settings. Only flow uses `threshold`
+and, for `eta="auto"`, `accuracy`. Only Lanczos uses `spectrum.tolerance` and
+`spectrum.max_steps`. `solver.tolerance` controls the static eigensolver.
+Both estimators [choose eigenpair counts](spectroscopy.md#solver-settings-and-convergence)
+and use `omega_max` for the search or convergence test, independently of `grid.stop`.
+
+In `qdjj_solver.common.io`, `spectrum_from_config(config)` resolves sectors
+and grid. `twisted_model_factory(config)` returns a callable that varies
+**one common twist** on all twisted reservoirs, keeping the others fixed.
+To change the output grid, restore `record["spectrum"]` with
+`TwistedSpectrum.from_record` for flow or `TwistedResolvent.from_record` for
+Lanczos. This cannot recover omitted poles or improve convergence.
+
 ## Saved results and reproducibility
 
 For a complete scan, scalar-only analysis and saved-wavefunction workflow, see
@@ -405,10 +480,10 @@ sweep differences are stored as `null`.
 The Python result's `metadata` is stored under `calculation` in JSON, and
 `timings` under `timings_seconds`.
 
-`qdjj_solver.common.io.source_provenance()` calculates checksums of the Python modules and
-C++ library actually used by the calculation. It stores their package-relative
-names, so the result can be compared between computers with different
-installation directories.
+`qdjj_solver.common.io.source_provenance()` hashes package files and the
+loaded native extension using package-relative paths. Even a docstring edit
+changes the source checksum. Compare the individual file hashes in
+`implementation.files` to locate differences between installations.
 
 ```python
 from qdjj_solver import save_result, load_result
@@ -423,6 +498,10 @@ Python's standard `json` module. `restored.backend` is `"qp"` or `"dmrg"`.
 The base installation suffices for loading QP states.
 To move a calculation, copy its JSON and the companion file named in
 `record["state_artifact"]["file"]` together into the destination directory.
+Legacy QP records use `state_amplitudes` instead of `state_artifact`. Keep
+annotations in a separate file: editing a bound scalar record can prevent
+loading its wavefunctions. The loader checks consistency of saved data;
+it does not rerun the eigensolver or establish convergence.
 
 The DMRG wavefunction file `state.<unique-id>.mps.h5` is identified by
 `kind="tenpy-mps-hdf5"`. Its checksum and recorded basis identify the matching
@@ -448,6 +527,72 @@ file.
 Version 1 allows additional information to be saved. Loading rejects unsupported
 JSON or wavefunction-format versions. Reading MPS files also depends on the
 installed TeNPy version.
+
+### Compare a legacy QP result with NRG
+
+`qdjj_solver.qp_solver.nrg.compare(reference, result, qp_uncertainty, state=0)`
+compares a **single-dot reference model** with externally supplied NRG data.
+It takes two decoded dictionaries. Use the version-1 `bcs-qp-eigenstates`
+record from `qpsolver solve` or the legacy writer below. The unified
+`qdjj-eigenstates` format is rejected. Scalar results suffice.
+
+This example uses **synthetic data** to illustrate the record and the decision
+rule. The QP state `qp` is from the installation example at the top of this
+chapter. Replace the illustrative NRG value, settings and uncertainties with
+independently converged data for a physical comparison.
+
+```python
+import json
+from pathlib import Path
+from qdjj_solver.common.io import write_json
+from qdjj_solver.qp_solver.io import save_result as save_legacy
+from qdjj_solver.qp_solver.nrg import compare
+
+save_legacy(qp, "results/legacy.json")
+legacy = json.loads(Path("results/legacy.json").read_text())
+reference = dict(
+    format="bcs-qp-nrg-reference", format_version=1,
+    status="converged-reference",
+    conventions=dict(hybridization="total", phase_bias="phi_R-phi_L",
+                     impurity_convention="charge-square",
+                     energy_reference="isolated BCS reservoirs subtracted"),
+    parameters=dict(u=1.6, gamma=.3, phi=.8, rho_ws=0., rho_wn=0.,
+                    detuning=0., field=0., delta=1., bandwidth=5.,
+                    geometry="2-reservoir", parity=1, twice_sz=1),
+    nrg=dict(version="synthetic", kept_states=1000, Lambda=2., z_values=[.5, 1.],
+             temperature_over_delta=0., symmetry="parity and Sz",
+             convergence_notes="Format example only; no NRG calculation"),
+    observables={"energy": dict(value=-.30, uncertainty=.002)})
+write_json("results/reference.json", reference)
+report = compare(reference, legacy, qp_uncertainty=.01)
+assert report["consistent"]
+assert not compare(reference, legacy, qp_uncertainty=.001)["consistent"]
+```
+
+The equivalent command, also available as `python -m qpsolver.nrg`, is:
+
+```sh
+python -m qdjj_solver.qp_solver.nrg results/reference.json results/legacy.json \
+    --qp-uncertainty .01 --state 0 --output results/comparison.json
+```
+
+Use the **recorded** geometry (`single-reservoir` or `2-reservoir`), total
+hybridization and phase convention shown above. Numerical parameters are
+matched with `rtol=1e-12`, `atol=1e-14`. Supply a positive retained-state count,
+`Lambda > 1`, nonnegative temperature in gap units, at least one $z$ in $(0,1]$,
+software version, symmetry and convergence notes. The helper checks these
+declarations; you must establish convergence and identify the same physical
+state, including any extra sector restrictions.
+
+Use `energy` (requires matching energy zeros) or names of real scalar
+observables present in the QP result. For each, the signed difference is QP
+minus NRG. Agreement requires its magnitude to be at most the **sum** of the
+two nonnegative absolute uncertainties. Include QP cutoff and bath errors.
+One `--qp-uncertainty` applies to every row, so compare quantities with
+different units or error budgets separately. A completed comparison exits 0
+if all rows agree and 1 otherwise. `--output` saves the report in either case.
+Argument errors exit 2; invalid records can raise an exception before a report
+is produced.
 
 ## Troubleshooting and exit status
 

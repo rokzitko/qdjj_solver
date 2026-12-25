@@ -646,7 +646,7 @@ The relevant settings and defaults are:
 | `reference_model(..., compress=...)` | `True` in Python | Remove dark modes only when symmetry permits it. Inspect `h.metadata["paired_mode_compression"]` to see what was selected. The `qdjj-solver` command defaults this to `False`. |
 | `make_model(..., eta_basis=...)` | `False` | Explicitly request eta coordinates; invalid symmetry conditions raise an error. |
 | `make_model(..., compress_pairs=...)` | `False` | Explicit compression request; requires eligible eta coordinates. |
-| Model `coefficient_tolerance` | `1e-14` | Hamiltonian coefficients below this magnitude are discarded, in input energy units. Their summed magnitudes bound the operator-norm change and are recorded. Check this approximation separately from bath refinement. |
+| Model `coefficient_tolerance` | `1e-14` | Real and imaginary parts of Hamiltonian coefficients are zeroed separately when strictly below this scale in absolute value. Check the [recorded error bound](models.md#fermionic-algebra) separately from bath refinement. |
 | DMRG `mode_order` | `None` | Keep the model's mode ordering, or provide a permutation of **all canonical mode indices**. Supply it under solver options. |
 | DMRG `group_size` | `2` | Group one or two canonical modes per MPS site; valid choices are `1` and `2`. |
 

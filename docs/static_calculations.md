@@ -65,6 +65,12 @@ constructs the model, solves even and both odd spin sectors, evaluates matrix
 elements, and verifies that saving and reloading the states preserves the results. The CLI command computes the
 matching even states; use the Python script for the full cross-sector analysis.
 
+For a variant, pass `--input FILE` with an uncompressed reference junction
+and an explicit `cutoff`. The script takes the Hamiltonian and cutoff from
+the file, but fixes the QP backend, sectors and root counts shown below.
+Changing `backend`, `sector` or `solver` in the file does not change those
+choices. The default output directory is `results/handbook-static/`.
+
 The relevant part of the tested script is shown below. `config` is the parsed input
 above and `output` is the directory selected by `--output`; imports and argument
 handling are included in the downloadable script.
@@ -106,10 +112,17 @@ excitation. When a sweep makes it negative, the doublet becomes the ground state
 the physical excitation energy is then its absolute value. The even-sector pair
 excitation is `E_Sstar - E_S` and is evaluated independently of the parity-changing gap.
 
-At zero field the two doublet spin projections are degenerate; the example checks
-this. In a field, compute both projections before identifying the global minimum.
-For spin-mixing Hamiltonians choose `twice_sz=None` and classify states using the
-appropriate observables in the resulting space of all spin projections.
+**The summary assumes a degenerate doublet.** `static.py` reports
+`doublet_splitting`, but uses only `twice_sz=1` for `signed_gap` and
+`ground_parity`. It reports even parity for an exact tie. `current` always
+refers to the lowest even state. Changing only `field` to `0.4` above gives
+a reported gap of $+0.25917\Delta$, although the other odd projection lies
+$0.05874\Delta$ **below** the even state at this cutoff.
+
+For a split doublet use `min(odd.energies[0], partner.energies[0])` for
+$E_D$ and take the current of the lowest branch. At a parity crossing retain
+both branches. To include all spin projections, solve `Sector(0, None)` and
+`Sector(1, None)` and compare their minima. This also works with spin mixing.
 
 ## Interpret observables and array axes
 

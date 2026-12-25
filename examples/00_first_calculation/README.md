@@ -39,6 +39,7 @@ python -B examples/00_first_calculation/run.py --profile full    # adds DMRG and
 The quick profile performs the QP calculation and checks the energy, residual and
 normalization asserted in the main README. The full profile also checks that the three
 calculations use the same Hamiltonian and sector and that DMRG agrees with the exact energies.
+`--all` selects the full profile even if `--profile quick` is also present.
 Results are saved under `runs/examples/00_first_calculation/<profile>/`: `qp.json`, and in the
 full profile `dmrg.json`, `exact.json` and `comparison.json`, together with the summary
 `results.json`. Use `--output DIRECTORY` for another destination and `--save-states` to save
@@ -52,6 +53,11 @@ qdjj-solver solve examples/00_first_calculation/input/qp.json --output runs/firs
 qdjj-solver solve examples/00_first_calculation/input/dmrg.json --output runs/first/dmrg.json
 qdjj-solver solve examples/00_first_calculation/input/exact.json --output runs/first/exact.json
 ```
+
+For the same dimensions in a Python script, use the [unified command's
+compression and cutoff defaults](../../docs/interfaces.md#reproduce-a-command-line-input-in-python).
+The [cutoff refinement example](../../docs/qp_workflow.md#refine-the-cutoff-at-fixed-bath)
+shows how to embed a lower-cutoff state in a larger basis.
 
 ## Expected results
 

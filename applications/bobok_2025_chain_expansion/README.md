@@ -306,6 +306,19 @@ python -B -m applications.bobok_2025_chain_expansion.plot --output applications/
 The three standard profiles use the base QP installation. `chain_check` requires
 the `dmrg` extra, plotting requires `plots`, and optional reference extraction
 requires PyMuPDF. Ordinary calculations and tests need no network access.
+
+For a separate extraction with PNG previews of both source figures, run:
+
+```sh
+python -B -m applications.bobok_2025_chain_expansion.extract_reference \
+    --output applications/bobok_2025_chain_expansion/runs/reference \
+    --preview applications/bobok_2025_chain_expansion/runs/previews
+```
+
+`--preview` adds the previews to the normal download and extraction. Always
+give `--output` for exploratory work: its default is the reviewed `reference/`
+directory, including when previews are requested.
+
 New results are saved in `runs/`; the archived outputs include bath coefficients,
 sector energies and observables, source-file checksums, software versions,
 and computer details. The analyzer reads **only `output/`**, not the new `runs/`

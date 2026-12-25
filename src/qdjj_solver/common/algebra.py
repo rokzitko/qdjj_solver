@@ -119,7 +119,8 @@ class FermionOperator:
         return result
 
     def cleaned(self, tolerance=1e-14):
-        """Remove only floating-point cancellation at the specified absolute scale."""
+        """Return a copy with real and imaginary parts separately set to zero
+        when their absolute values are strictly below ``tolerance``."""
         result = {}
         for key, value in self.terms.items():
             value = complex(0 if abs(value.real) < tolerance else value.real,

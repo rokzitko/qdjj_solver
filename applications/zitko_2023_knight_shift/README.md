@@ -173,6 +173,11 @@ then use the plotter's corresponding `--output` and run
 `python -B -m applications.analyze --case zitko_2023_knight_shift`.
 Retrieving reference data is optional and requires network access:
 `python -B -m applications.zitko_2023_knight_shift.extract_reference`.
+Add `--inspect` to download and check both archives, print samples of the
+Figure 9 data sets and the start of Figure 10's `corr.dat`, then exit without
+writing files. For fresh tables and provenance use
+`--output applications/zitko_2023_knight_shift/runs/reference`; the default
+extraction replaces the reviewed files in `reference/`.
 
 The general [application guide](../README.md) explains the calculation records,
 reuse of bath coefficients, detailed result files, installation requirements,

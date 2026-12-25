@@ -100,7 +100,10 @@ unignored untracked files under Test2/3/4, including their reviewed manual code;
 it does not traverse ignored raw runs. Explicit source paths work without Git.
 The gate rejects private paths, site/account literals, operational JSON metadata,
 credential patterns and oversized public data. Default limits are **8 MiB per
-JSON file** and **16 MiB per case**. Schema validation remains the generators' and
+JSON file** and **16 MiB per case**. `--root DIR` selects the checkout for
+default Git discovery. `--max-json-mib` and `--max-case-mib` override the
+respective size limits for a local check; run the default gate for publication.
+Schema validation remains the generators' and
 case tests' responsibility; a successful privacy scan alone is not scientific
 validation.
 

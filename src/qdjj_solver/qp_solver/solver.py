@@ -101,7 +101,9 @@ class SolverOptions:
     ``"sparse-block"``. ``"auto"``
     diagonalizes densely up to dimension 128, uses sparse ARPACK up to 400,000 and matrix-free ARPACK
     above. ``"block"`` and ``"sparse-block"`` use preconditioned LOBPCG for one or more eigenstates,
-    with matrix-free action and a stored sparse matrix, respectively."""
+    with matrix-free action and a stored sparse matrix, respectively. All methods fall back to dense
+    for dimension at most ``eigenpairs + 1`` after checking the Schur restrictions. Otherwise the
+    block methods require dimension at least ``5*eigenpairs``. Schur requires cutoff two and one root."""
     eigenpairs: int = 1
     """Number of lowest eigenstates computed in the selected sector."""
     tolerance: float = 1e-11
@@ -114,8 +116,8 @@ class SolverOptions:
     maxiter: int = 10000
     """Maximum number of ARPACK or block-LOBPCG iterations."""
     ncv: int = 40
-    """Requested Krylov-space dimension; increased as needed for the number of eigenstates and limited by the sector
-    dimension."""
+    """ARPACK Krylov dimension, resolved as ``min(dimension, max(ncv, 2*eigenpairs + 2))``.
+    Also enters the storage estimate for non-block methods."""
     max_dimension: int = 5_000_000
     """Largest allowed number of Fock basis states, checked before the basis is enumerated."""
     max_nnz: int = 100_000_000
@@ -356,7 +358,14 @@ def _two_qp_schur(matrix, basis, tolerance):
 
 
 def preflight(hamiltonian, cutoff=None, sector=DEFAULT_SECTOR, options=DEFAULT_OPTIONS, initial=None):
-    """Exact dimension and conservative working-storage estimate, without a basis."""
+    """Check sector, dimension and solver limits before enumerating the Fock basis.
+
+    Pass QP ``SolverOptions`` and the intended starting array. Return a dictionary
+    with the dimension, resolved cutoff, eigenpairs, ncv, real flag, itemsize in
+    bytes, selected method, ``estimated_solver_bytes`` and ``estimated_peak_bytes``.
+    The peak estimate adds dense diagonalization storage. The sparse assembly
+    limit is enforced separately during the solve.
+    """
     hamiltonian.check_sector(sector)
     cutoff = hamiltonian.bath_modes if cutoff is None else cutoff
     dim = dimension(hamiltonian.nimp, hamiltonian.spins, cutoff, sector, hamiltonian.eta_labels)

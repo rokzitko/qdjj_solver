@@ -16,8 +16,10 @@ operator-norm error of the interpolated Hamiltonian at those midpoints and must 
 \code{sampling_tolerance}. For example, $\cos(2N\Omega t)$ equals one on both grids,
 so it aliases to a constant even when this test passes. The observables of the
 model, e.g.\ $\partial H/\partial\phi$, are sampled too, but the midpoint test
-checks only the Hamiltonian. Increase $N$ and check the probe matrix elements
-as well as the quasienergies.
+checks only the Hamiltonian. Fourier coefficients of both the Hamiltonian and
+the observables are cleaned component by component: real and imaginary parts
+smaller in magnitude than \code{coefficient_tolerance} are set to zero.
+Increase $N$ and check weak probe matrix elements against this tolerance.
 
 \section{Sambe-space diagonalization}\label{sec:sambe-method}
 
@@ -31,7 +33,7 @@ $d$ is the dimension of the Fock space of the sector or $d=K$. Small problems ar
 diagonalized densely. In either basis, large problems by default use shift-invert Arnoldi iterations
 (ARPACK)~\cite{lehoucq1998arpack}, with a sparse LU factorization of $Q-\sigma$ for each
 target quasienergy $\sigma$~\cite{li2005superlu}; by default the targets are the static
-energies of the tracked states.
+energies of the tracked states plus a small offset \code{target_shift}.
 
 \paragraph{A rigorous error bound.}
 Let $v$ be a normalized eigenvector of the truncated matrix $Q_M$ with eigenvalue $\lambda$, and
@@ -47,7 +49,10 @@ of $\lambda$ (\cref{app:residual}). This combined residual is reported as
 of first order: for an isolated quasienergy the actual error is typically of second order in
 $\kappa$, and often much smaller than the bound. In the static basis, \code{fock_residuals}
 evaluates the same residual for the Fock-space Sambe operator and thus tests the
-convergence in $K$.
+convergence in $K$. Retain complete static multiplets. When reusing a static
+solution in a scan, include the first omitted level to check the gap at the
+truncation. Verify the reference Hamiltonian: the same canonical coordinates
+can describe different physical parameters and hence different retained subspaces.
 
 \paragraph{Branches and tracking.}
 Each Floquet state appears in many replicas (\cref{sec:sambe}). The solver keeps one replica
@@ -57,10 +62,10 @@ by their overlap after a shift of the harmonic index; for degenerate multiplets 
 onto all retained states with that quasienergy. With \code{selection="tracked"} (the default), the
 lowest \code{states} static eigenstates are assigned to Floquet states by maximizing the
 total static weight $s_{\alpha a}=\sum_m\abs{\braket a{u_{\alpha,m}}}^2$; each assigned weight must
-exceed \code{tracking_threshold}. Near a resonance the eigenpairs closest to one shift-invert
-target can be replicas of the state assigned at another target. The solver therefore doubles
+reach \code{tracking_threshold}. Near a resonance the eigenpairs closest to one shift-invert
+target can be replicas of the state assigned at another target. For the default targets the solver doubles
 the number of eigenpairs requested at that target until the corresponding static state is assigned, up to
-\code{max_eigenpairs_per_target}. With
+\code{max_eigenpairs_per_target}. Explicit targets receive neither the offset nor the doubling. With
 \code{selection="all"}, one replica of each distinct state found is returned.
 Use dense diagonalization to obtain a complete representation for the sum-rule
 check of \cref{ch:probes}; shift-invert with this selection finds only states
@@ -97,9 +102,11 @@ where $h$ is the time step. The exponentials are evaluated by eigendecomposition
 each step is exactly unitary. The eigenphases of $U(T,0)$ give the folded quasienergies. The
 mean energies \eqref{eq:mean-energy}, accumulated along a second propagation, select the
 central replica, and the Fourier transform of $\ket{u(t)}$ on the time grid gives the
-harmonics. With \code{step_check=True} the calculation is repeated with half the time step,
-and $\abs{\qe_h-\qe_{h/2}}/15$ estimates the remaining error of the time stepping. The
-propagator approach is also used by QuTiP's Floquet
+harmonics. To extract modes through $\abs m=M$, the initial step count per
+period must exceed $2M+1$. With \code{step_check=True} the calculation is repeated with half the time step,
+and $\abs{\qe_h-\qe_{h/2}}/15$ estimates the remaining error of the time stepping.
+The dimensionless residuals of the eigendecomposition of $U(T,0)$ test only the
+diagonalization of the numerical propagator. The propagator approach is also used by QuTiP's Floquet
 module~\cite{johansson2012qutip,lambert2026qutip}. In \pkg{} it serves as an independent
 check of convergence with the Floquet cutoff and as an alternative method in a static basis.
 

@@ -37,7 +37,8 @@ H(t)=\sum_k H_k\,e^{ik\Omega t},\qquad H_{-k}=H_k^\dagger,\qquad
 H_k=\frac{1}{T}\int_0^T H(t)\,e^{-ik\Omega t}\,dt .
 ```
 
-Only $k\ge 0$ is stored. A Floquet state and its periodic modes $u_m$ are
+Only $k\ge 0$ is stored for the Hamiltonian; probe harmonics carry both
+signs. A Floquet state and its periodic modes $u_m$ are
 
 ```math
 \psi(t)=e^{-i\varepsilon t}\sum_m e^{im\Omega t}\,u_m ,
@@ -87,8 +88,10 @@ $H_d=(U/2)(n_d-1)^2+\epsilon(n_d-1)$. A constant term in $H_k$ with $k\ne0$
 multiplies $\psi(t)$ by a periodic global phase. Such terms are kept by default,
 so the Floquet problem uses $H(t)$ exactly as built; their values are recorded in
 `periodic.metadata["floquet"]["scalar_harmonics"]`. With
-`drop_scalar_harmonics=True` they are removed. This leaves the quasienergies, mean
-energies and static weights unchanged; only the harmonic weights of $u_m$ change.
+`drop_scalar_harmonics=True` they are removed. In the infinite harmonic space
+this leaves quasienergies, mean energies and static weights unchanged, while
+redistributing the harmonic weights of $u_m$. At finite $M$ check convergence
+in the chosen gauge.
 For a decoupled dot driven by $\epsilon(t)=\epsilon_0+A\cos\Omega t$, a state of
 charge $n_d$ has harmonic weights $J_m((n_d-1)A/\Omega)^2$ with the constants kept
 and $J_m(n_dA/\Omega)^2$ with them dropped. Keeping them measures the charge from
@@ -131,10 +134,19 @@ $k=\lceil N/2\rceil-1$ for $N$ samples. With `verify=True` the builder is also
 evaluated at the midpoints between samples. There the $\ell_1$ norm of the
 coefficient differences must not exceed `sampling_tolerance` (default $10^{-9}$).
 This bounds the Hamiltonian operator-norm error **at those midpoints**.
-`periodic.metadata["floquet"]` records the norms
-`harmonic_l1`, `interpolation_error`, `hermiticity_error` and `cleanup_bound`.
-Model observables, for example `phase_derivative`, are sampled as well and
-stored as `periodic.observables[name][k]` for later Floquet matrix elements.
+`periodic.metadata["floquet"]` records `harmonic_l1` and `hermiticity_error`.
+With `verify=False` the midpoint evaluations and `interpolation_error` are
+omitted. `sample_cleanup_bound` is the largest reported Hamiltonian cleanup
+bound at the original sample times. The independent Fourier
+`coefficient_tolerance` (default $10^{-14}$) removes small real and imaginary
+parts separately, **including those of observables**. `cleanup_bound` sums
+coefficient changes only for the nonnegative Hamiltonian harmonics.
+
+With `observables=True` (default), every sample must provide the same observable
+names. `periodic.observables[name][k]` stores their nonzero Fourier components.
+With `False` a named reference observable such as `phase_derivative` cannot
+be recovered as a driven probe. Supply its signed harmonics explicitly or
+resample. An electron probe obtained from a fixed electron map remains available.
 The midpoint check covers the Hamiltonian only. For a highest harmonic $k_{\max}$
 use $N>2k_{\max}$. For example, $\cos(16\Omega t)$ is unity at all eight samples
 and their midpoints for $N=8$, so even a zero interpolation error can conceal
@@ -158,8 +170,10 @@ following drives are therefore rejected:
 Build Floquet models with `symmetry=False, compress=False`. The check compares
 coordinates rather than options, so a drive that leaves them fixed, such as $U$
 in eta coordinates, is accepted. A Hamiltonian without
-`metadata["coordinates"]` must be accepted explicitly with
-`assume_fixed_coordinates=True`; only its mode labels are then compared.
+`metadata["coordinates"]` needs `from_callable(..., assume_fixed_coordinates=True)`
+or a [coordinate declaration](custom_models.md). This option bypasses the
+fingerprint check even when a declaration exists. The mode labels must still
+match. Use it only when the physical transformation is known to be fixed.
 
 Each harmonic must also conserve the requested sector, because a projection
 silently drops terms that leave it. Drives of $\epsilon$, $\phi$, $\Gamma$, $U$
@@ -184,23 +198,33 @@ physics manual, section “Phase drive, voltage and the Josephson relation”
 ### Sambe diagonalization
 
 `solve_floquet(periodic, cutoff=None, sector=..., options=None, static=None)`
-diagonalizes the truncated Sambe matrix.
+diagonalizes the truncated Sambe matrix. Both representations first build
+the sparse Fock-space matrix of each Hamiltonian harmonic. `max_nnz` applies
+to each of these matrices separately; `metadata["sambe_nnz"]` can be larger.
 
 - `basis="fock"` uses the full QP Fock basis of the sector at the given cutoff,
   so the Sambe dimension is $(2M+1)d$, with $d$ the dimension of the sector.
   In **either basis**, `method="auto"` diagonalizes Sambe matrices up to
   `dense_dimension` (default 2000) densely and uses shift-invert for larger ones.
-  Very small shift-invert problems fall back to dense diagonalization.
+  Even explicit shift-invert falls back to dense for Sambe dimension below
+  `max(8, 2*eigenpairs_per_target + 2)`. Check `metadata["eigensolver"]`.
+  An explicit `method="dense"` bypasses `dense_dimension` for the Sambe
+  matrix; `max_dimension` and the dense storage check still apply.
   - Shift-invert factorizes $Q-\sigma$ by sparse LU at each target $\sigma$ and
-    runs ARPACK. The default targets are the static energies of the tracked states.
+    runs ARPACK. The default targets are the static energies of the tracked states
+    plus `target_shift` (default $10^{-7}$ in energy units).
   - The vectors from all targets are merged by pivoted QR and a Rayleigh–Ritz
     step, and duplicate replicas are removed.
   - Each tracked state must be assigned a distinct Floquet state with at least
     `tracking_threshold` weight on it. Near a resonance, the eigenpairs closest to
     one target can be replicas of the state assigned at another target; the number
-    of eigenpairs of a target is then doubled, up to `max_eigenpairs_per_target`.
-  - LU fill-in grows quickly with $D$ and $M$. When the estimated memory exceeds
-    `max_memory_gib`, the solver raises `MemoryError` and suggests the static basis.
+    of eigenpairs for a missing **default** target is doubled, up to
+    `max_eigenpairs_per_target` and at most the Sambe dimension minus two.
+    Explicit `targets` are used once, as supplied, without offset or doubling.
+    Avoid exact eigenvalues: the shifted matrix can be singular.
+  - LU fill-in grows quickly with $d$ and $M$. The solver checks the sparse
+    Sambe storage estimate before factorization and the LU factor sizes **after**
+    factorization. Leave headroom beyond `max_memory_gib` for peak usage.
 - `basis="eigen"` truncates to the `basis_states` lowest static eigenstates
   of the reference Hamiltonian, uses the matrix elements $\langle a\vert H_k\vert b\rangle$
   between them and gives Sambe dimension $(2M+1)K$ for $K$ retained states.
@@ -211,7 +235,10 @@ diagonalizes the truncated Sambe matrix.
 - `selection="tracked"` (default) assigns the lowest `states` static states to
   Floquet states by maximizing their static weights. A weight below
   `tracking_threshold` raises `RuntimeError`.
-- `selection="all"` keeps one replica per distinct state found, ordered by quasienergy.
+- `selection="all"` keeps one replica per distinct state found, ordered by
+  quasienergy **before** the reporting branch shift. The returned quasienergies
+  need not be sorted. Labels can repeat; `dressed_state(a)` uses the unique
+  state labelled `a` if available, otherwise the largest static weight on `a`.
   Use dense diagonalization for a complete representation. Shift-invert requires
   explicit `targets` with this selection and finds only nearby states.
 
@@ -227,8 +254,43 @@ self-adjoint, an exact quasienergy in the chosen many-body space lies within the
 combined residual. The bound is first order; for an isolated quasienergy the
 actual error is usually much smaller.
 
-A precomputed QP `Eigenstates` result can be passed as `static=` to reuse the
-static states in a scan. It is checked for coordinates, Fock basis and count.
+### Reuse a static calculation
+
+Pass QP `Eigenstates` as `static=` to reuse a reference in a frequency or
+amplitude scan. The solver checks the coordinates against the reference or
+time average, the Fock basis (including sector and cutoff) and the eigenpair
+count. It does **not** compare physical Hamiltonians. To track the undriven
+reference, solve `periodic.reference` and check its full fingerprint before
+reuse. Even in identical coordinates a different reference can change labels,
+shift-invert targets and the subspace retained by `basis="eigen"`.
+
+For Fock dimension $D$ the minimum counts are:
+
+| Calculation | Required static eigenpairs |
+|---|---|
+| Sambe or propagator, `basis="fock"` | `min(states, D)`; supply one more if available to diagnose a split multiplet |
+| Sambe or propagator, `basis="eigen"` | `min(basis_states + 1, D)`; `states` must not exceed `basis_states` |
+| `rwa_model` | `max(states) + 1` for the list of static indices; no gap check |
+
+For example, the following scan point retains two static states and uses the
+third to check the gap:
+
+```python
+from qdjj_solver import solve
+
+even = Sector(0, 0)
+ref = solve(periodic.reference, 2, even, options={"eigenpairs": 3})
+assert ref.hamiltonian.fingerprint() == periodic.reference.fingerprint()
+projected = solve_floquet(periodic, 2, even, static=ref,
+                          options=dict(basis="eigen", basis_states=2, states=2))
+print(projected.residuals, projected.fock_residuals)
+```
+
+For $K<D$, a gap smaller than $10^{-8}\max(1,\lvert E_{K-1}\rvert)$
+between the last retained and first omitted static eigenvalue is rejected
+(indices start at zero). A well-separated boundary still requires convergence
+checks in $K$: a tiny projected residual can coexist with a large
+`fock_residuals` value.
 
 ### One-period propagator
 
@@ -238,7 +300,9 @@ avoids the extended (Sambe) space.
 - **Integration.** The Schrödinger equation with $H(t)=\sum_k H_k e^{ik\Omega t}$ is
   integrated over one period, with all stored harmonics and no Floquet cutoff. The
   scheme is the fourth-order commutator-free Magnus integrator, with `steps` steps
-  per period.
+  per period. The initial `steps` must exceed `2*floquet_cutoff + 1`,
+  including when `step_check=True`. This is separate from the number of
+  `samples` used to construct the drive.
   Exponentials come from eigendecompositions, so every step is exactly unitary.
 - **Quasienergies.** Folded quasienergies are $-\arg\lambda/T$ for the eigenvalues
   $\lambda$ of $U(T)$, obtained by complex Schur decomposition.
@@ -249,10 +313,18 @@ avoids the extended (Sambe) space.
   `steps` and with `2*steps` steps, and the finer result is reported.
   `metadata["step_errors"]` holds the Richardson estimate
   $\lvert\Delta\varepsilon\rvert/15$ of its error, which `step_tolerance` can enforce.
+  The matching minimizes total quasienergy distance modulo $\Omega$ before
+  state selection. The tolerance applies to **all** matched states. The
+  dimensionless `residuals` test the diagonalization of the computed $U(T)$;
+  they can be tiny even with a large time-step error.
 
-The representation is dense and limited to `dense_dimension`. A propagator in
-the Fock basis is an independent check of the Floquet cutoff $M$ for small $D$. In
-the static basis it is practical for production calculations.
+The representation is dense and limited to `dense_dimension` in the
+many-body space. Sambe `method` and `targets` have no effect here. For $N$
+steps in the reported calculation and dimension $d$, the solver caches step
+propagators and sampled states if each array ($16Nd^2$ bytes) fits in less
+than a quarter of `max_memory_gib`. Otherwise it repeats the propagation
+and accumulates Fourier coefficients directly. A Fock-basis propagator
+provides an independent check of the Floquet cutoff $M$ for small $D$.
 
 ### High-frequency expansion
 
@@ -289,7 +361,11 @@ $2\lvert(H_{n_a-n_b})_{ab}\rvert$, which for a weak phase drive is
 $A\lvert\langle a\vert\partial_\phi H\vert b\rangle\rvert$. The model neglects
 counter-rotating terms (Bloch–Siegert shift) and the AC Stark shifts from all
 other states, both of second order in the drive amplitude. `effective_matrix`
-holds $Q^{\mathrm{RWA}}$.
+holds $Q^{\mathrm{RWA}}$. Supply equal-length, nonempty lists of integer
+indices and photon numbers, with distinct pairs. Repetition of a static
+index at different photon numbers is allowed. All levels of this matrix
+are returned. `residuals` refers to this small matrix alone; zero
+`boundary_weights` here carries no information about omitted harmonics.
 
 At the particle–hole-symmetric point ($\epsilon=0$, $\rho W_N=0$), a phase drive
 conserves eta parity, restricting allowed couplings to states within each eta sector. For
@@ -337,11 +413,12 @@ tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sect
   representation. Check [captured strength and convergence](spectroscopy.md#check-captured-strength-and-convergence)
   even when it is true.
 - **`lines(initial, weights)`.** It returns `SpectralLines` out of the chosen initial states,
-  by default the dressed ground state. Degenerate multiplets are merged, which makes the strengths
-  independent of the basis inside a multiplet. Photon numbers are [aligned to a common
+  by default the dressed ground state if selected. Merging complete degenerate
+  multiplets removes the dependence on their basis. Photon numbers are [aligned to a common
   branch](spectroscopy.md#inspect-the-line-list-before-broadening) before merging.
-  Within one multiplet the zero-frequency contribution is dropped; elastic lines at
-  nonzero multiples of $\Omega$ are kept.
+  For a transition table formed from **one result object**, the zero-frequency
+  contribution within one multiplet is dropped; elastic lines at nonzero
+  multiples of $\Omega$ are kept by default.
 - **`spectrum(..., kind)`.** It broadens the lines with Lorentzian or Gaussian shapes (`width` is
   the half width at half maximum). The default `kind="signed"` gives $`S(\omega)=\sum_l s_l\,L(\omega-\omega_l)`$, with
   absorption at $\omega>0$ and stimulated emission at $\omega<0$; `kind="rate"` gives $S(\omega)+S(-\omega)$, the golden-rule
@@ -378,7 +455,10 @@ print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
   $`A_a(\omega)=\sum_{\alpha m}\lvert\langle a\vert u_{\alpha m}\rangle\rvert^2\,\delta(\omega+E_a-\varepsilon_\alpha+m\Omega)`$
   for the static state `label`, subtracting its energy $E_a$ at each twist. `method="states"`
   diagonalizes the Sambe matrix densely and returns a `TwistedSpectrum`. `method="lanczos"`
-  returns continued fractions of the Fock-space Sambe matrix (`TwistedResolvent`).
+  returns continued fractions of the Fock-space Sambe matrix (`TwistedResolvent`),
+  even when `options.basis="eigen"`. The outer `method` determines the
+  algorithm. `window` filters the reported poles for `"states"`; for Lanczos it
+  sets the convergence interval. Both average the static multiplet uniformly.
   For Lanczos, check `metadata["converged"]`: the [convergence checks](spectroscopy.md#spectra-into-the-continuum)
   apply to both ends of `window`.
 - **Line shape.** `resonance` infers the width from quartiles assuming a truncated
@@ -386,11 +466,31 @@ print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
   a nearby threshold or an infinite `hwhm` invalidate a simple lifetime estimate.
 - **`twisted_floquet_transitions`** gives probe lines from a dressed state into all Floquet
   states of the retained representation, with Sambe Hellmann–Feynman velocities.
+  The final sector always uses dense Sambe diagonalization with `selection="all"`.
+  The same sector reuses this result and excludes **all** harmonics within the
+  initial multiplet. A different initial sector uses the supplied method and
+  selection. The interval from `omega_min` (default zero) to `omega_max` includes
+  both endpoints. Set a negative lower limit to include stimulated emission.
   To recover the static lines at zero drive, match the bath, sectors, initial
   state and frequency window and use `final_cutoff=cutoff` in `twisted_transitions`.
-  In the eigenstate calculations, a state is bound when its time-averaged weight on
-  the selected static bound subspace exceeds one half. Sideband frequencies alone
-  cannot determine this classification.
+- **Bound states.** Both eigenstate calculations classify a Floquet state
+  as bound when its time-averaged weight on the selected static subspace
+  exceeds one half. `bound_states="auto"` selects static levels at least
+  `degeneracy_tolerance` below the estimated one-QP edge. A positive integer
+  selects that many lowest levels; `None` or zero leaves all lines unbound.
+  Sideband frequencies alone cannot determine this classification.
+  The automatic and positive-integer choices can trigger dense static solves
+  even for `twisted_dressed_spectrum(method="lanczos")`. Pass `bound_states=None`
+  there to skip this work: the continued fractions carry no bound-state labels.
+  The Lanczos path still evaluates the factory at neighbouring twists and
+  needs room for the sparse Sambe matrix as well as the [Lanczos basis](spectroscopy.md#solver-settings-and-convergence).
+- **Static multiplets.** For these twist families, `basis="eigen"` starts at
+  `basis_states` and searches for a gap separately at each twist, computing up
+  to 16 additional static eigenpairs. The gap must exceed
+  $\max(10^{-6},\tau)\max(1,\lvert E\rvert)$, where $\tau$ is
+  `degeneracy_tolerance` and $E$ the lower energy of the pair. If no such
+  gap is found, the full basis is used if reached; otherwise change
+  `basis_states`. Allow for the larger Sambe matrices when estimating storage.
 - **Weak drive.** For $`H(t)=H_0+A\,X\cos\Omega t`$ the one-photon absorption rate approaches the golden rule
   $`\Gamma=(\pi A^2/2)\,S_X(\Omega)`$, with $S_X$ from the static twisted spectrum of the same
   bath family. The Floquet calculation uses one QP cutoff for all states, so compute $S_X$ with

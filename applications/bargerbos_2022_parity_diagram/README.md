@@ -130,6 +130,13 @@ SHA-256 checksum identifying the extracted file. Only the numerical arrays are
 read. The authors' plotting notebook was inspected to verify the axis and array
 conventions.
 
+Run `python -B -m applications.bargerbos_2022_parity_diagram.extract_reference --inspect`
+to list relevant archive members, inspect the array shapes, ranges and example
+values, and print the relevant notebook cells without executing them. This
+uses the network and exits before writing files. For a fresh extraction,
+replace `--inspect` with `--output applications/bargerbos_2022_parity_diagram/runs/reference`;
+omitting both options replaces the reviewed tables and provenance in `reference/`.
+
 `reference/boundary.csv` preserves the bracketing gate coordinates and stored
 energy differences used for each linearly interpolated zero. The extraction
 does not depend on assigning spin labels to the deposit's A1/A2 array order.

@@ -77,13 +77,15 @@ function.
 
 \section{Initial states, degeneracies and line shapes}
 
-The observed lines depend on the populations of the Floquet states. Determining these
-populations requires a model of relaxation through the environment, which is planned.
-At present, spectra are computed for explicitly specified initial states and weights. The default
-is the dressed continuation of the static ground state (\code{dressed_state(0)}).
+The observed lines depend on the populations of the Floquet states. Determining
+these populations requires a model of relaxation through the environment.
+The default initial state is the dressed continuation of the static ground state
+(\code{dressed_state(0)}) when available. Several specified initial states
+share unit weight equally unless weights are supplied. Explicit weights enter
+the strengths linearly; normalize them to unit sum for a probability distribution.
 
-Within a degenerate multiplet the Floquet states can be unitarily rotated. Before constructing
-the line spectrum, \pkg{} therefore distributes each initial weight uniformly over its degenerate group and
+Within a degenerate multiplet the Floquet states can be unitarily rotated. Include
+the complete multiplet on each side. By default \pkg{} distributes each initial weight uniformly over its degenerate group and
 sums the strengths of degenerate final states, which makes the lines independent of the
 basis chosen inside a multiplet. Each group uses a common quasienergy branch. If
 $\qe_\alpha=\bar\qe_A+r_\alpha\Omega$ and $\qe_\beta=\bar\qe_B+r_\beta\Omega$ for groups
@@ -93,7 +95,9 @@ $A,B$ and integers $r_\alpha,r_\beta$, then
   q'=q+r_\alpha-r_\beta .
 \end{equation}
 Only strengths with the same $A,B,q'$ are combined. For $A=B$ the zero-frequency
-term is omitted. The \emph{elastic} lines at $q'\Omega$ with $q'\ne0$ are kept.
+term is omitted. The \emph{elastic} lines at $q'\Omega$ with $q'\ne0$ are kept
+unless \code{elastic=False}. This identification requires the same
+\code{FloquetStates} object on both sides of the matrix element.
 
 Before merging, each line $l$ at frequency $\omega_l=\omega^{(q)}_{\alpha\beta}$ has the strength
 $s_l=p_\beta\abs{X^{(q)}_{\alpha\beta}}^2$, where $p_\beta$ is the weight of the initial state.
@@ -260,13 +264,16 @@ in a strip of half width $s$ gives exponential midpoint convergence~\cite{trefet
 Locally linear pole motion suggests the scale $s\sim\eta/v_{\max}$.
 \code{suggested_eta} uses $\eta=v_{\max}\ln(1/\alpha)/(2\pi N_z)$ as a trial width
 for target $\alpha$, using sampled continuum velocities above a relative strength
-cutoff. The half-difference of the even- and odd-index spectra
+cutoff. For an even number of equally spaced and equally weighted twists,
+the half-difference of the even- and odd-index spectra
 (\code{aliasing_error}) can miss errors common to both. Repeat with more twists
 at fixed $\eta$ (\cref{app:twist}). \code{twisted_resolvent} obtains the same average from Lanczos
 continued fractions started at $\ket{\phi_i}$. Only the elastic projection can require
 final eigenstates. The recursion stops when the Krylov space closes, or when successive
 checks give a nonempty set of poles with small residuals and stable positions and weights
-in the requested window. Reaching \code{max_steps} first leaves the result unconverged.
+in the requested window. Reaching \code{max_steps} first leaves the result
+unconverged even if the integrated strength is exact: the starting-vector
+norm fixes this sum at every recursion depth.
 \end{itemize}
 
 \paragraph{The QP cutoff.} To accommodate a bound complex plus one outgoing
@@ -274,8 +281,9 @@ quasiparticle, the final cutoff defaults to the initial cutoff plus one, capped
 at the number of bath modes. The automatic threshold uses the lowest complex
 energy at the initial cutoff with parity and spin compatible with emission into
 the final sector, plus the smallest lead gap, less the initial energy. Check
-additional symmetry constraints separately. The smallest offset of a level above
-this edge over the twists, \code{onset_offset}, ignores probe strength. Check both
+additional symmetry constraints separately. Static levels within
+\code{degeneracy_tolerance} of the edge are counted with the continuum.
+Its smallest level offset over the twists, \code{onset_offset}, ignores probe strength. Check both
 the level positions and the onset of spectral weight as the cutoffs and bath grow.
 
 \begin{lstlisting}
@@ -315,7 +323,8 @@ the Hellmann--Feynman theorem for the truncated Sambe matrix. \code{resonance} r
 and width from the quartiles assuming a Lorentzian. Inspect the shape and change
 the window to test this assumption. For dressed poles subtract $\partial_z E_a$
 from the quasienergy velocity. For probe lines (\code{twisted_floquet_transitions})
-take the difference of the two quasienergy velocities.
+take the difference of the two quasienergy velocities. Within one sector
+this estimator removes all harmonics connecting members of the initial multiplet.
 In the eigenstate calculations a Floquet state is classified as bound if its time-averaged weight
 on the selected static bound subspace exceeds one half. To compare probe
 lines at zero drive, use the same bath and QP cutoff in both sectors of

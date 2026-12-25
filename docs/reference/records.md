@@ -76,7 +76,7 @@ QP saves also retain the legacy file/sha256 companion descriptor.
 
 Implementation: `src/qdjj_solver/qp_solver/solver.py`.
 
-The QP calculation copies the model metadata and adds the following fields. Additional method-specific diagnostics may also be present; this dictionary is extensible.
+The QP calculation copies the model metadata and adds the following fields. Solver fields take precedence over user metadata of the same name. Additional diagnostics depend on the method: `spectral_shift` (ARPACK), `block_iterations` and `block_warnings` (LOBPCG), `ritz_refinement` (several iterative eigenpairs), `schur_dimension` and `schur_evaluations` (Schur), and `workspace` (cache counters and live bytes for prepared solves).
 
 ### `sector`
 
@@ -104,7 +104,7 @@ Selected eigensolver method after automatic dispatch.
 
 ### `options`
 
-Resolved SolverOptions dictionary.
+SolverOptions passed to the solver, including the requested method. A workspace can reduce max_memory_gib to the remaining budget.
 
 ### `basis_bytes`
 
@@ -116,7 +116,7 @@ Estimated solver storage in bytes; actual process memory also includes allocatio
 
 ### `real_arithmetic`
 
-Whether the projected calculation used real arithmetic.
+True when all Hamiltonian coefficients are real and no complex starting array was supplied or reused.
 
 ### `nnz`
 
@@ -182,11 +182,11 @@ Any declared dark-mode restriction inherited from model construction; DMRG acts 
 
 ### `search_energy_shift`
 
-Scalar search shift used during excited-state optimization.
+Scalar subtracted during optimization, including a one-root search. Final and trial energies use the original Hamiltonian.
 
 ### `operator_norm_bound`
 
-Operator-coefficient norm bound used in the search.
+Sum of absolute Hamiltonian coefficients, an upper bound on the operator norm. The search shift uses a separate product-state bound.
 
 ### `mpo_dimensions`
 
@@ -210,11 +210,11 @@ Full state overlap matrix, bra rows and ket columns.
 
 ### `gram_error`
 
-Norm of the deviation of gram from the identity.
+Frobenius norm of the deviation of gram from the identity; compared with orthogonality_tolerance.
 
 ### `roots_energy_ordered`
 
-Whether the retained eigenstates are ordered by energy.
+True when no consecutive energy falls by more than energy_tolerance in the order found.
 
 ### `residual_method`
 
@@ -264,7 +264,7 @@ Norm of TeNPy's canonical-form diagnostic; absent for exact special cases.
 
 ### `sweep_statistics`
 
-TeNPy per-sweep arrays; non-finite diagnostics are encoded as null. Names depend on the installed TeNPy version.
+TeNPy per-sweep arrays. Add search_energy_shift to the recorded E values to restore the original energy convention. Non-finite diagnostics are encoded as null. Names depend on the installed TeNPy version.
 
 ### `seed_trials`
 
@@ -330,7 +330,7 @@ Flow only: flow-box bin averages of the twist-averaged spectrum, bound lines inc
 
 ### `continuum_density`
 
-Flow only: the same for the continuum poles above the threshold.
+Flow only: the same for all poles not classified as bound, including the threshold tolerance interval. Equals density if threshold is null.
 
 ### `environment`
 
@@ -376,7 +376,7 @@ Loaders check format, checksum, Hamiltonian and coordinate/basis identities, sha
 
 ### `legacy-QP`
 
-format='bcs-qp-eigenstates', version 1, is also readable. It uses state_amplitudes and lacks the common backend/provenance envelope. New unified saves use the common format.
+format='bcs-qp-eigenstates', version 1, is also readable. It uses state_amplitudes and lacks the common backend/provenance envelope. `qpsolver solve` and `qdjj_solver.qp_solver.io.save_result` write this format by default; the [NRG comparator](../interfaces.md#compare-a-legacy-qp-result-with-nrg) expects it. New unified saves use the common format.
 
 ## Model and spectral records
 

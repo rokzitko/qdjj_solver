@@ -49,7 +49,8 @@ class SolverOptions:
     lanczos_maxiter: int = 100
     """Maximum number of local Lanczos iterations."""
     seed_trials: int = 4
-    """Number of initial-state trials per eigenstate, including randomized states."""
+    """Total trials per eigenstate, including the first continuation, fluctuation or product seed.
+    With one trial there is no independent randomized start."""
     seed: int = 1729
     """Seed of the local random transformations of initial states."""
     seed_randomization_steps: int = 4
@@ -57,13 +58,15 @@ class SolverOptions:
     randomization."""
     excitation_operator: str | None = None
     """Name of a model observable that conserves the sector's quantum numbers; its fluctuation applied to
-    the previous eigenstate supplies the first trial state for the next eigenstate."""
+    the previous eigenstate supplies the first trial for an excited root without a continuation
+    state. A vanishing fluctuation leaves the product seed in place."""
     mixer: bool = True
     """Enable TeNPy's optimization mixer."""
     mixer_amplitude: float = 1e-5
     """Initial mixer strength."""
     mixer_sweeps: int = 6
-    """Number of sweeps after which the mixer is switched off."""
+    """Number of sweeps after which the mixer is switched off. Must be less than
+    ``min_sweeps`` when the mixer is enabled."""
     group_size: int = 2
     """One or two canonical fermionic modes per MPS site."""
     mode_order: tuple[int, ...] | None = None
@@ -73,7 +76,8 @@ class SolverOptions:
     calculate_residuals: bool = True
     """Evaluate the residual norm of (H - E) psi for each state after optimization, without MPS compression."""
     require_convergence: bool = False
-    """Raise an error when the finite-problem convergence checks fail."""
+    """Raise an error when the finite-problem convergence checks fail. Requires
+    ``calculate_residuals=True``. The bond-dimension refinement helper overrides this to false."""
     threads: int = 1
     """Maximum number of threads used by the numerical libraries."""
     lanczos_probability_tolerance: float = 1e-14

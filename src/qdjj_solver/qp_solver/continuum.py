@@ -239,13 +239,17 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
     ``derivative_step``. Within one sector the probe image is projected off the
     initial multiplet before restriction to the final space. Its elastic continuation
     there (summed squared overlap above one half) is omitted as well.
-    ``threshold`` ('auto', a number, ``callable(z, h)`` or None) classifies lower poles as bound.
+    ``threshold`` ('auto', a number or ``callable(z, h)``) classifies a level as
+    bound only if its energy relative to the initial multiplet mean is strictly
+    below the threshold minus ``degeneracy_tolerance``. None disables classification.
     The automatic edge adds the minimum gap to the lowest energy at the initial
     cutoff with parity opposite to the final sector and spin compatible with one
     outgoing QP, then subtracts the initial energy. For further symmetry restrictions
     check the allowed channels and supply an explicit threshold if needed.
     ``final_cutoff`` defaults to ``min(cutoff + 1, h.bath_modes)`` to allow an
     outgoing QP. Final sectors up to ``dense_dimension`` are diagonalized densely.
+    The estimator sets the eigenpair counts. An integer ``twists`` selects
+    midpoints; an explicit sequence gives equal weight to every entry.
     ``metadata['onset_offset']`` is the minimum over twists of the lowest level
     offset at or above the edge (within tolerance), regardless of probe strength,
     or None if no such level was found.
@@ -375,7 +379,8 @@ def twisted_resolvent(factory, probe, *, initial_sector, omega_max, twists=16, f
     below ``omega_max`` (normalized weight above 1e-14). Residuals and pole shifts
     must be below ``tolerance`` in energy units, and the sum of absolute changes in
     normalized weights below 1e-10. Inspect ``metadata["converged"]`` if the
-    recursion reaches ``max_steps``.
+    recursion reaches ``max_steps``. For final dimension D budget at least
+    ``16*D*min(max_steps, D)`` bytes for the Lanczos basis.
     """
     options = _options(options)
     final_sector = initial_sector if final_sector is None else final_sector
@@ -603,7 +608,9 @@ def twisted_floquet_transitions(factory, probe, *, ket_sector, omega_max, bra_se
     state of the static state ``ket_label`` of ``ket_sector`` (with its degenerate
     partners, uniformly weighted). Lines eps_a - eps_i + q Omega in
     [``omega_min``, ``omega_max``] are kept, with the Sambe Hellmann--Feynman
-    velocities. Within one sector the elastic lines (a = i) are omitted. A final
+    velocities. Within one sector all harmonics connecting members of the
+    initial multiplet are omitted. In the static eigenbasis the twist family
+    searches up to 16 additional eigenpairs for a gap at the truncation. A final
     state is bound when more than half of its time-averaged weight lies on the static
     bound states of its sector: ``bound_states='auto'`` takes the static states below
     the one-QP continuum, an integer the lowest static states, None none.
@@ -709,7 +716,10 @@ def twisted_dressed_spectrum(factory, label=0, *, sector, window, cutoff=None, t
     frequencies relative to E_a. ``method='states'`` diagonalizes the Sambe matrix
     densely and returns a ``TwistedSpectrum``; ``method='lanczos'`` returns Lanczos
     continued fractions of the Fock-space Sambe matrix from ``|a, m=0>``
-    (``TwistedResolvent``). A degenerate static multiplet is averaged uniformly.
+    (``TwistedResolvent``), regardless of ``options.basis``. Pass
+    ``bound_states=None`` with Lanczos to skip the extra static solves for
+    bound-state classification; the fractions have no bound-state labels.
+    A degenerate static multiplet is averaged uniformly.
     """
     from .floquet import _options as floquet_options
     from .floquet import _prepare, _sambe, _static_options

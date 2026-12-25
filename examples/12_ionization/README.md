@@ -45,6 +45,9 @@ is evaluated in two ways:
   and odd halves of the twist set can share an error. Compare successive twist
   counts at fixed $\eta$ before reducing the width.
   `twisted_resolvent` gives the same average from Lanczos continued fractions.
+  Check `metadata["converged"]` even if the total strength agrees: the
+  [one-step example](../../docs/spectroscopy.md#solver-settings-and-convergence)
+  preserves that strength while missing the pole structure.
 
 The default `final_cutoff=min(cutoff+1, h.bath_modes)` makes room for one
 outgoing quasiparticle in addition to the bound complex. Check the onset by refinement.

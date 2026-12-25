@@ -191,6 +191,45 @@ python -B NRG_comparisons/test1/run.py run --profile controls --campaign control
 python -B NRG_comparisons/test1/run.py run --profile controls --campaign control-qp --backend qp
 ```
 
+### Select tasks in the original runner
+
+`run.py` defaults to profile `controls`, campaign `controls` and all backends.
+Give independent campaigns distinct names (letters, digits, `_` or `-`).
+For example, inspect the finite QP controls without launching a solver:
+
+```sh
+python -B NRG_comparisons/test1/run.py plan --profile controls --backend qp --kind wilson
+```
+
+- `plan` prints the filtered tasks. `prepare` writes requests, including
+  NRG parameter files where applicable. `run` can prepare missing requests
+  and skips completed tasks. `--max-tasks N` limits new preparations or
+  executions in this invocation. `--retry-failed` permits new attempts.
+- Combine `--backend all|qp|dmrg|ed|nrg`, `--kind cosh|surrogate|wilson`,
+  `--levels`, `--lambda` and `--chi` by intersection. Each numerical filter
+  requires an exact match; a task lacking that field is excluded. `--lambda`
+  selects `numerical.lambda` on NRG tasks, not the finite Wilson bath's
+  `bath.lambda`. `--task`
+  selects an exact task-directory name (`backend-` followed by 16 hash digits)
+  within this selection. The campaign manifest still records the full profile.
+  Use separate campaign names for selections with and without NRG: including
+  NRG adds the external executables to the identity. Changed inputs or
+  implementation also require a new campaign.
+- In `fulltest1`, a DMRG request records the largest completed lower bond
+  limit with matching task settings and both branch checkpoints, if available
+  **when the request is written**. Preparing the entire ladder before running
+  it can therefore leave later requests without continuation states. To
+  continue from each step, let `run` prepare the requests as it goes.
+- Only `--profile nrg-refinement` accepts `--reuse-from NAME`. Set it at
+  campaign creation. The runner freezes references to completed NRG results
+  in another campaign under this case's `runs/`. Keep the source manifest,
+  requests, results and artifacts in place: the runner rechecks their identity,
+  conventions, runtime and checksums. The source cannot be switched on resume.
+- `report` summarizes the archived campaign as a whole. `export` also
+  writes `output/<campaign>.json` under the case and can replace a reviewed
+  file. Task filters do not restrict either summary. Inspect exports before
+  sharing: the manifest can include local executable paths and failure records.
+
 ### NRG
 
 This sequence starts without a source campaign. `prepare` renders/checks settings
@@ -209,8 +248,13 @@ unit checks. Nested 8/16-twist grids are subsets of the 32-twist calculations.
 The original [twist_analysis.py](twist_analysis.py) computes the linear-in-log
 central estimate, alternative fits/ranges and propagated empirical sensitivity.
 Missing or failed checks remain unresolved. Running only `--mode anchors` cannot
-establish the reported uncertainty. `--source` is optional reuse of a newly
-generated campaign, not a dependency on an unshipped baseline.
+establish the reported uncertainty. `--stage` selects `gap16`, `energy32` or
+`retention2` (default). Use a new campaign for each stage. On `run`,
+`--mode all|anchors|probes`, `--lambda` and `--max-tasks` restrict execution;
+the plan and report still cover the whole stage. The optional `--source NAME`
+audits a different local campaign and freezes a checksummed snapshot at first
+preparation. Repeat the same source name on `run`; `report` reads the saved
+snapshot. A fresh calculation needs no baseline.
 
 These are expensive research commands, not routine tests. The runners stop at
 the limits in `physical.json` (up to 128 GiB and 48 hours across this case's run

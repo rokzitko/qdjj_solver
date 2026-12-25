@@ -125,12 +125,25 @@ continued = solve(h, sector=sector, options=SolverOptions(
 ```
 <!-- END generated: dmrg-example -->
 
-`converge_bond_dimension` runs the supplied sequence of increasing bond limits and returns its
-**last result**, together with an assessment. It deliberately permits coarse
-unconverged steps, then checks finite-problem convergence and successive changes
-in energies and measured observables. The `empirical_convergence` flag reports
-whether the sequence met these criteria. Two stable steps are normally required;
-the quick teaching profile requests one, while the full profile requests two.
+`converge_bond_dimension` runs **every** strictly increasing positive integer
+in `chi_values`. It overrides `chi_max` at each step, forces `require_convergence=False`
+to allow coarse states, and starts the next step from the previous result. It
+returns the **last result** and an assessment. Use `callback(result, entry)`
+to save intermediate states or diagnostics.
+
+Read `assessment["empirical_convergence"]` as follows:
+
+1. The first calculation establishes a baseline. Each subsequent comparison
+   requires `finite_problem_converged` at the **new** bond limit and absolute
+   changes at most `energy_tolerance` and `observable_tolerance` for all matched
+   states. These are refinement tolerances, separate from `SolverOptions`.
+2. Only observables present in both results are compared. `observables=()`
+   removes the observable test; `calculate_residuals=False` prevents a positive
+   assessment. Use tolerances appropriate to the units of the quantities compared.
+3. A failed comparison resets the counter. Only the **final consecutive** run
+   of passing comparisons counts. The default `stable_steps=2` requires at
+   least three bond limits; a two-point sequence cannot pass. The quick
+   tutorial requests one stable comparison and the full profile two.
 
 ## Request excited states deliberately
 
@@ -141,8 +154,29 @@ diagnostics for each state and the overlap matrix, especially near degeneracies.
 retained subspaces is more meaningful than comparing individual eigenvectors
 inside an exactly degenerate multiplet.
 
-`compare_states(previous, current)` reports a maximum-overlap assignment,
-energy/observable changes and singular values of the overlap matrix. Those
+For each root, `seed_trials` includes the first attempt. Its priority is:
+
+1. A copy of the corresponding `initial` state, if available.
+2. For an excited root without a continuation state, the fluctuation of
+   `excitation_operator` applied to the preceding root from this solve. Use
+   a sector-preserving **model observable** name, e.g. `impurity_charge`.
+   The name and symmetry are checked even if continuation takes precedence.
+3. A product state if neither seed is available or the fluctuation vanishes
+   in the [numerical test](numerics.md#excited-states-and-search-shift).
+
+Further attempts use product seeds, randomized unless `seed_randomization_steps=0`.
+With `seed_trials=1` a continued root has no independent trial. Inspect
+`metadata["roots"][i]["seed"]` and `["seed_trials"]` to see which starts were
+used. The solver chooses the lowest energy among candidates passing the
+overlap test (among all candidates if none pass), **before** checking the
+selected states' residuals and convergence. A poor seed can produce a
+duplicate root. Check the Gram matrix even for a run with small residuals.
+
+`compare_states(previous, current)` maximizes the sum of squared overlap
+magnitudes over one-to-one assignments. With unequal state counts it matches
+only as many as the smaller set contains. `assignment` lists pairs of previous
+and current indices; changes are current minus previous in that order. The
+singular values of the overlap matrix are diagnostics outside the pass criteria. Those
 singular values are invariant under rotations within the compared retained
 subspaces. Establishing the completeness of the low-energy spectrum requires
 additional state searches or comparison with an independent reference.

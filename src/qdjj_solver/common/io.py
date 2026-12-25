@@ -161,7 +161,13 @@ def configured(constructor, values, path, *args):
 
 
 def validate_config(config, *, allow_backend=True):
-    """Validate the versioned envelope without importing either numerical backend."""
+    """Return a checked copy of the versioned configuration envelope.
+
+    Check top-level keys, object types, cutoff and selected integer and boolean
+    fields. ``allow_backend=False`` rejects the backend key for legacy QP input.
+    Nested keywords, numerical ranges and compatibility are checked later by
+    the constructors and solver used by the selected command.
+    """
     allowed = {"format_version", "model", "bath", "cutoff", "sector", "solver", "spectrum"}
     if allow_backend:
         allowed.add("backend")
@@ -253,7 +259,13 @@ def bath_from_config(config, *, path="bath"):
 
 
 def model_from_config(config, *, default_compress=True):
-    """Construct one shared physical model; no numerical backend is imported."""
+    """Construct the Hamiltonian only, without importing either numerical backend.
+
+    For a reference model, an explicit ``model.compress`` wins. If omitted,
+    use ``default_compress=False`` to match the unified CLI; the default here
+    matches ``reference_model`` and the legacy QP CLI. Resolve sector, backend,
+    cutoff and solver options separately.
+    """
     from .models import Impurity, make_model, reference_model
     from .problem import Hamiltonian
     config = validate_config(config)
@@ -332,7 +344,11 @@ def _number(value, path, positive=False):
 
 
 def spectrum_from_config(config):
-    """Validated settings of the ``spectrum`` block of a configuration; no backend is imported."""
+    """Read the ``spectrum`` block, returning settings including Sector objects and a linear grid.
+
+    ``twists`` is a count. The CLI passes the corresponding midpoint samples to
+    the selected estimator. Probe availability is checked against the actual model.
+    """
     from .problem import Sector
     config = validate_config(config)
     if "spectrum" not in config:
@@ -385,7 +401,8 @@ def twisted_model_factory(config):
     """``z -> model`` for a configuration whose baths include kind ``twisted-grid``.
 
     The twist of every twisted-grid bath (``bath`` or ``model.reservoirs``) is set to z;
-    the configuration must leave it unset. Hamiltonian models have no bath to twist.
+    the configuration must leave it unset. Reference models default to uncompressed
+    coordinates as in the unified CLI. Hamiltonian models have no bath to twist.
     """
     config = validate_config(config)
     model = dict(config.get("model", {}))

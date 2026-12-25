@@ -15,12 +15,12 @@ choose the settings.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `method` | `str` | `"auto"` | Eigensolver: `"auto"`, `"dense"`, `"sparse"`, `"matrix-free"`, `"schur"`, `"block"` or `"sparse-block"`. `"auto"` diagonalizes densely up to dimension 128, uses sparse ARPACK up to 400,000 and matrix-free ARPACK above. `"block"` and `"sparse-block"` use preconditioned LOBPCG for one or more eigenstates, with matrix-free action and a stored sparse matrix, respectively. |
+| `method` | `str` | `"auto"` | Eigensolver: `"auto"`, `"dense"`, `"sparse"`, `"matrix-free"`, `"schur"`, `"block"` or `"sparse-block"`. `"auto"` diagonalizes densely up to dimension 128, uses sparse ARPACK up to 400,000 and matrix-free ARPACK above. `"block"` and `"sparse-block"` use preconditioned LOBPCG for one or more eigenstates, with matrix-free action and a stored sparse matrix, respectively. All methods fall back to dense for dimension at most `eigenpairs + 1` after checking the Schur restrictions. Otherwise the block methods require dimension at least `5*eigenpairs`. Schur requires cutoff two and one root. |
 | `eigenpairs` | `int` | `1` | Number of lowest eigenstates computed in the selected sector. |
 | `tolerance` | `float` | `1e-11` | Relative ARPACK eigenvalue tolerance, for the internally shifted operator H - sigma with sigma below the smallest diagonal element by an offset of order one; for `"schur"` the root-search tolerance in energy units. For both LOBPCG methods, the residual tolerance in energy units, capped at `residual_tolerance/10`. Unused by dense diagonalization. |
 | `residual_tolerance` | `float` | `2e-9` | Largest accepted projected residual norm, in energy units. |
 | `maxiter` | `int` | `10000` | Maximum number of ARPACK or block-LOBPCG iterations. |
-| `ncv` | `int` | `40` | Requested Krylov-space dimension; increased as needed for the number of eigenstates and limited by the sector dimension. |
+| `ncv` | `int` | `40` | ARPACK Krylov dimension, resolved as `min(dimension, max(ncv, 2*eigenpairs + 2))`. Also enters the storage estimate for non-block methods. |
 | `max_dimension` | `int` | `5_000_000` | Largest allowed number of Fock basis states, checked before the basis is enumerated. |
 | `max_nnz` | `int` | `100_000_000` | Largest number of stored sparse-matrix entries (dense, sparse, sparse-block and Schur methods); the remaining `max_memory_gib` budget can lower it. |
 | `max_memory_gib` | `float` | `24.` | Limit on the estimated basis and matrix storage, in GiB; the total memory use can be larger. |
@@ -43,18 +43,18 @@ choose the settings.
 | `orthogonality_tolerance` | `float` | `1e-8` | Tolerance on deviations of the overlap matrix from the identity and on overlaps with earlier eigenstates. |
 | `svd_min` | `float` | `1e-14` | Smallest retained singular value during optimization; may be zero. |
 | `lanczos_maxiter` | `int` | `100` | Maximum number of local Lanczos iterations. |
-| `seed_trials` | `int` | `4` | Number of initial-state trials per eigenstate, including randomized states. |
+| `seed_trials` | `int` | `4` | Total trials per eigenstate, including the first continuation, fluctuation or product seed. With one trial there is no independent randomized start. |
 | `seed` | `int` | `1729` | Seed of the local random transformations of initial states. |
 | `seed_randomization_steps` | `int` | `4` | Layers of local random unitary transformations for additional initial states; zero disables randomization. |
-| `excitation_operator` | `str \| None` | `None` | Name of a model observable that conserves the sector's quantum numbers; its fluctuation applied to the previous eigenstate supplies the first trial state for the next eigenstate. |
+| `excitation_operator` | `str \| None` | `None` | Name of a model observable that conserves the sector's quantum numbers; its fluctuation applied to the previous eigenstate supplies the first trial for an excited root without a continuation state. A vanishing fluctuation leaves the product seed in place. |
 | `mixer` | `bool` | `True` | Enable TeNPy's optimization mixer. |
 | `mixer_amplitude` | `float` | `1e-5` | Initial mixer strength. |
-| `mixer_sweeps` | `int` | `6` | Number of sweeps after which the mixer is switched off. |
+| `mixer_sweeps` | `int` | `6` | Number of sweeps after which the mixer is switched off. Must be less than `min_sweeps` when the mixer is enabled. |
 | `group_size` | `int` | `2` | One or two canonical fermionic modes per MPS site. |
 | `mode_order` | `tuple[int, ...] \| None` | `None` | Permutation of all zero-based canonical mode indices; `None` keeps the model order. |
 | `observables` | `tuple[str, ...] \| None` | `None` | Observables to evaluate: `None` selects all named observables, a tuple selects specified names, and `()` selects none. |
 | `calculate_residuals` | `bool` | `True` | Evaluate the residual norm of (H - E) psi for each state after optimization, without MPS compression. |
-| `require_convergence` | `bool` | `False` | Raise an error when the finite-problem convergence checks fail. |
+| `require_convergence` | `bool` | `False` | Raise an error when the finite-problem convergence checks fail. Requires `calculate_residuals=True`. The bond-dimension refinement helper overrides this to false. |
 | `threads` | `int` | `1` | Maximum number of threads used by the numerical libraries. |
 | `lanczos_probability_tolerance` | `float` | `1e-14` | Local Lanczos probability-error threshold, passed to TeNPy as `P_tol`. |
 
@@ -67,26 +67,26 @@ choose the settings.
 | `floquet_cutoff` | `int` | `4` | Floquet cutoff M: the Sambe matrix retains the harmonic blocks m = -M, ..., M. |
 | `basis` | `str` | `"fock"` | `"fock"` uses the full QP Fock space of the sector, `"eigen"` the `basis_states` lowest static eigenstates. |
 | `states` | `int` | `4` | Number of lowest static states tracked through the drive; they label the dressed states. |
-| `basis_states` | `int` | `32` | Size K of the static eigenbasis for `basis="eigen"`; choose K at a gap of the static spectrum, retaining complete degenerate multiplets. |
+| `basis_states` | `int` | `32` | Size K of the static eigenbasis for `basis="eigen"`; choose K at a gap of the static spectrum, retaining complete degenerate multiplets. Must be at least `states`. Supply K+1 static eigenpairs to check the gap unless K reaches the full sector dimension. |
 | `selection` | `str` | `"tracked"` | `"tracked"` follows the tracked static states. `"all"` keeps distinct Floquet states found by the solver; shift-invert requires explicit `targets` and finds only nearby states. |
 | `branch` | `str` | `"auto"` | Replica that defines the reported quasienergy: `"label"` continues the assigned static state, `"centroid"` is the replica whose harmonic centroid lies in [-1/2, 1/2); `"auto"` uses `"label"` for `selection="tracked"` and `"centroid"` for `selection="all"`. |
-| `method` | `str` | `"auto"` | Sambe eigensolver: `"dense"`, `"shift-invert"` or `"auto"` (dense up to `dense_dimension`). |
-| `dense_dimension` | `int` | `2000` | Largest dimension diagonalized densely: the Sambe matrix for `method="auto"`, the static solution and the propagator. |
-| `targets` | `tuple[float, ...] \| None` | `None` | Explicit shift-invert target quasienergies; by default the static energies of the tracked states. |
-| `eigenpairs_per_target` | `int` | `8` | Initial number of shift-invert eigenpairs per target; doubled for a target until its tracked state is assigned a distinct Floquet state with at least `tracking_threshold` weight. |
+| `method` | `str` | `"auto"` | Sambe eigensolver: `"dense"`, `"shift-invert"` or `"auto"` (dense up to `dense_dimension`). Shift-invert falls back to dense below dimension `max(8, 2*eigenpairs_per_target + 2)`. |
+| `dense_dimension` | `int` | `2000` | Dense selection threshold for automatic Sambe and static solves; hard upper limit on the propagator dimension. Explicit dense Sambe solves still check dimension and memory budgets. |
+| `targets` | `tuple[float, ...] \| None` | `None` | Explicit shift-invert target quasienergies, used once without offsets. The default uses the tracked static energies plus `target_shift` and permits adaptive doubling. |
+| `eigenpairs_per_target` | `int` | `8` | Initial number of shift-invert eigenpairs per target; doubled for a default target until its tracked state is assigned a distinct Floquet state with at least `tracking_threshold` weight. |
 | `max_eigenpairs_per_target` | `int` | `64` | Upper limit on `eigenpairs_per_target` during successive doubling. |
 | `target_shift` | `float` | `1e-7` | Offset added to the default shift-invert targets to separate them from the reference eigenvalues. |
 | `tracking_threshold` | `float` | `.25` | Minimum time-averaged weight of a tracked static state in its assigned Floquet state. |
-| `steps` | `int` | `256` | Number of time steps per period of the one-period propagator; doubled for the reported result when `step_check=True`. |
+| `steps` | `int` | `256` | Initial time steps per period for the propagator. Must exceed `2*floquet_cutoff + 1`; doubled for the reported result when `step_check=True`. |
 | `step_check` | `bool` | `True` | Repeat the propagation with twice as many steps and estimate the time-step error from the change of the quasienergies; the finer result is reported. |
-| `step_tolerance` | `float \| None` | `None` | If set, raise an error when the estimated propagator step error exceeds it, in energy units; requires `step_check=True`. |
+| `step_tolerance` | `float \| None` | `None` | If set, raise an error when any propagator step error estimate exceeds it, in energy units, before state selection. Requires `step_check=True`. |
 | `zone_center` | `float` | `0.` | Centre c of the zone [c - omega/2, c + omega/2) of the `folded` quasienergies. |
-| `drop_scalar_harmonics` | `bool` | `False` | Remove the c-number parts of the harmonics H_k with k != 0; the quasienergies are unchanged, but the harmonic weights of the modes are redistributed. |
+| `drop_scalar_harmonics` | `bool` | `False` | Remove scalar parts of nonzero harmonics. This redistributes mode weights and leaves quasienergies unchanged in the infinite harmonic space; check finite-cutoff convergence. |
 | `tolerance` | `float` | `1e-11` | Eigensolver tolerance of the static solution and of the shift-invert iterations. |
 | `residual_tolerance` | `float` | `2e-9` | Largest accepted window residual of the Sambe and static solutions, in energy units. |
 | `maxiter` | `int` | `10000` | Maximum number of iterations of the static and shift-invert eigensolvers. |
-| `max_dimension` | `int` | `5_000_000` | Largest allowed Fock-basis and Sambe dimension. |
-| `max_nnz` | `int` | `100_000_000` | Largest number of stored sparse-matrix entries. |
-| `max_memory_gib` | `float` | `24.` | Limit on the estimated storage of dense Sambe matrices, sparse LU factors, propagators and probe images, in GiB. |
+| `max_dimension` | `int` | `5_000_000` | Largest Fock-basis dimension. `solve_floquet` also applies it to the Sambe dimension; the dressed-spectrum Lanczos path checks the Lanczos storage separately. |
+| `max_nnz` | `int` | `100_000_000` | Entry limit for each projected Fock-space Hamiltonian harmonic and for static QP assembly. The assembled Sambe matrix can have more entries. |
+| `max_memory_gib` | `float` | `24.` | Storage budget in GiB for individual estimates, including dense Sambe diagonalization, sparse LU factors and probe images. Controls caching of propagator steps. Peak usage can be larger. |
 | `threads` | `int` | `1` | Maximum number of threads used by the numerical libraries. |
 | `seed` | `int` | `1729` | Seed of the random starting vectors of the iterative eigensolvers. |

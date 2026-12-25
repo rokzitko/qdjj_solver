@@ -161,7 +161,10 @@ class QPWorkspace:
             self.stats["evictions"] += 1
 
     def reserve(self, estimated_bytes, context=None):
-        """Admit temporary model/operator construction alongside retained data."""
+        """Check room for a temporary allocation, evicting entries if necessary.
+
+        No storage is allocated or held. Use ``retained`` for data kept across calls.
+        """
         if type(estimated_bytes) is not int or estimated_bytes < 0:
             raise ValueError("reservation must be a nonnegative byte count")
         self._ensure(estimated_bytes)
@@ -243,7 +246,13 @@ class QPWorkspace:
         return result
 
     def count_below(self, h, cutoff, sector, edge, margin=1e-8, *, context=None):
-        """Count states below edge +/- margin; refuse oversized/uncertain certificates."""
+        """Bracket the number of states below ``edge`` with positive ``margin``.
+
+        A cached dense spectrum gives ``below`` (strictly below the lower
+        boundary) and ``through`` (up to and including the upper boundary)
+        regardless of ``count_limit``. Otherwise use independent LDL counts.
+        Check ``status`` for ``checked``, ``unavailable`` or ``unresolved``.
+        """
         if not np.isfinite(edge) or not np.isfinite(margin) or margin <= 0:
             raise ValueError("count boundary and positive margin must be finite")
         context = context or ExecutionContext()

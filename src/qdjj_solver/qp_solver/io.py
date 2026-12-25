@@ -30,7 +30,11 @@ def result_record(result, include_hamiltonian=False):
 
 
 def save_result(result, path, save_vectors=False, *, common_format=False):
-    """Save JSON; optionally save amplitudes and occupations in a companion NPZ."""
+    """Write legacy ``bcs-qp-eigenstates`` JSON, optionally with a companion NPZ.
+
+    ``common_format=True`` selects ``qdjj-eigenstates`` as in the top-level
+    ``qdjj_solver.save_result``. The legacy NRG comparator requires the default format.
+    """
     path = Path(path)
     if path.suffix != ".json":
         raise ValueError("result filename must end in .json")
@@ -125,7 +129,11 @@ def load_result(path):
 
 
 def calculation_from_config(config):
-    """Interpret a reference-junction or a general multi-orbital JSON model."""
+    """Return ``(hamiltonian, cutoff, sector, options)`` for the legacy QP CLI.
+
+    Omit ``backend``. An omitted cutoff means two, explicit null means the
+    full bath, and reference models default to compression when eligible.
+    """
     config = validate_config(config, allow_backend=False)
     sector = configured(Sector, config.get("sector", {}), "sector")
     options = configured(SolverOptions, config.get("solver", {}), "solver")

@@ -153,9 +153,61 @@ Fresh working records stay under ignored `runs/large_Gamma/`. Repeating a run
 resumes matching unfinished work but skips terminal timeout, resource-limit and
 worker failures marked `complete=True` by `run.py`. Inspect `tasks/` failure
 records and `logs/` under the run directory, adjust limits/settings, and retry in
-a new `--output` directory (also required whenever settings change).
+a new `--output` directory. Resume requires identical input JSON content,
+solver and study-script hashes and numerical environment. You can change
+the profile, backend, worker count and scheduling limits between invocations
+on the same run directory.
 Use `--backend qp` without TeNPy and `--max-levels` to bound exploratory runs.
 Small offline regressions: `python -B -m pytest tests/test_large_gamma.py`.
+
+### Select and schedule calculations
+
+`run.py` defaults to `--input large_Gamma/input/study.json`, `--profile full`,
+`--backend all` (QP and DMRG) and `--output runs/large_Gamma/study`. `--jobs`
+overrides the input's worker count (four); memory reservations can reduce
+concurrency. `--dry-run` prints QP dimension estimates without preparing the
+archive, fitting baths or running workers. It skips additional control and
+refinement jobs.
+
+- The ordinary scan uses the first bath family. `--profile pilot` substitutes
+  [pilot points](input/pilot.json) and caps the level ladder at 16. `--max-levels`
+  limits the number of signed normal levels per lead. Above the first level
+  count, a point is skipped only when **every** configured QP cutoff and
+  DMRG already meet the empirical resolution target. A single-backend run
+  with no data for the other backend therefore continues up the ladder.
+- `--controls` restricts the chosen points to the control values of $U$ and
+  $\Gamma$, includes all bath families and adds representation, optimization,
+  phase-derivative and bandwidth checks. The small uncompressed control uses
+  `controls.uncompressed_levels` independently of `--max-levels`.
+- `--wall-hours H` stops scheduling new tasks when the budget expires.
+  Running workers can finish subject to their own resource limits.
+  `--refine` then starts adaptive $\Gamma$ refinement with **another** budget
+  of $H$ hours, using the results already present in the archive and the
+  primary bath family. The pilot and control selections apply to the base scan.
+
+### Publish an archive
+
+`analyze.py` exports compact records from a run directory; `--plots` adds
+figures. `--replot` takes a compact archive as input, verifies it and
+renders figures only. Replotting in place also updates the manifest's plotter
+and figure checksums. **The default output is the tracked `large_Gamma/output/`.**
+Use a separate `--output` as above.
+
+`campaign.py` schedules the pilot, grids, controls and refinement through 64
+levels. It accepts `--input`, `--output` (raw runs), `--jobs` (default four),
+`--wait-for PID ...` (earlier study processes) and `--max-hours` (default
+168, starting after the wait). This is a scheduling budget. After each
+controller returns, even on a nonzero exit, the campaign exports results and
+plots to **`--publish`**, which defaults to the tracked archive independently
+of `--output`. Set e.g. `--publish results/large-Gamma-campaign`. Inspect
+`campaign.json` in the run directory and `summary.json` in the publication
+directory for failures and unresolved targets; process exit alone is insufficient.
+
+The historical `deadline.py --profile FILE` reads the run and publication
+paths and absolute deadlines from the profile. `--publish-only` rebuilds the
+archive, plots and report from existing runs even after the computation
+deadline. Add `--final` to mark that report final. Check both paths before
+using this command.
 
 Background: [observable-resolved QP benchmark](../docs/qp_convergence.md) and
 [bath representations](../docs/bath_representations.md). This is a solver

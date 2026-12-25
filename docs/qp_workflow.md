@@ -18,10 +18,11 @@ for q in [1, 2, 3, 4, h.bath_modes]:
     print(q, dimension(h.nimp, h.spins, q, sector, h.eta_labels))
 ```
 
-`dimension` counts basis states without explicitly constructing them. It takes an integer cutoff;
-use `h.bath_modes` for the full finite-space count. A solver call instead accepts
-`cutoff=None` as the full-space shorthand. Counts grow combinatorially with
-bath size and cutoff, so start with a deliberately small case.
+`dimension` counts basis states without constructing them. Use an integer
+from zero to `h.bath_modes` **after compression**. A count of zero means an
+empty sector; `solve` rejects it. For the full count use `h.bath_modes`;
+`solve` also accepts `cutoff=None`. Counts grow combinatorially with bath
+size and cutoff, so start with a deliberately small case.
 
 For legacy QP inputs, `qpsolver dimension examples/qp_legacy.json` reports 31
 states. The legacy command rejects the `backend` key of a unified input such as
@@ -31,7 +32,10 @@ comparing counts, or use `dimension` on the actual Hamiltonian as above.
 
 After a solve, `result.basis` is the [QP backend's](reference/api.md#qp-backend-qdjj_solverqp_solver)
 `FockBasis`. Its `occupations()` and `qp_counts()` rows follow the order of
-`result.vectors[:, i]` for state `i`. For example, summing squared amplitudes
+`result.vectors[:, i]` for state `i`. Each occupation row is an array of
+unsigned 64-bit words. Canonical mode `j` occupies bit `j % 64` of word
+`j // 64`, counting from the least significant bit. The first `h.nimp` modes
+are excluded from the bath count. For example, summing squared amplitudes
 by QP number recovers the first state's weights:
 
 ```python
@@ -43,19 +47,49 @@ weights = np.bincount(result.basis.qp_counts(), weights=abs(result.vectors[:, 0]
 np.testing.assert_allclose(weights, result.qp_weights[0], rtol=0, atol=1e-12)
 ```
 
-The automatic eigensolver chooses dense, sparse or matrix-free operation based
-on dimension. Matrix-free operation reduces matrix storage but still needs a
-basis, iterative vectors and workspace for applying operators. `max_memory_gib` limits
-estimated basis and matrix storage; allow additional memory for the running process. The
-[option reference](reference/options.md#qp-solver) lists thresholds and controls.
+## Choose an eigensolver
+
+For dimension $D$ and `eigenpairs` $k$, check the following in order:
+
+1. Require $1\le k\le D$. `schur` requires cutoff two and $k=1$.
+2. `auto` selects `dense` through $D=128$, `sparse` through $D=400000$,
+   then `matrix-free`. It does not retry another method on a memory error.
+3. If $D\le k+1$, even an explicit iterative request becomes `dense`.
+   Otherwise `block` and `sparse-block` require $D\ge 5k$; for a smaller
+   problem choose `dense` explicitly.
+
+Use `preflight` with the backend's `SolverOptions` to check the sector and
+estimate storage without enumerating kets. Include the intended `initial`
+array: even a complex array with zero imaginary parts selects complex arithmetic
+for a real Hamiltonian.
+
+```python
+from qdjj_solver.qp_solver import SolverOptions, solve as qp_solve
+from qdjj_solver.qp_solver.solver import preflight
+
+plan = preflight(h, 2, sector, SolverOptions(method="sparse", eigenpairs=30))
+assert plan["dimension"] == 31 and plan["method"] == "dense"
+print(plan["estimated_peak_bytes"], plan["real"])
+```
+
+`estimated_solver_bytes` includes basis and solver workspaces.
+`estimated_peak_bytes` adds space for four dense square arrays when dense
+diagonalization is selected. A direct solve tests each estimate component
+separately against `max_memory_gib`; a workspace checks their sum alongside
+live data. Sparse assembly is budgeted separately **during**
+the solve: `dense`, `sparse`, `sparse-block` and `schur` first build a sparse
+matrix, limited by both `max_nnz` and the remaining `max_memory_gib`. A
+successful estimate can therefore be followed by an assembly failure.
+`matrix-free` and `block` still need the basis and work vectors. Allow extra
+memory for the process and libraries. After solving, check `metadata["method"]`
+for the actual selection and `metadata["options"]["method"]` for the request.
+See the [option reference](reference/options.md#qp-solver).
 
 For an energy scan, the QP backend can omit named observables. The example below
 checks the additional [eta charge](models.md#sectors-and-canonical-coordinates)
 for the lowest odd state against a dense calculation at the same cutoff:
 
 ```python
-from qdjj_solver.qp_solver import SolverOptions, solve as qp_solve
-
 junction = reference_model(cosh_grid(3), u=2., gamma=.4, symmetry=True, compress=True)
 odd = qp_solve(junction, 3, Sector(1, 1, 1), SolverOptions(method="dense"), observables=())
 charged = qp_solve(junction, 3, Sector(1, 1, 1, eta_charge=1),
@@ -90,6 +124,33 @@ The projected residual measures eigensolver accuracy for $P_q H P_q$.
 Comparing successive cutoffs measures the effect of including additional QP
 configurations in the variational space.
 
+To start the next iterative solve from the previous state, apply the identity
+between bases. Matching kets receive their old amplitudes and new kets receive
+zero. Appending zeros to the old array would assume the old row order is a
+prefix of the new one.
+
+```python
+from qdjj_solver import FermionOperator
+from qdjj_solver.qp_solver import FockBasis, ProjectedOperator
+
+coarse = solve(h, cutoff=1, sector=sector)
+target = FockBasis(h.nimp, h.spins, 2, sector, h.eta_labels)
+identity = ProjectedOperator(FermionOperator.scalar(1.), coarse.basis)
+start = identity.action_between(coarse.vectors[:, 0], target)
+assert (coarse.basis.dimension, target.dimension) == (9, 31)
+np.testing.assert_allclose(np.linalg.norm(start), 1., rtol=0, atol=1e-12)
+fine = solve(h, cutoff=2, sector=sector, initial=start, options={"method": "sparse"})
+np.testing.assert_allclose(np.vdot(fine.vectors[:, 0], start),
+                           fine.overlaps(coarse)[0, 0], rtol=0, atol=1e-12)
+```
+
+The identity here assumes identical canonical modes. A different bath or
+Bogoliubov transformation generally invalidates it. In the reverse direction
+the operation projects out the extra configurations and can give a zero vector.
+ARPACK takes a finite nonzero vector of shape `(D,)`. LOBPCG also accepts a
+nonzero `(D, n)` block, uses at most the first $k$ columns and initializes missing
+or zero columns randomly. Dense and Schur solutions need no starting vector.
+
 ## Reuse preparation and check spectrum coverage
 
 `QPWorkspace` reuses compatible bases, projected operators and matrices within
@@ -110,6 +171,9 @@ np.testing.assert_allclose(reused.energies, prepared.energies, rtol=0, atol=1e-1
 assert reused.metadata["reuse"]["eigensystem"]
 assert not prepared.vectors.flags.writeable
 
+spin = workspace.project_operator(h, 2, sector, h.probe("spin_z"))
+np.testing.assert_allclose(spin.expectation(reused.vectors[:, 0]),
+                           reused.observables["impurity_spin_z"][0], atol=1e-12)
 edge = float((prepared.energies[0] + prepared.energies[1])/2)
 count = workspace.count_below(h, 2, sector, edge, margin=1e-8)
 print(count)  # below/through count states at the two boundaries edge +/- margin
@@ -117,24 +181,52 @@ assert count["status"] == "checked" and count["below"] == count["through"] == 1
 workspace.clear()
 ```
 
-Returned numerical arrays are read-only snapshots. Clearing the workspace
-releases its caches; retained results remain valid and count towards its live
-memory. A coefficient change can reuse the enumeration, while automatic starting
-vectors require matching physical coordinates, cutoff and sector. The
-`sparse`, `matrix-free`, `block` and `sparse-block` methods use these starting states when
-explicitly selected. Each supplied or reused vector is mixed with a random
+The workspace maintains three caches, each limited by `max_entries` (16 by default):
+
+- Basis enumeration depends on `nimp`, `spins`, `eta_labels`, sector and
+  resolved cutoff. A coefficient change can reuse the enumeration.
+- Prepared problems also require the full Hamiltonian fingerprint, including
+  observables and metadata. `prepare(h, cutoff, sector, options)` checks the
+  budget and prepares the basis and counts. `solve` additionally constructs
+  the projected Hamiltonian. After either call, `project_operator` caches a
+  canonical operator by its terms in that source basis.
+- Automatic starting states require matching basis parameters and canonical
+  coordinates. With `initial=None`, request `sparse` or `matrix-free` explicitly
+  to reuse the first vector, `block` or `sparse-block` to reuse the block.
+  `auto` skips this lookup even when it selects ARPACK.
+
+Each supplied or reused nonzero vector is mixed with a random
 vector of relative norm 0.1, controlled by `SolverOptions.seed`. This lets the
 iteration reach a lower state of a different symmetry after a level crossing,
 even when the previous state remains an exact eigenstate. A small residual
 alone cannot establish that all lower levels were found.
 
-`ExecutionContext` reports stages and elapsed seconds. A `cancelled` callback
-can request `CalculationCancelled` at a checkpoint; native QP loops also check
-Python signals. Completed results remain usable after cancellation.
+Returned numerical arrays are read-only snapshots. The workspace budget
+(default 0.5 GiB) covers `live_bytes` plus estimated working storage and can
+reduce the solver's own limit. Eviction or `clear()` cannot free results still
+held by the caller. For additional arrays, pass e.g. `retained=lambda: [data]`;
+the callback returns an iterable of objects, **not** a byte count.
+`reserve(estimated_bytes)` checks space for a temporary allocation, evicting
+entries or raising `MemoryError` as needed. It does not hold that space for
+future calls. Inspect `metadata["reuse"]` and `metadata["workspace"]` for the
+last solve's reuse flags and cumulative counters.
 
-State counts use the complete cached dense spectrum when available. Otherwise,
-for dimensions within `count_limit` and the memory budget, an independent
-Hermitian LDL factorization checks the two energy boundaries. Inspect `status`:
+`ExecutionContext` sends `progress(event)` a dictionary with `stage`, `elapsed`
+(seconds since context creation) and stage-specific details. `interval=0.1`
+throttles repeated events in the same stage. `cancelled()` is still checked
+at every checkpoint; a true return raises `CalculationCancelled`, a subclass
+of `KeyboardInterrupt`. Catch it explicitly (`except Exception` misses it).
+Long library calls can delay cancellation until the next checkpoint. Native QP
+loops also check Python signals. Completed results remain usable.
+
+`count_below` requires a prepared problem and a positive `margin` in energy
+units. With a cached full dense spectrum, `below` counts energies strictly
+below `edge - margin`; `through` counts energies up to and including
+`edge + margin`. Their difference counts levels in the closed interval. This
+works even with `count_limit=0`. Otherwise the projected Hamiltonian must be
+available. For dimensions within `count_limit` (default 512) and the memory
+budget, dense Hermitian LDL factorizations check both boundaries. A nearly
+singular boundary can prevent a count; move the boundary into a gap. Inspect `status`:
 `"unavailable"` means a resource or preparation limit, and `"unresolved"` means
 the boundary count could not be validated. A checked count concerns this finite
 bath and QP cutoff; it does not determine continuum accuracy.

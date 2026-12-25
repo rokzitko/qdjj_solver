@@ -73,7 +73,10 @@ class FockBasis:
         return self.core.bytes
 
     def occupations(self):
-        """Copy occupations as rows of 64-bit words (least-significant word first)."""
+        """Copy occupations as rows of unsigned 64-bit words in Fock basis order.
+
+        Mode ``i`` is bit ``i % 64`` of word ``i // 64``, least significant bit first.
+        """
         return self.core.occupations()
 
     def qp_counts(self):

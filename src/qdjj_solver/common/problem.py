@@ -82,8 +82,8 @@ def check_transition(operator, spins, eta_labels, source, destination, tolerance
     Terms that leave the destination sector are dropped by projected actions, as they
     should be; an operator without any connecting term indicates a wrong pairing of
     sectors. An unrestricted quantum number (None) on either side is not checked. Terms
-    below ``tolerance`` relative to the largest coefficient (rounding noise of coordinate
-    transformations) do not count as connections.
+    at or below ``tolerance`` relative to the largest coefficient do not count
+    as connections. The check does not change the projected operator.
     """
     if not operator.terms:
         raise ValueError("the operator is zero")

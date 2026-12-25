@@ -190,6 +190,8 @@ def retarded_hybridization_g(energy, delta=1., bandwidth=100., eta=0.):
     real inside the gap, and ``Im g = sign(E)/sqrt(E**2 - delta**2)`` for
     ``delta < |E| < sqrt(D**2 + delta**2)``. A flat-band contact with hybridization Gamma
     then has the Nambu self-energy -Gamma g(z) (z - delta tau_x) for a real gap.
+    At the gap and outer band edges the zero-width kernel is singular and can
+    return non-finite values. Avoid the endpoints or specify positive ``eta``.
     """
     energy = np.asarray(energy, dtype=float)
     if not np.all(np.isfinite([delta, bandwidth, eta])) or delta <= 0 or bandwidth <= 0 or eta < 0:

@@ -294,8 +294,11 @@ On Linux, use `looper`, external [NRG Ljubljana](https://github.com/rokzitko/nrg
 and licensed Mathematica for preparation/execution (not needed for export).
 Use `nrginit`, `nrg`, `math` on `PATH`, or `LOOPER`/`NRGINIT`/`NRG`/`MATH` overrides.
 Extraction needs NumPy/h5py; QP/DMRG need the solver/optional backend.
-Exported `1_run` prepares only; `1_run --execute` also runs; `2_proc` extracts the
-complete grid. Saved roots include extras, but means cover only three primary
+In a fresh export, `./1_run` (equivalently `./1_run --prepare-only`) prepares
+the grid. Run `../run_one` inside each numbered directory. Alternatively,
+`./1_run --execute` prepares and runs the whole grid sequentially in a fresh
+bundle. `./2_proc` extracts the complete grid. Saved roots include extras,
+but means cover only three primary
 branches, unlike this four-state report. Defaults (eight twists,
 $\Lambda=4$, keep200, floor40, `Nmax=20`, window14) are an **unconverged budget
 template**. Review `param.loop` and set limits: there is no time/memory watchdog.

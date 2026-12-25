@@ -79,8 +79,16 @@ four level pairs per lead, `symmetry=False`, `compress=False` and QP cutoff two.
 profile scans 25 phases and 25 detunings and compares the current with the finite difference at
 four phases. The full profile scans 121 phases and 97 detunings and compares the currents at 24
 phases. The single-point results do not depend on the scans and are identical in both
-profiles. Results are written to `runs/examples/01_subgap_states/<profile>/`: `results.json`
-with the numbers below and the scans, and `subgap_states.png`.
+profiles. Results are written to `runs/examples/01_subgap_states/<profile>/`
+or `--output DIR`: `results.json` with the numbers below and the scans, and
+`subgap_states.png` if Matplotlib is available.
+
+The scans assume `field=0` and `rho_ws=0` and reject a nonzero value of
+either. Only the reference point checks the second doublet projection.
+For a split doublet see [the sector comparison](../../docs/static_calculations.md#read-the-energies-before-plotting).
+`critical_phase` is the first refined sign change of $E_D-E_S$ on the
+phase scan (`null` if none is resolved); `phase_scan.crossings` lists all
+resolved changes. A tangency or two crossings in one grid interval can be missed.
 
 ## Expected results
 

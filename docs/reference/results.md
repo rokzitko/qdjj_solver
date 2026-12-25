@@ -56,11 +56,11 @@ in the source.
 | `boundary_weights` | `np.ndarray` | Weight in the outermost harmonic blocks m = -M and M (Sambe) or outside the window -M <= m <= M (propagator); zero for the rotating-wave model; shape (n,). |
 | `static_weights` | `np.ndarray` | Time-averaged weights of the static eigenstates a, the sum over m of the squared overlaps of a with u_m; shape (n, s), with s = `states` for the Fock basis and s = K for the static basis. |
 | `labels` | `np.ndarray` | Index of the static state assigned to each Floquet state, shape (n,). |
-| `residuals` | `np.ndarray` | Residual bound, shape (n,): the Sambe window residual combined with the leakage into the omitted harmonics, or the eigendecomposition residual of U(T) or of the rotating-wave matrix. |
+| `residuals` | `np.ndarray` | Shape (n,). Sambe: window residual combined with harmonic leakage, in energy units. Propagator: dimensionless diagonalization residual of the numerical U(T); check time steps separately. Rotating-wave model: residual of the restricted matrix in energy units. |
 | `basis` | `FockBasis` | The QP `FockBasis` of the sector. |
-| `static` | `Eigenstates` | Static `Eigenstates` of the reference Hamiltonian `periodic.reference`. |
+| `static` | `Eigenstates` | QP eigenstates used for tracking and projection. Computed from `periodic.reference` unless supplied explicitly. |
 | `periodic` | `PeriodicHamiltonian` | The `PeriodicHamiltonian` that was solved. |
-| `fock_residuals` | `np.ndarray \| None` | Fock-space residuals of static-basis results, shape (n,); `None` otherwise. |
+| `fock_residuals` | `np.ndarray \| None` | Fock-space residuals of static-basis Sambe results, shape (n,); `None` otherwise. |
 | `effective_matrix` | `np.ndarray \| None` | Rotating-wave matrix of `rwa_model` results; `None` otherwise. |
 | `timings` | `dict` | Elapsed times of the calculation stages, in seconds. |
 | `metadata` | `dict` | Settings and diagnostics, for example window residuals, leakage and step errors. |
@@ -81,7 +81,7 @@ in the source.
 | `bra_indices` | `np.ndarray` | Indices of the final states in their `FloquetStates`. |
 | `ket_indices` | `np.ndarray` | Indices of the initial states in their `FloquetStates`. |
 | `total` | `np.ndarray` | Time-averaged squared probe-image norm in the destination QP space, before static-basis truncation. |
-| `same_states` | `bool` | True when bra and ket come from the same `FloquetStates` object. |
+| `same_states` | `bool` | True when bra and ket come from the same `FloquetStates` object. Only then can `lines` identify and remove elastic contributions. |
 | `complete` | `bool` | All states of the bra representation were returned without a bra subset. Check `completeness` separately. |
 | `default_initial` | `int` | Initial state used by `lines()` without arguments: the dressed ground state of the ket sector, `dressed_state(0)`, or the first ket state if that state was not selected. |
 | `probe` | `str` | Name of the probe. |

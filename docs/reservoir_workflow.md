@@ -80,6 +80,12 @@ g = retarded_hybridization_g(energy, delta=1., bandwidth=10.)
 np.testing.assert_allclose(g.imag, np.array([-1., 0., 1.])/np.sqrt(3), atol=1e-14)
 ```
 
+At `eta=0`, the gap edges $\lvert E\rvert=\Delta$ and the outer band edges
+$\lvert E\rvert=\sqrt{D^2+\Delta^2}$ are singular. Sampling them exactly can
+return infinities or NaNs without a warning. Exclude these points or evaluate
+at a specified positive `eta` in energy units and check how the result changes
+with that broadening.
+
 This kernel enters the non-interacting reference in
 [Tutorial 12](../examples/12_ionization/README.md).
 

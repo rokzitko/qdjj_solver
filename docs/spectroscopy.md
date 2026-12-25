@@ -61,20 +61,35 @@ verifying that the canonical coordinates remain fixed throughout the drive.
 Floquet transition frequencies include integer multiples of the drive frequency.
 `FloquetTransitions.photons` holds those harmonic indices;
 `elements`, `frequencies` and `strengths` share the documented bra/ket axes.
-`lines` averages the initial populations within each degenerate multiplet and sums
-the final strengths at each physical frequency. Quasienergies can coincide modulo
+`lines` averages the initial populations within each selected degenerate
+multiplet and combines strengths for each pair of multiplets and aligned photon
+number. Distinct transitions can have the same frequency. Quasienergies can coincide modulo
 $\Omega$ while lying on different branches. Each multiplet uses the branch of its
 lowest selected state index. If state $a$ lies $r_a$ replicas above that branch,
 the photon number in `SpectralLines` is $q+r_a-r_b$ for a transition from $b$ to
-$a$. The raw table is unchanged. Within one multiplet `lines` drops the
-zero-frequency contribution and keeps elastic harmonics at nonzero multiples
-of $\Omega$. Use `merge_degenerate=False` to retain the selected states and raw
+$a$. The raw table is unchanged. Include the whole multiplet on each side for
+basis-independent strengths. A flagged split static multiplet prevents
+merging. Use `merge_degenerate=False` to retain the selected states and raw
 photon numbers separately.
+
+For elastic-line removal, use `states.matrix_elements(probe)` or pass the
+**same object** as the ket. Only then is `table.same_states` true. Within
+one group `lines` always drops the zero-photon term and by default keeps the
+elastic harmonics at nonzero multiples of $\Omega$. `elastic=False` drops
+all such harmonics. A copy or separate solve, even with identical energies,
+defines two distinct sets: zero-frequency lines can then survive `elastic=False`.
+In contrast, `twisted_floquet_transitions` always removes all harmonics inside
+the initial multiplet when both sectors coincide.
 
 The named probes and their physical meanings are listed in the
 [observable/probe reference](reference/observables.md). Under a parameter drive,
 a named observable uses its sampled time-dependent harmonics. Replacing a driven
-current operator by its static value changes the probe problem.
+current operator by its static value changes the probe problem. A custom
+dictionary maps **signed** integer harmonics to canonical `FermionOperator`
+objects. Include both signs for a Hermitian oscillating probe; negative
+harmonics are never inferred for probes. `orbital` applies only to named
+probes. At least one nonzero harmonic must pass the
+[sector connectivity test](interfaces.md#results-and-transitions).
 
 ## Choose populations and line-shape conventions
 
@@ -90,8 +105,34 @@ For a single line of strength $W$ at $\omega_0$, use
 The Gaussian and the default Lorentzian have unit area over the real axis;
 a finite plotting window can lose appreciable Lorentzian tails.
 
-Supply the initial-state populations explicitly through their weights. Predicting
-steady-state populations requires an additional model of relaxation. Broadening
+`initial` uses state indices in the original ket result, even after a
+`ket_states` selection. Its default is `dressed_state(0)` if available,
+otherwise the first selected ket. For several initial states, omitting
+`weights` gives each the same share of unit population. Explicit finite
+nonnegative weights are applied **as supplied**; normalize them yourself for
+probabilities. The default strength threshold is $10^{-12}$ times the
+strongest merged line. An explicit `threshold` is absolute: only strengths
+strictly above it survive. Set `threshold=0` to keep all positive strengths.
+
+For example, doubling one population doubles every line strength, whereas
+[orbital density matrices](interfaces.md#local-orbital-density-matrices)
+normalize the mixture. The static eigenstates of the paired dot use physical
+dot modes directly, so the example needs no electron map:
+
+```python
+from qdjj_solver import orbital_density_matrix
+
+twice = table.lines(initial=initial, weights=[2.])
+assert lines.strengths.sum() > 0
+np.testing.assert_allclose(twice.strengths, 2*lines.strengths)
+static = states.static
+w = np.ones(len(static.energies))
+rho = orbital_density_matrix(static, state=None, weights=w, physical=False)
+rho2 = orbital_density_matrix(static, state=None, weights=2*w, physical=False)
+np.testing.assert_allclose(rho2, rho)
+```
+
+Predicting steady-state populations requires an additional model of relaxation. Broadening
 specifies the plotted line shape; physical line widths require a dynamical model
 of the relevant decay and dephasing processes. A visible line requires both a
 nonzero matrix element and population in its initial state.
@@ -106,7 +147,7 @@ lines, with the squared probe-image norm in the destination QP space.
 | `table.complete` | All final states of the chosen representation were returned without a `bra_states` restriction. The representation may itself be truncated. |
 | `table.completeness` | `captured/total` per initial state with nonzero strength. `total` precedes projection onto the retained static eigenstates. A finite harmonic window can give ratios above one. |
 | `states.residuals` | For Sambe diagonalization, the eigenvector residual including harmonic leakage in the chosen representation. |
-| `states.fock_residuals` | For a static eigenbasis, the corresponding residual in the full destination sector at the chosen QP cutoff. |
+| `states.fock_residuals` | For Sambe diagonalization in a static eigenbasis, the corresponding residual in the full destination sector at the chosen QP cutoff. |
 | `states.boundary_weights` | Weight at the edges of the Sambe window, or omitted Fourier weight for the propagator. |
 
 Continue the paired-dot example with just one static eigenstate:
@@ -125,6 +166,10 @@ in the Fock basis. Increase the number of final states, the static basis size an
 the harmonic window independently; check both the sum rule and the lines. A complete
 finite basis still needs QP and bath convergence. For transitions between different
 sectors, use results from the same periodic Hamiltonian and scalar gauge.
+Probe images are formed in the **destination Fock basis** before static
+projection. The image storage check defaults to the bra's `max_memory_gib`.
+Restrict `ket_states` to reduce it. `bra_states` limits the final contraction
+and makes `complete` false even when the list includes every bra.
 
 For a realistic junction, first check the static spectrum and weak-drive limit
 using a small retained state space. Then use [Tutorial 08](../examples/08_two_tone/README.md),
@@ -210,8 +255,17 @@ The two estimators check each other:
   width explicitly. `twisted_resolvent` uses Lanczos continued fractions. At unequal cutoffs
   it may need low final eigenstates to identify the elastic subspace.
 
-`aliasing_error` is half the absolute difference between the spectra on alternating
-twists. Both halves can miss the same variation. To assess the quadrature error,
+An integer `twists` selects midpoint samples. An explicit Python sequence
+gives **equal weight to each entry**, even if the spacing is uneven. For
+central differences keep both `z - derivative_step` and `z + derivative_step`
+strictly inside $(0,1)$ (default step $10^{-5}$). In contrast, the optional
+`twists` argument of `spectrum.resolvent` or `fractions.green` selects a
+nonempty subset by **array index** and renormalizes its weights.
+
+`aliasing_error` requires an even number of equally weighted twists with equal
+spacing including the periodic wrap. It is half the absolute difference between
+the spectra on alternating sorted twists. Both halves can miss the same variation.
+To assess the quadrature error,
 keep the width, frequency grid, bath and cutoffs fixed while refining the twist set:
 
 ```python
@@ -235,7 +289,7 @@ Choosing the parameters:
 | `twists` | Number $N_z$ of bath members | Even counts allow the half-set diagnostic. Compare successive counts at fixed width. |
 | `cutoff`, `final_cutoff` | QP cutoffs of the initial and final sectors | The default `min(cutoff + 1, h.bath_modes)` allows one additional outgoing QP. Refine both cutoffs. |
 | `omega_max` | Final states computed by `twisted_transitions`; for `twisted_resolvent`, the upper end of the Ritz-value convergence check | Lines above `omega_max` are missing from `twisted_transitions`, and so are their Lorentzian tails inside the window; `completeness` gives the fraction of the sum rule retained. The continued fractions always carry the whole sum rule, so set `omega_max` just above the window there: converging every Ritz value of a large sector takes many steps. |
-| `threshold` | Static poles below this frequency are classified as bound | Check the symmetry-allowed continuum channel; `None` disables the classification. |
+| `threshold` | Static bound-state classification, with an energy tolerance | Check the symmetry-allowed continuum channel; `None` puts all poles in the continuum selection. |
 
 At each twist, `"auto"` estimates the one-QP threshold as the lowest energy
 of the residual complex plus the smallest lead gap minus the initial energy.
@@ -245,11 +299,52 @@ spin projection is unrestricted). It leaves `eta`, `eta_charge` and
 `particle_number` unrestricted. For additional selection rules or inaccessible
 low-gap channels, supply a frequency or a Python callable `threshold(z, h)`.
 
-Diagnostics and pitfalls:
+### Bound lines and the energy window
+
+At each twist let $\bar E_i$ be the mean initial multiplet energy. Static
+flow keeps levels up to $\bar E_i+\omega_{\max}$, including negative transition
+frequencies if a lower final state exists. A level counts as bound only when
+$E_f-\bar E_i$ is strictly below `threshold - degeneracy_tolerance` (default
+tolerance $10^{-8}$). This classification is shared by the initial multiplet;
+individual pole frequencies still use the corresponding member's energy.
+
+`spectrum.lines()` merges degenerate bound poles of each photon number at
+each twist and sorts by frequency, breaking ties by photon number. It averages
+by **position in that list**, without following eigenvectors through crossings.
+Different counts raise an error. Equal counts can still mask an exchange of
+levels. Inspect the individual poles and `lines().metadata["spread"]` (range
+of each frequency); the returned indices and photon numbers refer to the first
+twist. `density(edges)` gives bin averages, so multiply by `np.diff(edges)`
+before summing. A stationary pole exactly on a bin boundary enters the bin
+ending at that boundary.
+
+### Solver settings and convergence
+
+Both static estimators choose their own eigenpair counts to include the
+initial multiplet. In `twisted_transitions`, a final dimension at most
+`dense_dimension` (default 2000) forces a full dense solve. Above this, the
+request grows from up to 64 roots until the upper edge and its multiplet
+are resolved; it can still reach a full dense solve. `options.eigenpairs`
+does not cap this search. Use a method that admits multiple eigenpairs.
+
+`twisted_resolvent` uses the final Hamiltonian action and stores the Lanczos
+basis for full reorthogonalization. Budget at least
+$16D\min(D,N_{\max})$ bytes for a complex basis of dimension $D$ and
+`max_steps` $N_{\max}$ per active recursion, plus work arrays and the Fock
+basis. For `twisted_dressed_spectrum(method="lanczos")`, use the **Fock-space
+Sambe dimension** for $D$. A sum-rule check alone cannot certify the poles:
+
+```python
+short = twisted_resolvent(factory, "charge", twists=16, max_steps=1, **common)
+np.testing.assert_allclose(short.totals, fractions.totals, rtol=1e-10, atol=1e-13)
+assert not short.metadata["converged"]
+```
 
 - Check `fractions.metadata["converged"]` and individual entries in `metadata["fractions"]`.
   The Lanczos recursion stops on closure of the Krylov space or after two successive
-  checks resolve the same nonempty set of poles with small residuals and stable weights.
+  checks ten steps apart resolve the same nonempty set of poles. Only normalized
+  weights above $10^{-14}$ enter this check. Residuals and absolute pole shifts
+  must be below `tolerance`, the sum of absolute weight changes below $10^{-10}$.
   An empty window alone cannot establish convergence. Repeat with a wider window and
   more `max_steps` to test weak or closely spaced peaks.
 - Inspect the spread of `thresholds` and `initial_energy_spread`. A small spread can
@@ -259,11 +354,10 @@ Diagnostics and pitfalls:
   It is `None` if no such level was found. Check the per-twist `lowest_continuum`
   values and the onset of appreciable probe weight. A large offset can reflect a
   small final cutoff, finite level spacing or an inappropriate threshold.
-- The factory must keep its mode labels fixed. Use twists strictly inside $(0,1)$; the
-  velocities come from central differences of `factory(z ± derivative_step)`.
+- The factory must keep its mode labels fixed across the central difference.
 - A fixed `FermionOperator` probe may act on impurity modes only. Bath operators change with the
   twist; pass a callable `h -> FermionOperator` instead.
-- `reference_factory` sets `compress=False`. Compression removes the dark-mode final states
+- `reference_factory` defaults to `compress=False`. Compression removes the dark-mode final states
   of probes such as `current`.
 - Continuum spectra use the QP backend. The populations of driven states, and with them a
   master equation that would use the decay rates as loss channels, are not computed.

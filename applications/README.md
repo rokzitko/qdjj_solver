@@ -62,12 +62,45 @@ are archived in `output/quick/`, `output/paper/`, and `output/convergence/`.
 - **convergence:** selected points for bath-size, fit-window, and many-body convergence studies;
   the spectral case also varies real-frequency resolution and broadening.
 
-`--input` selects another application JSON input file, in format version 1.
-These inputs describe a parameter scan. The calculation scripts construct the
-models and call the same solver functions used in the smaller examples.
-`--raw` additionally saves each solution in the standard `qdjj-eigenstates`
-JSON format, including its complete Hamiltonian and the identity of the solver
-code used.
+`--profile` defaults to `quick`. `--input` replaces the case's
+`input/parameters.json`, a version-1 scan specification. Use the case's own
+file as a template. The shared parser checks the version; a misspelled
+optional setting can go unused. `--raw` writes an additional standard
+`qdjj-eigenstates` JSON for each retained solution under `raw/`, including
+the complete Hamiltonian and solver identity. These scalar records have no
+wavefunction companions.
+
+Use a fresh `--output` directory for each calculation. Reruns replace files
+of the same name and can leave earlier tables or raw records in place.
+For `plot`, `--output` selects **both** the directory containing the paper
+tables and the destination for SVG and PNG figures. Its default is the
+archived `output/paper/`. Pass the same path to `run` and `plot` as above
+to plot a fresh calculation.
+
+### Shared numerical settings
+
+The [shared helpers](_common.py) used by the case scripts have their own
+defaults. For settings passed to `eigenstate`, `backend` defaults to `qp`,
+and `cutoff` omitted or `null` retains the full declared finite bath. The
+case supplies the sector and overrides `solver.eigenpairs` with the root
+count it needs. Other `solver` entries override these defaults:
+
+| Backend | Application defaults |
+|---|---|
+| Both | `threads=1`, `seed=1729` |
+| QP | `tolerance=1e-12`, `residual_tolerance=2e-8`, `max_memory_gib=8` |
+| DMRG | `chi_max=128`, `seed_trials=2`, `energy_tolerance=1e-11`, `residual_tolerance=1e-6`, `require_convergence=True` |
+
+`parity_states` solves `Sector(0, 0)` and `Sector(1, 1)`. It assumes the
+second doublet projection is degenerate with the first. Include both
+projections when adapting a calculation to finite field.
+
+For `bath_for`, `bath_record` takes precedence and must match the requested
+gap and half-bandwidth exactly. Otherwise `bath_kind="cosh"` uses `pairs`,
+and `"chain-expansion"` uses `levels` and optional `wide_band` (default
+false). Any other value, including an omitted or misspelled kind, selects
+a surrogate with `levels`, `frequency_cutoff`, four starts and seed 1729.
+Check the resulting bath records in `manifest.json`.
 
 ## Reproducibility and interpretation
 
@@ -99,15 +132,16 @@ Each output directory includes:
 - `summary.json`: calculated error metrics and important results;
 - `comparison.svg` for the paper profile, generated from the archived tables.
 
-The plotting scripts also save a PNG image. After reproducing the archived
-`output/` directories, `python -B -m applications.analyze` updates each case's
-`output/validation.json` with the convergence differences quoted in its report.
+`python -B -m applications.analyze` reads the three archived profiles in
+`output/` for all ten cases and rewrites each `output/validation.json`.
+It does not follow a run's `--output` or search `runs/`. For one case append
+`--case zitko_2023_knight_shift`, for example. The Bobok analysis also
+rewrites `output/paper/spectrum_matching.csv`. The separate `--case large_Gamma`
+only reads and prints the benchmark's saved summary.
 
 To reuse a bath without refitting it, copy its coefficients and settings from
 `manifest.json` into the relevant `bath_record` entry of the input file. The
-small numerical reference checks do this automatically. `cutoff` omitted or
-`null` means unrestricted finite-space QP diagonalization; a finite cutoff is
-always stated explicitly.
+small numerical reference checks do this automatically.
 Single-dot dark-mode compression is documented and independently checked.
 
 The case READMEs distinguish finite-Hamiltonian solver accuracy, bath convergence

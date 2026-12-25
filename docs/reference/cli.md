@@ -79,3 +79,7 @@ For basis counts use Python [`dimension()`](../qp_workflow.md#estimate-the-basis
 The legacy QP-only `qpsolver` rejects `backend` and defaults to `compress=true`
 for reference models. For example, `qpsolver dimension examples/qp_legacy.json`
 reads the [legacy input](../../examples/qp_legacy.json).
+
+The separate [NRG comparison command](../interfaces.md#compare-a-legacy-qp-result-with-nrg)
+(`python -m qdjj_solver.qp_solver.nrg`) consumes the legacy `qpsolver solve` output.
+It has its own record requirements and exit codes.

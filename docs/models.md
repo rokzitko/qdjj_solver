@@ -219,6 +219,14 @@ Let `L` be the number of reservoirs and `M=impurity.orbitals`.
 Eta coordinates require two identical mirrored baths, a half-filled Anderson
 impurity, equal real spin-independent tunnel contacts, and only the pure $W_S$
 direct contact defined above, together with `bath_reference="isolated"`.
+For `eta_basis=True` use `Impurity.anderson(..., detuning=0.)`. The constructor
+checks `impurity.metadata["kind"] == "anderson"` and an explicit zero
+`detuning` in that metadata. Algebraically equivalent terms alone do not
+identify the model. In a multi-orbital JSON input these declarations belong in
+`model.impurity.metadata`; use them only when the terms implement that impurity.
+Both baths must have the same gap and exactly equal, identically ordered `xi`
+and `weights`. The contact symmetry tests allow absolute roundoff of $10^{-14}$;
+`compress_pairs=True` requires the direct contact to vanish exactly.
 See [coordinates and compression](bath_representations.md#coordinates-compression-and-chains)
 for representation choices and [input files](interfaces.md#input-files-and-terminal-commands)
 for the JSON equivalents.
@@ -264,11 +272,17 @@ $c$ and a projector $P$ onto its vacuum, $Pc c^\dagger P=P$, whereas
 $(PcP)(Pc^\dagger P)=0$. This matters for composite observables at cutoff boundaries.
 
 `Hamiltonian` checks mode ranges, parity, Hermiticity, and requested symmetries.
-These symmetry checks also apply to small coefficients. If small coefficients
-are discarded when constructing a model, their summed magnitudes are recorded
-in `metadata["coefficient_cleanup_bound"]` as an upper bound on the operator-norm
-change. Conversion to a matrix product operator (MPO) preserves all remaining
-coefficients.
+The symmetry checks apply to every surviving term. In `make_model` and
+`reference_model`, `coefficient_tolerance` sets an absolute energy scale:
+`FermionOperator.cleaned` zeros the real and imaginary parts **separately**
+when their absolute values are strictly below the tolerance. For example, at
+tolerance one, $0.8+0.8i$ vanishes and $1+0.8i$ becomes 1. Zero disables this
+cleanup. The sum of the magnitudes of the coefficient **changes** is recorded in
+`metadata["coefficient_cleanup_bound"]`; it bounds the operator-norm change
+from this step. Model observables keep their own scales and are exempt from
+this Hamiltonian cleanup. Direct `Hamiltonian` construction also leaves the
+coefficients as supplied. Conversion to a matrix product operator (MPO)
+preserves all remaining coefficients.
 
 ## Sectors and canonical coordinates
 
@@ -322,6 +336,21 @@ its `observables` dictionary to add operators or replace these definitions.
 
 The names, definitions, availability and units are listed in the
 [observable reference](reference/observables.md).
+
+Choose distinct names for custom observables. In particular:
+
+- `Impurity` fills missing `impurity_charge`, `impurity_spin_z` and
+  `double_occupancy_0`, `double_occupancy_1`, ... entries. Supplying your own
+  `impurity_charge` also changes the `charge` probe without an orbital index.
+  `make_model` writes `phase_derivative` whenever any phase velocity is nonzero,
+  replacing an impurity observable of that name.
+- Static probe names take precedence over a same-named custom observable.
+  For instance, `h.probe("charge")` selects `h.observables["impurity_charge"]`;
+  use `h.observables["charge"]` explicitly for a custom operator called `charge`.
+  Without `orbital`, a periodic probe looks up the sampled observable after
+  resolving the `current`, `charge` and `spin_z` aliases. A collision such as
+  `spin_plus` can therefore select different operators in static and driven
+  calculations. Avoid all names in `qdjj_solver.PROBES` for custom quantities.
 
 The `geometry="single"` reference model has the three impurity observables and
 no interlead/phase derivative. General models can supply additional impurity

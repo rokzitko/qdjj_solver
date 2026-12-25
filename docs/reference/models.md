@@ -60,7 +60,7 @@ Default: `'isolated'`. 'isolated' BCS reservoirs or a 'coupled' quadratic enviro
 
 ### `coefficient_tolerance`
 
-Default: `1e-14`. Nonnegative finite absolute threshold for numerical coefficient truncation, in energy units.
+Default: `1e-14`. Nonnegative finite energy threshold. Real and imaginary parts of Hamiltonian coefficients are zeroed separately for absolute values strictly below it. Zero disables cleanup.
 
 ## General impurity model
 
@@ -92,7 +92,7 @@ Default: `None`. L finite derivatives of lead phase with respect to the chosen p
 
 ### `eta_basis`
 
-Default: `False`. Request verified eta coordinates; restricted to a matched symmetric single-dot junction.
+Default: `False`. Request verified eta coordinates for a matched symmetric single-dot junction with isolated reservoirs. Requires Anderson impurity metadata with zero detuning; see [make_model](../models.md#make_model).
 
 ### `compress_pairs`
 
@@ -104,7 +104,7 @@ Default: `'isolated'`. 'isolated' or 'coupled'. Coupled coordinates require spin
 
 ### `coefficient_tolerance`
 
-Default: `1e-14`. Nonnegative finite threshold for numerical coefficient truncation, in energy units.
+Default: `1e-14`. Nonnegative finite energy threshold. Real and imaginary parts of Hamiltonian coefficients are zeroed separately for absolute values strictly below it. Observables are exempt.
 
 ### `direct_derivatives`
 
@@ -392,7 +392,7 @@ Default: `64`. Integer number of equally spaced samples per period, at least thr
 
 ### `coefficient_tolerance`
 
-Default: `1e-14`. Nonnegative coefficient cleanup scale applied to harmonics.
+Default: `1e-14`. Absolute threshold applied separately to real and imaginary parts of Hamiltonian and sampled observable harmonics. Independent of cleanup in the model builder.
 
 ### `sampling_tolerance`
 
@@ -428,11 +428,11 @@ Default: `None`. Static Hamiltonian whose eigenstates define the tracked-state l
 
 ### `assume_fixed_coordinates`
 
-Default: `False`. Explicitly assume fixed coordinates for a model without coordinate metadata. Valid use requires a time-independent canonical basis.
+Default: `False`. Bypass the coordinate fingerprint check, even for models with coordinate metadata. Mode labels must still agree. Use only for a known time-independent canonical basis.
 
 ### `coefficient_tolerance`
 
-Default: `1e-14`. Nonnegative coefficient cleanup scale applied to harmonics.
+Default: `1e-14`. Absolute threshold applied separately to real and imaginary parts of Hamiltonian and sampled observable harmonics. Independent of cleanup in the model builder.
 
 ### `sampling_tolerance`
 

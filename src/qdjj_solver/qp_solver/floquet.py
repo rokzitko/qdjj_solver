@@ -47,7 +47,8 @@ class FloquetOptions:
     """Number of lowest static states tracked through the drive; they label the dressed states."""
     basis_states: int = 32
     """Size K of the static eigenbasis for ``basis="eigen"``; choose K at a gap of the static spectrum,
-    retaining complete degenerate multiplets."""
+    retaining complete degenerate multiplets. Must be at least ``states``. Supply K+1 static
+    eigenpairs to check the gap unless K reaches the full sector dimension."""
     selection: str = "tracked"
     """``"tracked"`` follows the tracked static states. ``"all"`` keeps distinct Floquet states found by the
     solver; shift-invert requires explicit ``targets`` and finds only nearby states."""
@@ -56,14 +57,16 @@ class FloquetOptions:
     ``"centroid"`` is the replica whose harmonic centroid lies in [-1/2, 1/2); ``"auto"`` uses ``"label"``
     for ``selection="tracked"`` and ``"centroid"`` for ``selection="all"``."""
     method: str = "auto"
-    """Sambe eigensolver: ``"dense"``, ``"shift-invert"`` or ``"auto"`` (dense up to ``dense_dimension``)."""
+    """Sambe eigensolver: ``"dense"``, ``"shift-invert"`` or ``"auto"`` (dense up to ``dense_dimension``).
+    Shift-invert falls back to dense below dimension ``max(8, 2*eigenpairs_per_target + 2)``."""
     dense_dimension: int = 2000
-    """Largest dimension diagonalized densely: the Sambe matrix for ``method="auto"``, the static solution
-    and the propagator."""
+    """Dense selection threshold for automatic Sambe and static solves; hard upper limit on the
+    propagator dimension. Explicit dense Sambe solves still check dimension and memory budgets."""
     targets: tuple[float, ...] | None = None
-    """Explicit shift-invert target quasienergies; by default the static energies of the tracked states."""
+    """Explicit shift-invert target quasienergies, used once without offsets. The default uses the
+    tracked static energies plus ``target_shift`` and permits adaptive doubling."""
     eigenpairs_per_target: int = 8
-    """Initial number of shift-invert eigenpairs per target; doubled for a target until its tracked state is
+    """Initial number of shift-invert eigenpairs per target; doubled for a default target until its tracked state is
     assigned a distinct Floquet state with at least ``tracking_threshold`` weight."""
     max_eigenpairs_per_target: int = 64
     """Upper limit on ``eigenpairs_per_target`` during successive doubling."""
@@ -74,19 +77,19 @@ class FloquetOptions:
     """Minimum time-averaged weight of a tracked static state in its assigned Floquet
     state."""
     steps: int = 256
-    """Number of time steps per period of the one-period propagator; doubled for the reported result when
-    ``step_check=True``."""
+    """Initial time steps per period for the propagator. Must exceed ``2*floquet_cutoff + 1``;
+    doubled for the reported result when ``step_check=True``."""
     step_check: bool = True
     """Repeat the propagation with twice as many steps and estimate the time-step error from the change of
     the quasienergies; the finer result is reported."""
     step_tolerance: float | None = None
-    """If set, raise an error when the estimated propagator step error exceeds it, in energy units; requires
-    ``step_check=True``."""
+    """If set, raise an error when any propagator step error estimate exceeds it, in energy units,
+    before state selection. Requires ``step_check=True``."""
     zone_center: float = 0.
     """Centre c of the zone [c - omega/2, c + omega/2) of the ``folded`` quasienergies."""
     drop_scalar_harmonics: bool = False
-    """Remove the c-number parts of the harmonics H_k with k != 0; the quasienergies are unchanged, but the
-    harmonic weights of the modes are redistributed."""
+    """Remove scalar parts of nonzero harmonics. This redistributes mode weights and leaves
+    quasienergies unchanged in the infinite harmonic space; check finite-cutoff convergence."""
     tolerance: float = 1e-11
     """Eigensolver tolerance of the static solution and of the shift-invert iterations."""
     residual_tolerance: float = 2e-9
@@ -94,12 +97,14 @@ class FloquetOptions:
     maxiter: int = 10000
     """Maximum number of iterations of the static and shift-invert eigensolvers."""
     max_dimension: int = 5_000_000
-    """Largest allowed Fock-basis and Sambe dimension."""
+    """Largest Fock-basis dimension. ``solve_floquet`` also applies it to the Sambe dimension;
+    the dressed-spectrum Lanczos path checks the Lanczos storage separately."""
     max_nnz: int = 100_000_000
-    """Largest number of stored sparse-matrix entries."""
+    """Entry limit for each projected Fock-space Hamiltonian harmonic and for static QP assembly.
+    The assembled Sambe matrix can have more entries."""
     max_memory_gib: float = 24.
-    """Limit on the estimated storage of dense Sambe matrices, sparse LU factors, propagators and probe images,
-    in GiB."""
+    """Storage budget in GiB for individual estimates, including dense Sambe diagonalization, sparse
+    LU factors and probe images. Controls caching of propagator steps. Peak usage can be larger."""
     threads: int = 1
     """Maximum number of threads used by the numerical libraries."""
     seed: int = 1729
@@ -182,16 +187,18 @@ class FloquetStates:
     labels: np.ndarray
     """Index of the static state assigned to each Floquet state, shape (n,)."""
     residuals: np.ndarray
-    """Residual bound, shape (n,): the Sambe window residual combined with the leakage into the omitted
-    harmonics, or the eigendecomposition residual of U(T) or of the rotating-wave matrix."""
+    """Shape (n,). Sambe: window residual combined with harmonic leakage, in energy units.
+    Propagator: dimensionless diagonalization residual of the numerical U(T); check time steps
+    separately. Rotating-wave model: residual of the restricted matrix in energy units."""
     basis: FockBasis
     """The QP ``FockBasis`` of the sector."""
     static: Eigenstates
-    """Static ``Eigenstates`` of the reference Hamiltonian ``periodic.reference``."""
+    """QP eigenstates used for tracking and projection. Computed from ``periodic.reference``
+    unless supplied explicitly."""
     periodic: PeriodicHamiltonian
     """The ``PeriodicHamiltonian`` that was solved."""
     fock_residuals: np.ndarray | None = None
-    """Fock-space residuals of static-basis results, shape (n,); ``None`` otherwise."""
+    """Fock-space residuals of static-basis Sambe results, shape (n,); ``None`` otherwise."""
     effective_matrix: np.ndarray | None = None
     """Rotating-wave matrix of ``rwa_model`` results; ``None`` otherwise."""
     timings: dict = field(default_factory=dict)
@@ -524,6 +531,12 @@ def solve_floquet(periodic, cutoff=None, sector=DEFAULT_SECTOR, options=None, st
     omitted harmonics; since the infinite Sambe operator is self-adjoint, an
     exact quasienergy lies within that distance. ``basis='eigen'`` also reports
     ``fock_residuals``, the same bound in the full Fock space of the QP cutoff.
+
+    Optional ``static`` supplies QP eigenstates in the same coordinates and
+    Fock basis. Verify the intended reference Hamiltonian independently. Supply
+    ``states`` eigenpairs for the Fock representation or ``basis_states + 1``
+    for the eigenbasis, capped at the sector dimension. The extra level checks
+    for a split static multiplet. The propagator uses the same rules.
     """
     options = _options(options)
     problem = _prepare(periodic, cutoff, sector, options, static, options.basis, _needed(options))

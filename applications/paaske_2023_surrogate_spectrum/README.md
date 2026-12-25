@@ -133,6 +133,13 @@ data's MIT notice is in `reference/LICENSE-bath-data.txt`. The optional extracto
 requires PyMuPDF and network access; the stored data suffice for calculations
 and numerical checks.
 
+`python -B -m applications.paaske_2023_surrogate_spectrum.extract_reference --inspect`
+prints the figure geometry, text, drawing paths and source checksum, then
+exits before downloading the bath files or writing the reference data.
+For a fresh extraction, replace `--inspect` with
+`--output applications/paaske_2023_surrogate_spectrum/runs/reference`.
+The default destination is the reviewed `reference/` directory.
+
 From the main source directory:
 
 ```sh

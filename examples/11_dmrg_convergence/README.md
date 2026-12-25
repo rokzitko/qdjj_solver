@@ -32,8 +32,23 @@ python -B examples/11_dmrg_convergence/run.py --profile full --output runs/dmrg-
 ```
 
 The quick profile uses bond dimensions 2, 4, 16, 32; the full profile adds 8 and 64 and requires two
-stable refinement steps. The script resolves its inputs independently of the
-working directory. Each completed step is archived immediately.
+stable refinement steps. These are consecutive comparisons ending at the last
+bond limit. A failed comparison resets the count; see the [refinement
+criteria](../../docs/dmrg.md#use-the-existing-refinement-helper).
+The script resolves its inputs independently of the working directory. Each
+completed step is archived immediately. Without `--output`, results go to
+`runs/examples/11_dmrg_convergence/<profile>/` under the repository root.
+
+To replot `history.json` from the first command without running the solver:
+
+```sh
+python -B examples/11_dmrg_convergence/run.py --plot-only --output runs/dmrg-ladder \
+    --figure runs/dmrg-ladder/check.png
+```
+
+In this mode `--output` identifies the existing run directory. `--figure`
+selects the destination (default `convergence.png` there) and is used only
+with `--plot-only`. Its parent directory must exist.
 
 ## Expected results
 
@@ -61,6 +76,9 @@ The smallest bond-dimension limit deliberately returns an unconverged
 state. Its larger residual and ED discrepancy distinguish it from the final
 state. A small change in energy is not itself a residual check. After each refinement step, the callback function
 records the achieved bond dimensions, charge, overlap error and convergence flags.
+The energies in `history.json` use the same zero as ED. The [per-sweep
+energies](../../docs/numerics.md#excited-states-and-search-shift) in the
+checkpoint use TeNPy's shifted search Hamiltonian.
 
 ## Try next
 

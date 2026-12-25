@@ -15,16 +15,22 @@ python -B examples/handbook/scan.py --output runs/handbook/scan
 python -B examples/handbook/scan.py --output runs/handbook/scan --plot-only
 ```
 
-The first command evaluates nine phases between zero and pi, saving both sector
-records and a scan table. The second redraws the figure directly from the saved records.
-The [script](../examples/handbook/scan.py) accepts `--points` for a denser grid
-and `--input` for a **zero-field, two-lead QP reference junction**. It requires
+The first command evaluates nine phases from zero through $\pi$, saving both sector
+records, `scan.json` and `scan.png`. The [script](../examples/handbook/scan.py)
+accepts `--points` (at least two) and `--input` for a **zero-field, two-lead
+QP reference junction**. It requires
 `field=0` and `rho_ws=0` so that the two doublet projections are degenerate.
 It uses the input's bath, cutoff (default two) and solver options, replacing
 `phi` and `sector` with the scan coordinate and the two sectors below. The
 table stores energies and phase derivatives in the input energy units; plotting
-divides both by the gap. For a split doublet, compare both spin projections
-as in [the static calculation](static_calculations.md).
+divides both by the gap. For a split doublet, [compare both spin
+projections](static_calculations.md#read-the-energies-before-plotting).
+
+Use a fresh `--output` directory for each scan (default `results/handbook-scan`).
+Rerunning starts at index zero and can leave old files beyond a shorter grid.
+`--plot-only` reads just `scan.json` there, using its saved input and grid.
+After interruption check the row count and final phase: a partial table
+containing only successful rows can still produce a plot.
 
 The loop below is extracted from that script. `config`, `output` and `points`
 are its explicit arguments, and `records` starts as an empty list.

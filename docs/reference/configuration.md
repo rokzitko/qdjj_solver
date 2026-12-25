@@ -10,7 +10,7 @@ for solver settings, and [results](results.md) for the structure of result objec
 
 Implementation: `src/qdjj_solver/common/io.py: validate_config; src/qdjj_solver/cli.py`.
 
-The unified CLI reads one JSON object. Unknown keys are rejected, with their location included in the error message. Version 1 describes static calculations and static spectra into the continuum; use Python to construct periodic Hamiltonians and calculate their spectra.
+The unified CLI reads one JSON object. `validate_config` checks the envelope, including top-level keys and section types. The command checks nested keywords when constructing the selected model, sector and solver. Unused sections still have to be objects. See [reproducing CLI defaults in Python](../interfaces.md#reproduce-a-command-line-input-in-python). Version 1 describes static calculations and static spectra into the continuum; use Python for periodic Hamiltonians.
 
 ### `format_version`
 
@@ -48,7 +48,7 @@ Optional continuum-spectrum block, read only by the spectrum command; see 'Conti
 
 Implementation: `src/qdjj_solver/common/io.py: model_from_config`.
 
-model.kind='reference'. Remaining model keys are reference_model keywords except bath, which is supplied by the top-level bath object. The unified CLI sets compress=false when omitted; the legacy QP interface and Python constructor default to true.
+model.kind='reference'. Remaining model keys are reference_model keywords except bath, which is supplied by the top-level bath object. When compress is omitted the unified CLI uses false; the legacy QP interface, reference_model and model_from_config default to true. Use `model_from_config(config, default_compress=False)` to match the unified CLI.
 
 ### `kind`
 
@@ -100,7 +100,7 @@ The spectrum command averages a twisted-bath family (twisted_transitions or twis
 
 ### `probe`
 
-Required probe name, for example 'charge' or 'current'; see the probe reference.
+Required built-in probe or model observable name, for example 'charge' or 'current'; see the [probe reference](observables.md#probes).
 
 ### `orbital`
 
@@ -108,11 +108,11 @@ Impurity orbital of an electron probe, or null for the default.
 
 ### `initial_sector`
 
-Sector object of the initial state; defaults to the top-level sector.
+Sector object of the initial state; defaults to the top-level sector. An explicit object replaces it entirely; missing labels use Sector defaults.
 
 ### `final_sector`
 
-Sector object of the final states; null or omitted means the initial sector.
+Sector object of the final states; null or omitted means the initial sector. An explicit object uses Sector defaults for missing labels.
 
 ### `final_cutoff`
 
@@ -136,11 +136,11 @@ Number of equally spaced twists (k+1/2)/N, default 16. An even number enables th
 
 ### `threshold`
 
-Flow only: poles below this frequency are bound. Null disables classification. The default 'auto' uses the lowest complex energy compatible with final parity and spin after removing one QP, plus the minimum gap minus the initial energy. Check additional selection rules.
+Flow only: a level is bound if its energy relative to the initial multiplet mean is strictly below the threshold minus the degeneracy tolerance (1e-8). Null puts every pole in the continuum selection. The default 'auto' uses the lowest complex energy compatible with final parity and spin after removing one QP, plus the minimum gap minus the initial energy. Check additional selection rules.
 
 ### `grid`
 
-Required object with start, stop and points (at least 2): the output frequencies, also the histogram bin edges.
+Required object with finite start, stop greater than start, and integer points (at least 2). Both endpoints are included. For flow the grid also defines points minus one histogram bins.
 
 ### `eta`
 
@@ -194,7 +194,7 @@ Optional L phase derivatives for the phase_derivative observable.
 
 ### `eta_basis`
 
-Optional boolean; only a verified matched single-dot symmetry permits true.
+Optional boolean; true requires [matched single-dot symmetry](../models.md#make_model) and impurity.metadata with kind='anderson' and detuning=0.
 
 ### `compress_pairs`
 
@@ -206,7 +206,7 @@ Optional boolean dark-mode restriction; requires eligible eta coordinates.
 
 ### `coefficient_tolerance`
 
-Nonnegative finite coefficient cleanup scale.
+Nonnegative finite absolute energy threshold applied separately to the real and imaginary parts of Hamiltonian coefficients.
 
 ### `direct_derivatives`
 

@@ -17,8 +17,10 @@ python -B examples/handbook/custom.py --output runs/custom-python.json
 qdjj-solver solve examples/handbook/custom.json --output runs/custom-cli.json --save-states
 ```
 
-The Python script constructs the operator explicitly, compares it with the JSON
-construction, and compares the two sets of calculated energies. The relevant excerpt is:
+The Python script saves the explicit model's result (default `results/custom.json`)
+before comparing its operator and energies with those from the adjacent `custom.json`.
+It fixes the sector and cutoff for both solves and reads `solver` for the
+second solve. The relevant excerpt is:
 
 <!-- BEGIN generated: custom-example (tools/gen_docs.py) -->
 <!-- docs-test: skip -->
@@ -53,8 +55,8 @@ For `M` impurity orbitals and `L` reservoirs:
 Unequal lead couplings are specified through the corresponding tunnelling
 matrices, using each bath's normal density convention. Off-diagonal spin entries
 can break spin-projection conservation, requiring `Sector(parity, None)`.
-Request eta or compression reductions only when their stated symmetry conditions
-are satisfied. Check those conditions explicitly for a multiorbital device.
+Explicit [eta coordinates and paired-mode compression](models.md#make_model)
+require a single Anderson orbital. Keep both options false for a multiorbital impurity.
 
 ## Build operators before projecting them
 
@@ -97,9 +99,38 @@ fermionic problem. Declare all modes, identify the first `nimp` as impurity mode
 and retain the desired additive constant. The constructor checks Hermiticity
 and parity conservation; the solver checks compatibility with the requested sector.
 
-For later coordinate-sensitive operations, supply consistent coordinate metadata
-or retain the model constructors' declarations. Verify that the bases describe
-the same physical modes as well as having compatible dimensions.
+For a parameter scan, distinguish two identifiers. `h.fingerprint()` includes
+coefficients, observables and all metadata. With a `coordinates` declaration,
+`h.coordinate_fingerprint()` uses only that declaration, `nimp`, `spins` and
+`eta_labels`. Without it the full fingerprint is used, so even changing a note
+can prevent continuation. The declaration must identify the actual canonical
+operators, including their ordering, phases and any change of basis.
+
+For example, the following model uses the two physical dot modes directly.
+The identity electron map also enables `physical_operator` and orbital probes:
+
+```python
+from qdjj_solver import Hamiltonian, annihilate, number
+
+def dot(level):
+    electrons = [annihilate(i).to_records() for i in range(2)]
+    coordinates = dict(labels=["dot up", "dot down"], restriction="none",
+                       electron_annihilators=electrons)
+    return Hamiltonian(level*(number(0) + number(1)), 2, (1, -1),
+                       metadata={"coordinates": coordinates})
+
+a, b = dot(.2), dot(.3)
+assert a.fingerprint() != b.fingerprint()
+assert a.coordinate_fingerprint() == b.coordinate_fingerprint()
+assert a.probe("d_up").to_records() == annihilate(0).to_records()
+```
+
+Labels alone can declare fixed coordinates for overlaps and continuation.
+Transforming physical operators requires `restriction="none"` and one
+annihilator record per physical electron mode, each expressed in the canonical
+modes. The solver trusts this map. Retain the constructor's declaration for
+Bogoliubov modes; copying labels across different transformations can make
+incompatible states appear compatible.
 
 The [constructor reference](reference/models.md) gives every keyword, and the
 [configuration reference](reference/configuration.md) specifies complex arrays,

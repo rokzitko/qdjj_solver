@@ -39,6 +39,14 @@ Use `--manual user` or `--manual physics` to build one document. Build logs are 
 `build/manual-logs/`; renderer intermediates are in `build/user-manual/` and
 `docs/manual/build/` respectively.
 
+`--output-dir DIR` changes the destination of the PDFs and manifest; logs and
+intermediate files stay in the locations above. For release builds give
+`--manual all --release-tag v<version> --source-ref <full-commit> --source-archive <sdist>`.
+The tag must match the source, imported and installed versions. A Git checkout
+must be clean. The script records the supplied source revision and hashes the
+named archive. It builds from the current source tree; run it in the unpacked
+release source and supply the matching archive and commit.
+
 System requirements are XeLaTeX, pdfLaTeX, latexmk, biber, the Sphinx/physics
 manual's TeX packages, TeX Gyre and DejaVu fonts, and `rsvg-convert` for vector
 SVG figures. On Debian/Ubuntu, the CI environment installs the following packages
@@ -65,8 +73,11 @@ make -C build/user-manual all-pdf LATEXMKOPTS='-interaction=nonstopmode -halt-on
 python tools/check_manual.py --build-dir build/user-manual --basename qdjj-user-reference --title "User's Guide and Reference Manual"
 ```
 
-Use the build script when preparing files for publication. It also checks the required
-content and records the build environment. Neither manual has a page ceiling.
+For direct builds `QDJJ_DOCS_REF` selects the revision in handbook source
+links (default Git HEAD, falling back to the version tag). `QDJJ_DOCS_LABEL`
+sets the edition text in both manuals. The publication script sets both
+variables itself, checks the required content and records the build
+environment. Neither manual has a page ceiling.
 
 ## Maintain one source for each fact
 
