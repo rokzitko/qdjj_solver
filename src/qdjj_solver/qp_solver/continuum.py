@@ -13,13 +13,14 @@ apply the same construction to driven junctions.
 from __future__ import annotations
 
 from dataclasses import asdict, replace
+from numbers import Real
 from time import perf_counter
 
 import numpy as np
 from scipy.linalg import eigh_tridiagonal
 from threadpoolctl import threadpool_limits
 
-from ..common.algebra import FermionOperator
+from ..common.algebra import FermionOperator, is_integer
 from ..common.baths import twist_points, twisted_grid
 from ..common.floquet import PeriodicHamiltonian, quasienergy_distance
 from ..common.models import reference_model
@@ -30,12 +31,18 @@ from .solver import ProjectedOperator, SolverOptions, preflight, same_basis, sol
 
 
 def _twists(twists):
-    if isinstance(twists, (int, np.integer)) and not isinstance(twists, (bool, np.bool_)):
+    if is_integer(twists):
         return twist_points(int(twists))
     values = np.asarray(twists, float)
     if values.ndim != 1 or len(values) == 0:
         raise ValueError("twists must be a positive integer or a sequence of twists")
     return values
+
+
+def _nonnegative_integer(value, name):
+    if not is_integer(value) or value < 0:
+        raise ValueError(f"{name} must be a nonnegative integer")
+    return int(value)
 
 
 def _options(options):
@@ -77,11 +84,16 @@ def _labels(h):
     return h.nimp, tuple(h.spins), None if h.eta_labels is None else tuple(h.eta_labels)
 
 
+def _derivative_samples(factory, twist, step):
+    """Require three distinct interior twists before evaluating the model family."""
+    if not isinstance(step, Real) or not 0 < twist - step < twist < twist + step < 1:
+        raise ValueError("derivative_step must be positive and give distinct twists strictly inside (0, 1)")
+    return factory(twist), factory(twist + step), factory(twist - step)
+
+
 def _derivative(factory, twist, step):
     """H(z) and the central difference dH/dz of a model family with fixed mode labels."""
-    if not 0 < twist - step and twist + step < 1:
-        raise ValueError("twists must lie at least derivative_step inside (0, 1)")
-    h, plus, minus = factory(twist), factory(twist + step), factory(twist - step)
+    h, plus, minus = _derivative_samples(factory, twist, step)
     if _labels(plus) != _labels(h) or _labels(minus) != _labels(h):
         raise ValueError("the model family changes its mode labels with the twist; keep the number of levels fixed")
     derivative = ((plus.operator - minus.operator)*(1/(2*step))).cleaned(0.)
@@ -255,8 +267,12 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
     or None if no such level was found.
     """
     options = _options(options)
+    initial_state = _nonnegative_integer(initial_state, "initial_state")
+    dense_dimension = _nonnegative_integer(dense_dimension, "dense_dimension")
     final_sector = initial_sector if final_sector is None else final_sector
     automatic = final_cutoff is None
+    if automatic:
+        cutoff = _nonnegative_integer(cutoff, "cutoff")
     if not np.isfinite(omega_max) or omega_max <= 0:
         raise ValueError("omega_max must be positive and finite")
     values = _twists(twists)
@@ -383,8 +399,13 @@ def twisted_resolvent(factory, probe, *, initial_sector, omega_max, twists=16, f
     ``16*D*min(max_steps, D)`` bytes for the Lanczos basis.
     """
     options = _options(options)
+    initial_state = _nonnegative_integer(initial_state, "initial_state")
+    if not is_integer(max_steps) or max_steps < 1:
+        raise ValueError("max_steps must be a positive integer")
     final_sector = initial_sector if final_sector is None else final_sector
     automatic = final_cutoff is None
+    if automatic:
+        cutoff = _nonnegative_integer(cutoff, "cutoff")
     if not np.isfinite(omega_max) or omega_max <= 0:
         raise ValueError("omega_max must be positive and finite")
     values = _twists(twists)
@@ -400,7 +421,7 @@ def twisted_resolvent(factory, probe, *, initial_sector, omega_max, twists=16, f
         final_cutoff = min(cutoff + 1, h.bath_modes) if automatic else final_cutoff
         ini, members = _group_solve(h, cutoff, initial_sector, initial_state, options, degeneracy_tolerance)
         basis = FockBasis(h.nimp, h.spins, final_cutoff, final_sector, h.eta_labels, options.max_dimension)
-        steps = min(max_steps, basis.dimension)
+        steps = min(int(max_steps), basis.dimension)
         itemsize = 16
         if steps*basis.dimension*itemsize > options.max_memory_gib*1024**3:
             raise MemoryError("the Lanczos basis exceeds max_memory_gib; reduce max_steps or the final sector")
@@ -450,9 +471,7 @@ def reference_factory(pairs, *, scale=None, window=None, tail_nodes=4, delta=1.,
 
 def _periodic_derivative(factory, twist, step):
     """P(z) and the central differences dH_k/dz of a periodic family with fixed mode labels."""
-    if not 0 < twist - step and twist + step < 1:
-        raise ValueError("twists must lie at least derivative_step inside (0, 1)")
-    periodic, plus, minus = factory(twist), factory(twist + step), factory(twist - step)
+    periodic, plus, minus = _derivative_samples(factory, twist, step)
     if not all(isinstance(p, PeriodicHamiltonian) for p in (periodic, plus, minus)):
         raise ValueError("the factory must return PeriodicHamiltonians")
     labels = (periodic.nimp, periodic.spins, periodic.eta_labels, periodic.omega)
@@ -530,8 +549,7 @@ def _bound_vectors(periodic, cutoff, sector, bound_states, static_options, toler
         result, keep, _ = _window_solve(reference, cutoff, sector, edge - tolerance, static_options, tolerance,
                                         dense_dimension)
         return np.asarray(result.vectors[:, :keep], complex), edge
-    if not isinstance(bound_states, (int, np.integer)) or isinstance(bound_states, (bool, np.bool_)) \
-            or bound_states < 0:
+    if not is_integer(bound_states) or bound_states < 0:
         raise ValueError("bound_states must be 'auto', a nonnegative integer or None")
     if bound_states == 0:
         return np.zeros((0, 0), complex), np.nan
@@ -620,6 +638,7 @@ def twisted_floquet_transitions(factory, probe, *, ket_sector, omega_max, bra_se
     from .floquet import _options as floquet_options
     from .floquet import _static_options
     options = floquet_options(options)
+    ket_label = _nonnegative_integer(ket_label, "ket_label")
     bra_sector = ket_sector if bra_sector is None else bra_sector
     if not np.isfinite(omega_max) or not np.isfinite(omega_min) or omega_max <= omega_min:
         raise ValueError("omega_min and omega_max must be finite with omega_min < omega_max")
@@ -724,8 +743,11 @@ def twisted_dressed_spectrum(factory, label=0, *, sector, window, cutoff=None, t
     from .floquet import _options as floquet_options
     from .floquet import _prepare, _sambe, _static_options
     options = floquet_options(options)
+    label = _nonnegative_integer(label, "label")
     if method not in ("states", "lanczos"):
         raise ValueError("method must be 'states' or 'lanczos'")
+    if method == "lanczos" and (not is_integer(max_steps) or max_steps < 1):
+        raise ValueError("max_steps must be a positive integer")
     lo, hi = (float(v) for v in window)
     if not np.isfinite(lo) or not np.isfinite(hi) or lo >= hi:
         raise ValueError("window must be a finite interval (lo, hi) with lo < hi")
@@ -748,6 +770,8 @@ def twisted_dressed_spectrum(factory, label=0, *, sector, window, cutoff=None, t
             problem = _prepare(periodic, qp_cutoff, sector, replace(tracked, basis="fock"), None, "fock",
                                tracked.states)
             static = problem.static
+        if label >= len(static.energies):
+            raise ValueError(f"static state label {label} is not tracked")
         groups = degenerate_groups(static.energies, tolerance=degeneracy_tolerance)
         members = np.flatnonzero(groups == groups[label])
         if members[-1] >= len(static.energies) - 1 and len(static.energies) < static.basis.dimension:
@@ -787,7 +811,7 @@ def twisted_dressed_spectrum(factory, label=0, *, sector, window, cutoff=None, t
         else:
             harmonics = options.floquet_cutoff
             dimension = (2*harmonics + 1)*problem.basis.dimension
-            steps = min(max_steps, dimension)
+            steps = min(int(max_steps), dimension)
             if 16*steps*dimension > options.max_memory_gib*1024**3:
                 raise MemoryError("the Lanczos basis exceeds max_memory_gib; reduce max_steps or the Floquet cutoff")
             q = _sambe(problem.blocks, harmonics, periodic.omega, problem.basis.dimension)

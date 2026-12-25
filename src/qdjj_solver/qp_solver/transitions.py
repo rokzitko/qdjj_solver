@@ -14,7 +14,7 @@ from threadpoolctl import threadpool_limits
 
 from ..common.algebra import FermionOperator, is_integer
 from ..common.problem import check_transition
-from ..common.spectra import FloquetTransitions
+from ..common.spectra import FloquetTransitions, _integer_indices
 from .solver import ProjectedOperator, same_basis
 
 
@@ -53,11 +53,10 @@ def _check_pair(bra, ket):
 def _indices(selection, count, name):
     if selection is None:
         return np.arange(count)
-    indices = np.atleast_1d(np.asarray(selection, dtype=int))
-    if indices.ndim != 1 or len(indices) == 0 or np.any(indices < 0) or np.any(indices >= count) \
-            or len(set(indices.tolist())) != len(indices):
+    indices = _integer_indices(selection, name)
+    if min(indices) < 0 or max(indices) >= count or len(set(indices)) != len(indices):
         raise ValueError(f"{name} must list distinct state indices")
-    return indices
+    return np.asarray(indices, dtype=int)
 
 
 def floquet_matrix_elements(bra, probe, ket=None, *, orbital=None, ket_states=None, bra_states=None,

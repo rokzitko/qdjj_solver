@@ -15,7 +15,7 @@ from scipy.sparse.linalg import ArpackNoConvergence, LinearOperator, aslinearope
 from threadpoolctl import threadpool_limits
 
 from . import _core
-from ..common.algebra import FermionOperator
+from ..common.algebra import FermionOperator, is_integer
 from ..common.problem import Hamiltonian, check_transition
 from .basis import DEFAULT_SECTOR, FockBasis, dimension
 from .execution import ExecutionContext
@@ -60,6 +60,8 @@ class ProjectedOperator:
 
     def sparse_matrix(self, max_nnz=100_000_000):
         """The operator as a sparse CSR matrix with at most ``max_nnz`` stored entries."""
+        if not is_integer(max_nnz) or max_nnz < 0:
+            raise ValueError("max_nnz must be a nonnegative integer")
         data, indices, indptr = self.core.sparse(int(max_nnz))
         return csc_matrix((data, indices, indptr), shape=self.shape).tocsr()
 
@@ -135,8 +137,12 @@ class SolverOptions:
             raise ValueError("method must be auto, dense, sparse, matrix-free, schur, block or sparse-block")
         for name in ("eigenpairs", "maxiter", "ncv", "max_dimension", "max_nnz", "threads"):
             value = getattr(self, name)
-            if not isinstance(value, int) or value <= 0:
+            if not is_integer(value) or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
+            object.__setattr__(self, name, int(value))
+        if not is_integer(self.seed) or self.seed < 0:
+            raise ValueError("seed must be a nonnegative integer")
+        object.__setattr__(self, "seed", int(self.seed))
         for name in ("tolerance", "residual_tolerance", "max_memory_gib"):
             if not np.isfinite(getattr(self, name)) or getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be positive and finite")
@@ -407,7 +413,7 @@ def preflight(hamiltonian, cutoff=None, sector=DEFAULT_SECTOR, options=DEFAULT_O
     if dense_bytes > options.max_memory_gib*1024**3:
         raise MemoryError(f"dense diagonalization needs {dense_bytes/1024**3:.3g} GiB, more than "
                           f"max_memory_gib={options.max_memory_gib:g}; use method='sparse' or 'matrix-free'")
-    return dict(dimension=dim, cutoff=cutoff, eigenpairs=k, ncv=ncv, real=is_real,
+    return dict(dimension=dim, cutoff=int(cutoff), eigenpairs=k, ncv=ncv, real=is_real,
                 itemsize=itemsize, method=method, estimated_solver_bytes=estimate,
                 estimated_peak_bytes=estimate+dense_bytes)
 

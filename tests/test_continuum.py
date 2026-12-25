@@ -446,6 +446,31 @@ def test_flow_velocities_diagonalize_degenerate_groups():
         flow_velocities([0., 1.], np.zeros((3, 3)))
 
 
+@pytest.mark.parametrize("twist, step", [
+    (.005, .01), (.01, .01), (.99, .01), (.995, .01), (.5, .6), (.5, 0.), (.5, -.01),
+    (.5, np.nan), (.5, np.inf), (np.nan, .01), (.5, 1e-30),
+])
+@pytest.mark.parametrize("driver, sector", [(twisted_transitions, "initial_sector"),
+                                           (twisted_floquet_transitions, "ket_sector")])
+def test_invalid_central_difference_never_samples_factory(driver, sector, twist, step):
+    def factory(z):
+        pytest.fail(f"invalid central difference evaluated the model at {z}")
+    with pytest.raises(ValueError, match="derivative_step"):
+        driver(factory, "charge", omega_max=1., twists=[twist], derivative_step=step, **{sector: Sector()})
+
+
+@pytest.mark.parametrize("state", [-1, True, np.bool_(False), .5])
+def test_twist_drivers_require_nonnegative_integer_state_indices(state):
+    common = dict(twists=[.5], cutoff=1)
+    for driver in (twisted_transitions, twisted_resolvent):
+        with pytest.raises(ValueError, match="initial_state"):
+            driver(single_dot(), "charge", omega_max=1., initial_sector=Sector(), initial_state=state, **common)
+    with pytest.raises(ValueError, match="ket_label"):
+        twisted_floquet_transitions(driven_dot(), "charge", omega_max=1., ket_sector=Sector(), ket_label=state, **common)
+    with pytest.raises(ValueError, match="label"):
+        twisted_dressed_spectrum(driven_dot(), state, sector=Sector(), window=(-1., 1.), **common)
+
+
 def test_driver_errors():
     factory = single_dot(1)
     common = dict(initial_sector=Sector(1, 1), twists=[.5], cutoff=1)
@@ -464,6 +489,10 @@ def test_driver_errors():
         twisted_transitions(factory, "charge", omega_max=1., options=3, **common)
     with pytest.raises(ValueError, match="initial_state"):
         twisted_transitions(factory, "charge", omega_max=1., initial_state=10**6, **common)
+    with pytest.raises(ValueError, match="dense_dimension"):
+        twisted_transitions(factory, "charge", omega_max=1., dense_dimension=True, **common)
+    with pytest.raises(ValueError, match="max_steps"):
+        twisted_resolvent(factory, "charge", omega_max=1., max_steps=True, **common)
     with pytest.raises(ValueError, match="twists"):
         twisted_resolvent(factory, "charge", omega_max=1., initial_sector=Sector(1, 1), twists=[], cutoff=1)
 
@@ -550,6 +579,18 @@ def test_resonance_of_a_twisted_lorentzian():
     omega = np.linspace(center - .1, center + .1, 41)
     lorentzian = (width + .05)/np.pi/((omega - center)**2 + (width + .05)**2)
     assert_allclose(spectrum.broadened(omega, .05), lorentzian, rtol=2e-2)
+
+
+def test_twist_subsets_use_integer_array_indices():
+    spectrum = synthetic(2)
+    fractions = TwistedResolvent([.25, .75], None, [0, 1], [[0.], [1.]], [[], []], [1., 1.], [0., 0.])
+    for evaluate in (spectrum.resolvent, fractions.green):
+        for indices in ([], .9, [0, True], [[1]], 2, -3):
+            with pytest.raises(ValueError, match="twists"):
+                evaluate(0., .1, twists=indices)
+        assert_allclose(evaluate(0., .1, twists=np.int64(1)), evaluate(0., .1, twists=[1]), rtol=0, atol=0)
+        assert_allclose(evaluate(0., .1, twists=-1), evaluate(0., .1, twists=[1]), rtol=0, atol=0)
+    assert_allclose(fractions.green(0., .1, twists=[1]), 1/(-1 + .1j), rtol=1e-14)
 
 
 def test_bound_lines_records_and_estimator_errors():
@@ -778,6 +819,9 @@ def test_resolvent_options_elastic_projection_and_limits():
     assert_allclose(identity.spectrum(np.array([1.]), .1), 0.)
     short = twisted_resolvent(factory, "charge", omega_max=4., max_steps=3, **common)
     assert not short.metadata["converged"] and len(short.alphas[0]) == 3
+    with np.errstate(over="raise"):
+        narrow = twisted_resolvent(factory, "charge", omega_max=4., max_steps=np.int8(3), **common)
+    assert_allclose(narrow.alphas[0], short.alphas[0], rtol=0, atol=1e-12)
     lines = twisted_transitions(factory, "charge", omega_max=1e4, threshold=None, **common)
     assert_allclose(twisted_resolvent(factory, "charge", omega_max=4., **common).totals, lines.totals, rtol=1e-10)
     with pytest.raises(MemoryError, match="max_memory_gib"):
@@ -830,6 +874,11 @@ def test_periodic_family_errors():
                                  derivative_step=1e-3)
     with pytest.raises(ValueError, match="inside"):
         twisted_dressed_spectrum(driven_dot(1), 0, sector=Sector(1, 1), window=(-.1, .1), twists=[1e-7], cutoff=1)
+    with pytest.raises(ValueError, match="label"):
+        twisted_dressed_spectrum(driven_dot(1), 100, sector=Sector(), window=(-.1, .1), twists=[.5], cutoff=0)
+    with pytest.raises(ValueError, match="max_steps"):
+        twisted_dressed_spectrum(driven_dot(1), sector=Sector(), window=(-.1, .1), twists=[.5], cutoff=0,
+                                 method="lanczos", max_steps=False)
     with pytest.raises(MemoryError, match="max_memory_gib"):
         twisted_dressed_spectrum(driven_dot(1), 0, sector=Sector(1, 1), window=(-.1, .1), twists=[.5], cutoff=1,
                                  method="lanczos", options=dict(max_memory_gib=1e-9))

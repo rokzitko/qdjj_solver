@@ -10,6 +10,8 @@ from scipy.linalg import eigh_tridiagonal
 from scipy.optimize import least_squares
 from scipy.special import roots_legendre
 
+from .algebra import is_integer
+
 
 @dataclass(frozen=True)
 class DiscreteBath:
@@ -84,7 +86,7 @@ def cosh_grid(pairs: int, delta=1., bandwidth=100.) -> DiscreteBath:
     retain their actual quadrature weights to preserve the contact measure.
     The zeroth-moment error is recorded.
     """
-    if not isinstance(pairs, (int, np.integer)) or pairs < 1:
+    if not is_integer(pairs) or pairs < 1:
         raise ValueError("pairs must be a positive integer")
     if not np.isfinite(delta) or not np.isfinite(bandwidth) or delta <= 0 or bandwidth <= 0:
         raise ValueError("gap and half bandwidth must be positive and finite")
@@ -104,7 +106,7 @@ def twist_points(count: int, offset=.5) -> np.ndarray:
     The default midpoints avoid the endpoints and are symmetric under z -> 1-z.
     Each ``twisted_grid`` is itself mirror symmetric in normal-state energy.
     """
-    if not isinstance(count, (int, np.integer)) or isinstance(count, (bool, np.bool_)) or count < 1:
+    if not is_integer(count) or count < 1:
         raise ValueError("the number of twists must be a positive integer")
     if not np.isfinite(offset) or not 0 <= offset < 1:
         raise ValueError("the twist offset must lie in [0, 1)")
@@ -128,8 +130,7 @@ def twisted_grid(pairs: int, twist=.5, delta=1., bandwidth=100., scale=None, win
     Gauss--Legendre nodes per side in the ``cosh_grid`` mapping. ``measure_error``
     records the error in the total weight, including this tail quadrature.
     """
-    if (not isinstance(pairs, (int, np.integer)) or isinstance(pairs, (bool, np.bool_))
-            or pairs < 1):
+    if not is_integer(pairs) or pairs < 1:
         raise ValueError("pairs must be a positive integer")
     if not np.isreal(twist) or not np.isfinite(twist) or not 0 <= twist < 1:
         raise ValueError("the twist must lie in [0, 1)")
@@ -140,8 +141,7 @@ def twisted_grid(pairs: int, twist=.5, delta=1., bandwidth=100., scale=None, win
         raise ValueError("the scale must be positive and finite")
     if window is not None and (not np.isfinite(window) or not 0 < window < bandwidth):
         raise ValueError("the window must lie between zero and the half bandwidth")
-    if window is not None and (not isinstance(tail_nodes, (int, np.integer))
-                               or isinstance(tail_nodes, (bool, np.bool_)) or tail_nodes < 1):
+    if window is not None and (not is_integer(tail_nodes) or tail_nodes < 1):
         raise ValueError("tail_nodes must be a positive integer")
     twist, edge = float(twist), float(bandwidth if window is None else window)
     top = float(np.arcsinh(edge/scale))
@@ -260,8 +260,7 @@ def chain_expansion(levels: int, delta=1., bandwidth=100., *, wide_band=False) -
     (even L) or endpoint-Radau (odd L) quadrature, avoiding a Hankel moment solve.
     Coarse contact weights retain the measure obtained from that construction.
     """
-    if (not isinstance(levels, (int, np.integer)) or isinstance(levels, (bool, np.bool_))
-            or levels < 1):
+    if not is_integer(levels) or levels < 1:
         raise ValueError("levels must be a positive integer")
     if not isinstance(wide_band, (bool, np.bool_)):
         raise ValueError("wide_band must be boolean")
@@ -328,12 +327,14 @@ def fit_surrogate(levels: int, delta=1., bandwidth=100., frequency_cutoff=100.,
     ``frequency_min`` and ``frequency_cutoff`` are in the Hamiltonian's units.
     ``max_nfev`` bounds function evaluations per start; assess accuracy using the resulting fit diagnostics.
     """
-    if not isinstance(levels, (int, np.integer)) or levels < 1:
+    if not is_integer(levels) or levels < 1:
         raise ValueError("levels must be a positive integer")
-    if starts < 1 or frequency_points < 10 or not 0 < frequency_min < frequency_cutoff:
+    if (not is_integer(starts) or starts < 1 or not is_integer(frequency_points) or frequency_points < 10
+            or not 0 < frequency_min < frequency_cutoff):
         raise ValueError("invalid surrogate fitting mesh or number of starts")
-    if (not isinstance(max_nfev, (int, np.integer)) or isinstance(max_nfev, (bool, np.bool_))
-            or max_nfev < 1):
+    if isinstance(seed, (bool, np.bool_)):
+        raise ValueError("seed must not be a boolean")
+    if not is_integer(max_nfev) or max_nfev < 1:
         raise ValueError("max_nfev must be a positive integer")
     if delta <= 0 or bandwidth <= 0 or not np.all(np.isfinite([delta, bandwidth, frequency_min, frequency_cutoff, relative_weight])):
         raise ValueError("invalid energy scales")

@@ -377,9 +377,9 @@ $A\lvert\langle a\vert\partial_\phi H\vert b\rangle\rvert$ to leading order;
 the time average $H_0$ itself changes at order $A^2$. The model neglects
 counter-rotating terms (Bloch–Siegert shift) and the AC Stark shifts from all
 other states, both of second order in the drive amplitude. `effective_matrix`
-holds $Q^{\mathrm{RWA}}$. Supply equal-length, nonempty lists of integer
-indices and photon numbers, with distinct pairs. Repetition of a static
-index at different photon numbers is allowed. All levels of this matrix
+holds $Q^{\mathrm{RWA}}$. Supply equal-length, nonempty lists of nonnegative
+integer state indices and signed integer photon numbers. Each pair must
+be distinct. A static index can occur at several photon numbers. All levels of this matrix
 are returned, with the reporting branch shift applied to `quasienergies`.
 Use `np.linalg.eigvalsh(result.effective_matrix)` for the unshifted levels.
 `residuals` refers to this small matrix alone; zero

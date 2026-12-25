@@ -117,16 +117,23 @@ def test_operator_rejects_nonfinite_coefficients(coefficient):
         FermionOperator({(): coefficient})
 
 
-@pytest.mark.parametrize("index", [0, 1.2])
+@pytest.mark.parametrize("index", [0, 1.2, True, np.bool_(True)])
 def test_operator_rejects_invalid_signed_indices(index):
     with pytest.raises(ValueError, match="nonzero signed integers"):
         FermionOperator({(index,): 1})
 
 
-@pytest.mark.parametrize("mode", [-1, 1.5])
+@pytest.mark.parametrize("mode", [-1, 1.5, False, np.bool_(True)])
 def test_mode_validation(mode):
     with pytest.raises(ValueError, match="nonnegative integer"):
         annihilate(mode)
+
+
+@pytest.mark.parametrize("index", [np.uint8(72), np.int8(-128)])
+def test_operator_adjoint_negates_numpy_indices_without_overflow(index):
+    op = FermionOperator({(index,): 1j})
+    assert op.dagger().terms == {(-int(index),): -1j}
+    assert (op*op.dagger() + op.dagger()*op).terms == {(): 1.}
 
 
 def test_operator_numeric_protocol_cleanup_and_records():
@@ -151,11 +158,19 @@ def test_operator_numeric_protocol_cleanup_and_records():
 
 @pytest.mark.parametrize("kwargs, message", [
     ({"parity": 2}, "parity must"),
+    ({"parity": True}, "parity must"),
+    ({"parity": np.bool_(True)}, "parity must"),
+    ({"parity": 1.}, "parity must"),
+    ({"twice_sz": True}, "integer or None"),
     ({"twice_sz": .5}, "integer or None"),
     ({"twice_sz": 0}, "parity and twice_sz"),
     ({"eta": 0}, "eta must"),
+    ({"eta": True}, "eta must"),
+    ({"eta": 1.}, "eta must"),
+    ({"particle_number": True}, "particle_number must"),
     ({"particle_number": -1}, "particle_number must"),
     ({"particle_number": 2}, "particle_number must"),
+    ({"parity": 0, "twice_sz": np.int8(-128), "particle_number": 2}, "particle_number and twice_sz"),
     ({"twice_sz": -3, "particle_number": 1}, "particle_number and twice_sz"),
 ])
 def test_invalid_sector_contract(kwargs, message):
@@ -165,7 +180,10 @@ def test_invalid_sector_contract(kwargs, message):
 
 @pytest.mark.parametrize("kwargs, message", [
     ({"nimp": 3}, "impurity dimension"),
+    ({"nimp": True}, "impurity dimension"),
     ({"spins": (1, 0)}, "spin labels"),
+    ({"spins": (True, -1)}, "spin labels"),
+    ({"eta_labels": (np.bool_(True), -1)}, "eta labels"),
     ({"eta_labels": (1,)}, "eta labels"),
     ({"eta_labels": (1, 0)}, "eta labels"),
     ({"operator": number(2)}, "undeclared fermionic mode"),
@@ -264,7 +282,7 @@ def test_bath_and_grid_reject_invalid_scales(field, value):
         cosh_grid(2, **{field: value})
 
 
-@pytest.mark.parametrize("count", [0, 1.5])
+@pytest.mark.parametrize("count", [0, 1.5, True, np.bool_(True)])
 def test_positive_integer_grid_and_fit_sizes(count):
     with pytest.raises(ValueError, match="positive integer"):
         cosh_grid(count)
@@ -313,7 +331,11 @@ def test_cosh_quadrature_moments_and_independent_continuum_integrals():
 
 @pytest.mark.parametrize("kwargs, message", [
     ({"starts": 0}, "mesh or number of starts"),
+    ({"starts": True}, "mesh or number of starts"),
+    ({"starts": 1.5}, "mesh or number of starts"),
+    ({"frequency_points": 10.5}, "mesh or number of starts"),
     ({"frequency_points": 9}, "mesh or number of starts"),
+    ({"seed": True}, "seed"),
     ({"frequency_min": 2., "frequency_cutoff": 1.}, "mesh or number of starts"),
     ({"delta": 0.}, "energy scales"),
     ({"bandwidth": np.inf}, "energy scales"),

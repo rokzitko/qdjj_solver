@@ -88,14 +88,19 @@ def test_dimensions_and_basis_against_independent_enumeration(spins, nimp):
     (-1, (1, -1), 0, Sector(), None, "impurity"),
     (3, (1, -1), 0, Sector(), None, "impurity"),
     (0.5, (1, -1), 0, Sector(), None, "impurity"),
+    (True, (1, -1), 0, Sector(), None, "impurity"),
     (0, (1, 0), 0, Sector(), None, "spin labels"),
+    (0, (True, -1), 0, Sector(), None, "spin labels"),
     (0, (1, -1), -1, Sector(), None, "cutoff"),
+    (0, (1, -1), True, Sector(), None, "cutoff"),
+    (0, (1, -1), np.bool_(False), Sector(), None, "cutoff"),
     (1, (1, -1), 2, Sector(), None, "cutoff"),
     (0, (1, -1), 0.5, Sector(), None, "cutoff"),
     (0, (1, -1), "1", Sector(), None, "cutoff"),
     (0, (1, -1), 0, Sector(0, None, 1), None, "no diagonal eta"),
     (0, (1, -1), 0, Sector(0, None, eta_charge=0), None, "no diagonal eta"),
     (0, (1, -1), 0, Sector(0, None, 1), (1,), "eta labels"),
+    (0, (1, -1), 0, Sector(0, None), (1, True), "eta labels"),
     (0, (1, -1), 0, Sector(0, None), (1, 0), "eta labels"),
 ])
 def test_dimension_input_validation(nimp, spins, cutoff, sector, labels, message):
@@ -118,6 +123,15 @@ def test_arbitrary_precision_dimension_and_preallocation_guard(monkeypatch):
     monkeypatch.setattr(basis_module._core, "Basis", forbidden)
     with pytest.raises(MemoryError, match="max_dimension=8"):
         FockBasis(100, (1,) * 100, 0, Sector(0, None), max_dimension=8)
+
+
+def test_dimension_accumulates_numpy_labels_without_overflow():
+    # The fully polarised state is unique even when its total spin exceeds int8.
+    spins = np.ones(130, dtype=np.int8)
+    assert dimension(130, spins, 0, Sector(0, 130)) == 1
+    assert dimension(np.int8(1), spins, 0, Sector(0, 0)) == 1
+    h = Hamiltonian(number(0), np.int8(1), spins)
+    assert h.bath_modes == 129
 
 
 def test_basis_counting_disagreement_is_controlled(monkeypatch):
@@ -211,6 +225,8 @@ def test_projected_operator_input_errors():
     with pytest.raises(ValueError, match="mode outside"):
         ProjectedOperator(create(4), basis)
     projected = ProjectedOperator(number(0), basis)
+    with pytest.raises(ValueError, match="max_nnz"):
+        ProjectedOperator(FermionOperator(), basis).sparse_matrix(True)
     vector = np.ones(basis.dimension)
     for invalid in (vector[:-1], vector[:, None]):
         with pytest.raises(ValueError, match="state-vector dimension"):
@@ -244,6 +260,23 @@ def test_solver_options_invalid_method():
 def test_solver_options_positive_integers(name, value):
     with pytest.raises(ValueError, match=name):
         SolverOptions(**{name: value})
+
+
+@pytest.mark.parametrize("name", ["eigenpairs", "maxiter", "ncv", "max_dimension", "max_nnz", "threads", "seed"])
+def test_solver_integer_options_reject_booleans(name):
+    with pytest.raises(ValueError, match=name):
+        SolverOptions(**{name: True})
+
+
+def test_integer_controls_reach_native_solver_as_integers():
+    h = Hamiltonian(number(0), 1, (1, -1))
+    with pytest.raises(ValueError, match="cutoff"):
+        solve(h, cutoff=True)
+    with pytest.raises(ValueError, match="max_dimension"):
+        FockBasis(1, h.spins, 1, max_dimension=True)
+    options = SolverOptions(eigenpairs=np.int64(1), threads=np.int32(1), seed=np.int64(0))
+    result = solve(h, cutoff=np.int64(1), options=options)
+    assert_allclose(result.energies, [1.], rtol=0, atol=1e-14)
 
 
 @pytest.mark.parametrize("name, value", [

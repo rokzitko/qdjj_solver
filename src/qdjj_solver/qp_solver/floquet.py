@@ -117,12 +117,17 @@ class FloquetOptions:
         for name, allowed in _CHOICES.items():
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of: {', '.join(allowed)}")
-        if not is_integer(self.floquet_cutoff) or self.floquet_cutoff < 0:
-            raise ValueError("floquet_cutoff must be a nonnegative integer")
+        for name in ("floquet_cutoff", "seed"):
+            value = getattr(self, name)
+            if not is_integer(value) or value < 0:
+                raise ValueError(f"{name} must be a nonnegative integer")
+            object.__setattr__(self, name, int(value))
         for name in ("states", "basis_states", "dense_dimension", "eigenpairs_per_target",
                      "max_eigenpairs_per_target", "steps", "maxiter", "max_dimension", "max_nnz", "threads"):
-            if not is_integer(getattr(self, name)) or getattr(self, name) < 1:
+            value = getattr(self, name)
+            if not is_integer(value) or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
+            object.__setattr__(self, name, int(value))
         if self.max_eigenpairs_per_target < self.eigenpairs_per_target:
             raise ValueError("max_eigenpairs_per_target must be at least eigenpairs_per_target")
         for name in ("tolerance", "residual_tolerance", "max_memory_gib"):
@@ -232,11 +237,11 @@ class FloquetStates:
         If no state, or more than one, carries this label, the state with the
         largest weight on the static state ``label`` is returned.
         """
+        if not is_integer(label) or not 0 <= label < self.static_weights.shape[1]:
+            raise ValueError(f"static state {label} is not tracked")
         hits = np.flatnonzero(self.labels == label)
         if len(hits) == 1:
             return int(hits[0])
-        if not 0 <= label < self.static_weights.shape[1]:
-            raise ValueError(f"static state {label} is not tracked")
         return int(np.argmax(self.static_weights[:, label]))
 
     def matrix_elements(self, probe, ket=None, *, orbital=None, ket_states=None, bra_states=None,
@@ -815,16 +820,21 @@ def rwa_model(periodic, states, photons, cutoff=None, sector=DEFAULT_SECTOR, opt
     """Few-level rotating-wave model: the Sambe matrix restricted to ``|a_i, n_i>``.
 
     Q_ij=(H_{n_i-n_j})_{a_i a_j}+n_i omega delta_ij, in static eigenstates of the
-    reference Hamiltonian. Choose photon numbers so the diagonal entries
+    reference Hamiltonian. Supply distinct pairs of nonnegative integer state
+    indices and signed integer photon numbers. Choose photon numbers so the diagonal entries
     ``(H_0)_{aa} + n_a omega`` are nearly degenerate. For two equal diagonal
     entries the splitting of the two-state matrix is ``2|(H_{n_a-n_b})_{ab}|``.
     Reported quasienergies include branch shifts by multiples of omega.
     """
     options = _options(options)
-    states = [int(a) for a in states]
-    photons = [int(n) for n in photons]
-    if not states or len(states) != len(photons) or min(states) < 0:
-        raise ValueError("give one nonnegative static index and one photon number per level")
+    try:
+        states, photons = list(states), list(photons)
+    except TypeError as error:
+        raise ValueError("states and photons must be sequences of integers") from error
+    if (not states or len(states) != len(photons) or any(not is_integer(a) or a < 0 for a in states)
+            or not all(is_integer(n) for n in photons)):
+        raise ValueError("give one nonnegative integer static index and one integer photon number per level")
+    states, photons = list(map(int, states)), list(map(int, photons))
     if len(set(zip(states, photons, strict=True))) != len(states):
         raise ValueError("static states and photon numbers must form distinct pairs")
     problem = _prepare(periodic, cutoff, sector, options, static, "eigen", max(states)+1, gap_check=False)

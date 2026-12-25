@@ -295,6 +295,18 @@ def test_independent_window_counts_match_full_spectrum(method):
         w.count_below(h, 1, sector, 0, margin=0)
 
 
+def test_cached_cutoff_one_cannot_be_selected_with_a_boolean_or_float():
+    h, sector = one_particle(np.diag([0., 1.]))
+    w = QPWorkspace()
+    w.solve(h, 1, sector)
+    assert w.count_below(h, np.int64(1), sector, .5)["below"] == 1
+    for cutoff in (True, np.bool_(True), 1.):
+        with pytest.raises(ValueError, match="cutoff"):
+            w.count_below(h, cutoff, sector, .5)
+        with pytest.raises(ValueError, match="cutoff"):
+            w.project_operator(h, cutoff, sector, number(0))
+
+
 def test_count_budget_limits_and_singular_boundary_are_explicit():
     h, sector = one_particle(np.diag(np.arange(24.)))
     w = QPWorkspace(count_limit=0)

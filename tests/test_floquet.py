@@ -227,6 +227,8 @@ def test_sector_and_option_validation():
         solve_floquet(periodic, 0, Sector(1, None), dict(basis="eigen", states=4, basis_states=2))
     with pytest.raises(ValueError, match="van Vleck order"):
         periodic.van_vleck(3)
+    with pytest.raises(ValueError, match="van Vleck order"):
+        periodic.van_vleck(True)
     with pytest.raises(ValueError, match="max_harmonic"):
         periodic.van_vleck(1, max_harmonic=-1)
     result = solve_floquet(periodic, 0, Sector(1, None), dict(states=2))
@@ -236,7 +238,7 @@ def test_sector_and_option_validation():
 
 @pytest.mark.parametrize("changes", [
     dict(floquet_cutoff=-1), dict(floquet_cutoff=True), dict(basis="full"), dict(selection="some"), dict(branch="x"),
-    dict(method="lanczos"), dict(states=0), dict(steps=1.5), dict(threads=0), dict(tolerance=0.),
+    dict(method="lanczos"), dict(states=0), dict(steps=1.5), dict(threads=0), dict(tolerance=0.), dict(seed=True),
     dict(max_memory_gib=np.inf), dict(target_shift=np.nan), dict(zone_center=np.inf),
     dict(tracking_threshold=1.5), dict(step_tolerance=0.), dict(step_check=1),
     dict(drop_scalar_harmonics="yes"), dict(targets=()), dict(targets=(np.nan,)),
@@ -244,6 +246,17 @@ def test_sector_and_option_validation():
 def test_invalid_floquet_options(changes):
     with pytest.raises(ValueError):
         FloquetOptions(**changes)
+
+
+def test_numpy_integer_floquet_options_match_python_integers():
+    periodic, sector = circular_two_level(), Sector(1, None)
+    options = dict(floquet_cutoff=2, selection="all", method="dense")
+    expected = solve_floquet(periodic, 0, sector, options)
+    assert len(expected.quasienergies) == 2
+    with np.errstate(over="raise"):
+        for change in (dict(floquet_cutoff=np.uint8(2)), dict(threads=np.int64(1))):
+            result = solve_floquet(periodic, 0, sector, {**options, **change})
+            assert_allclose(result.quasienergies, expected.quasienergies, rtol=0, atol=1e-14)
 
 
 def test_undriven_limit():
@@ -487,6 +500,24 @@ def test_gauge_voltage_equivalence():
                                  .quasienergies, omega))
     assert separations[0] < 1e-9
     assert separations[1] > 1e-3
+
+
+@pytest.mark.parametrize("states, photons", [
+    ([0, 1.9], [0, -1]), ([0, 1], [0, -1.7]), ([-.3, 1], [0, -1]),
+    ([0, True], [0, -1]), ([0, 1], [np.bool_(False), -1]), ([0, "1"], [0, -1]),
+    ([0, 1], [0, -1.]), ([], []), ([-1], [0]), (1.9, [0]), ([0], -1.7),
+])
+def test_rwa_requires_integer_indices(states, photons):
+    with pytest.raises(ValueError, match="index|photon"):
+        rwa_model(circular_two_level(), states, photons, 0, Sector(1, None))
+
+
+def test_rwa_preserves_signed_photons_and_repeated_static_indices():
+    periodic = circular_two_level()
+    result = rwa_model(periodic, iter([np.int64(0), 0]), np.array([-1, 1], dtype=np.int32), 0, Sector(1, None))
+    assert result.metadata["states"] == [0, 0]
+    assert result.metadata["photons"] == [-1, 1]
+    assert_allclose(np.diff(result.effective_matrix.diagonal()), [2*periodic.omega], rtol=0, atol=1e-14)
 
 
 def test_rwa_resonance_splitting():

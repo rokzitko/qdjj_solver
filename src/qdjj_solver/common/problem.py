@@ -1,7 +1,7 @@
 """Finite fermionic problems and shared symmetry conventions."""
 from dataclasses import dataclass, field
 import numpy as np
-from .algebra import FermionOperator
+from .algebra import FermionOperator, is_integer
 
 
 @dataclass(frozen=True)
@@ -20,35 +20,51 @@ class Sector:
     Requires eta labels and term-by-term conservation; distinct from eta parity."""
 
     def __post_init__(self):
+        for name in ("parity", "twice_sz", "eta", "particle_number", "eta_charge"):
+            value = getattr(self, name)
+            if value is None and name != "parity":
+                continue
+            if not is_integer(value):
+                raise ValueError(f"{name} must be an integer" + (" or None" if name != "parity" else ""))
+            object.__setattr__(self, name, int(value))
         if self.parity not in (0, 1):
             raise ValueError("parity must be 0 (even) or 1 (odd)")
-        if self.twice_sz is not None:
-            if not isinstance(self.twice_sz, (int, np.integer)):
-                raise ValueError("twice_sz must be an integer or None")
-            if self.twice_sz % 2 != self.parity:
-                raise ValueError("fermion parity and twice_sz are incompatible")
+        if self.twice_sz is not None and self.twice_sz % 2 != self.parity:
+            raise ValueError("fermion parity and twice_sz are incompatible")
         if self.eta not in (None, -1, 1):
             raise ValueError("eta must be +1, -1, or None")
         if self.particle_number is not None:
-            if (not isinstance(self.particle_number, (int, np.integer)) or self.particle_number < 0
-                    or self.particle_number % 2 != self.parity):
+            if self.particle_number < 0 or self.particle_number % 2 != self.parity:
                 raise ValueError("particle_number must be nonnegative and compatible with parity")
             if self.twice_sz is not None and abs(self.twice_sz) > self.particle_number:
                 raise ValueError("particle_number and twice_sz are incompatible")
         if self.eta_charge is not None:
-            if (not isinstance(self.eta_charge, (int, np.integer)) or isinstance(self.eta_charge, bool)
-                    or self.eta_charge % 2 != self.parity):
+            if self.eta_charge % 2 != self.parity:
                 raise ValueError("eta_charge must be an integer compatible with parity")
-            if self.particle_number is not None and abs(int(self.eta_charge)) > self.particle_number:
+            if self.particle_number is not None and abs(self.eta_charge) > self.particle_number:
                 raise ValueError("particle_number and eta_charge are incompatible")
             if self.twice_sz is not None and self.eta is not None:
                 # (2 Sz - C)/2 is the spin sum on negative-eta modes.
-                negative = (int(self.twice_sz)-int(self.eta_charge))//2
+                negative = (self.twice_sz-self.eta_charge)//2
                 if (-1)**(negative % 2) != self.eta:
                     raise ValueError("eta_charge, twice_sz and eta parity are incompatible")
 
 
 DEFAULT_SECTOR = Sector()
+
+
+def checked_mode_labels(nimp, spins, eta_labels):
+    """Return Python integers so sums of mode labels cannot overflow a NumPy dtype."""
+    spins = tuple(spins)
+    if (not is_integer(nimp) or not 0 <= nimp <= len(spins)
+            or any(not is_integer(s) or s not in (-1, 1) for s in spins)):
+        raise ValueError("invalid impurity dimension or mode spin labels")
+    if eta_labels is not None:
+        eta_labels = tuple(eta_labels)
+        if len(eta_labels) != len(spins) or any(not is_integer(e) or e not in (-1, 1) for e in eta_labels):
+            raise ValueError("invalid eta labels")
+        eta_labels = tuple(map(int, eta_labels))
+    return int(nimp), tuple(map(int, spins)), eta_labels
 
 
 def eta_charge_change(key, spins, eta_labels):
@@ -136,13 +152,7 @@ class Hamiltonian:
     """Construction, energy-reference and coordinate information; may include user entries."""
 
     def __post_init__(self):
-        self.spins = tuple(self.spins)
-        if not 0 <= self.nimp <= len(self.spins) or any(s not in (-1, 1) for s in self.spins):
-            raise ValueError("invalid impurity dimension or mode spin labels")
-        if self.eta_labels is not None:
-            self.eta_labels = tuple(self.eta_labels)
-            if len(self.eta_labels) != len(self.spins) or any(e not in (-1, 1) for e in self.eta_labels):
-                raise ValueError("invalid eta labels")
+        self.nimp, self.spins, self.eta_labels = checked_mode_labels(self.nimp, self.spins, self.eta_labels)
         for key in self.operator.terms:
             if any(abs(op) > len(self.spins) for op in key):
                 raise ValueError("Hamiltonian acts on an undeclared fermionic mode")

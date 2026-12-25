@@ -132,7 +132,7 @@ def test_one_body_integrals_have_subset_sum_spectrum_and_preserve_custom_observa
     assert "impurity_spin_z" in other.observables
 
 
-@pytest.mark.parametrize("orbitals", [0, 1.5])
+@pytest.mark.parametrize("orbitals", [0, 1.5, True, np.bool_(True)])
 def test_impurity_orbitals_validation(orbitals):
     with pytest.raises(ValueError, match="positive integer"):
         Impurity(orbitals, FermionOperator())
@@ -173,8 +173,10 @@ def base_arguments():
     ({"tunneling": [np.zeros((2, 1)), np.eye(2)]}, "tunneling matrix"),
     ({"tunneling": [np.full((2, 2), np.nan), np.eye(2)]}, "tunneling matrix"),
     ({"direct": {(1, 0): np.eye(2)}}, "direct hopping"),
+    ({"direct": {(0, True): np.eye(2)}}, "direct hopping"),
     ({"direct": {(0, 1): np.eye(3)}}, "direct hopping"),
     ({"direct_derivatives": {"phase_derivative": {}}}, "observable names"),
+    ({"direct_derivatives": {"test": {(False, 1): np.eye(2)}}}, "contact observables"),
     ({"direct_derivatives": {"test": {(0, 1): np.eye(3)}}}, "contact observables"),
     ({"compress_pairs": True}, "compression requires"),
     ({"bath_reference": "invalid"}, "bath_reference must"),

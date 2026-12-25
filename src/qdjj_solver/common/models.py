@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .algebra import FermionOperator, annihilate, create, hermitian_pair, number
+from .algebra import FermionOperator, annihilate, create, hermitian_pair, is_integer, number
 from .baths import DiscreteBath
 from .problem import Hamiltonian
 
@@ -42,8 +42,9 @@ class Impurity:
     """Physical construction parameters and optional user information."""
 
     def __post_init__(self):
-        if not isinstance(self.orbitals, int) or self.orbitals < 1:
+        if not is_integer(self.orbitals) or self.orbitals < 1:
             raise ValueError("impurity orbitals must be a positive integer")
+        self.orbitals = int(self.orbitals)
         self.observables = dict(self.observables)
         for name, observable in self.observables.items():
             if any(abs(op) > 2*self.orbitals for key in observable.terms for op in key):
@@ -166,14 +167,16 @@ def make_model(impurity: Impurity, baths, tunneling, phases=None, direct=None,
         raise ValueError("each tunneling matrix must have shape (2, 2*impurity.orbitals)")
     direct = {} if direct is None else dict(direct)
     for (l, m), w in direct.items():
-        if not 0 <= l < m < leads or np.asarray(w).shape != (2, 2) or not np.all(np.isfinite(w)):
+        if (not is_integer(l) or not is_integer(m) or not 0 <= l < m < leads
+                or np.asarray(w).shape != (2, 2) or not np.all(np.isfinite(w))):
             raise ValueError("direct hopping requires l<m and finite 2-by-2 spin matrices")
     direct_derivatives = {} if direct_derivatives is None else dict(direct_derivatives)
     for name, matrices in direct_derivatives.items():
         if not isinstance(name, str) or name in impurity.observables or name == "phase_derivative":
             raise ValueError("contact observable names must be distinct from built-in observables")
         for (l, m), w in matrices.items():
-            if not 0 <= l < m < leads or np.asarray(w).shape != (2, 2) or not np.all(np.isfinite(w)):
+            if (not is_integer(l) or not is_integer(m) or not 0 <= l < m < leads
+                    or np.asarray(w).shape != (2, 2) or not np.all(np.isfinite(w))):
                 raise ValueError("contact observables require l<m and finite 2-by-2 spin matrices")
     if compress_pairs and not eta_basis:
         raise ValueError("paired-mode compression requires the verified eta representation")

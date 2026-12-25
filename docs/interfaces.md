@@ -56,6 +56,11 @@ their own `solve` and `SolverOptions`. When calling either module's `solve`
 directly, use its `SolverOptions`; the top-level `qdjj_solver.solve` additionally
 accepts a dictionary. Starting states are described [below](#starting-states-and-continuation).
 
+Sector labels, bath level counts, QP cutoffs and integer settings of the QP
+and Floquet solvers accept Python and NumPy integers. For integer DMRG settings
+use Python integers. Booleans and floats such as `True` and `1.0` are rejected
+in these fields. The solver `seed` must be a nonnegative integer.
+
 ### Defaults
 
 | Setting | Python | `qdjj-solver` command |

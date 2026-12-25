@@ -403,6 +403,30 @@ def test_sambe_propagator_and_static_paths_agree():
     assert_allclose(spectra[2], spectra[0], rtol=0, atol=1e-9*np.max(spectra[0]))
 
 
+def test_state_and_photon_indices_are_checked_before_conversion():
+    periodic = PeriodicHamiltonian(1., {0: .3*number(0)}, 2, (1, -1))
+    states = solve_floquet(periodic, 0, Sector(1, None), dict(floquet_cutoff=0, selection="all"))
+    probe = hermitian_pair(create(0)*annihilate(1))
+    for selection in (-.3, [1.9], 1., "1", True, [0, True], np.bool_(False), [], [[0]], -1, 2):
+        for name in ("ket_states", "bra_states"):
+            with pytest.raises(ValueError, match=name):
+                states.matrix_elements(probe, **{name: selection})
+    for label in (True, 1., .3, -1):
+        with pytest.raises(ValueError, match="static state"):
+            states.dressed_state(label)
+    selected = states.matrix_elements(probe, ket_states=np.int64(0), bra_states=[np.int32(1), 0])
+    assert selected.ket_indices.tolist() == [0]
+    assert selected.bra_indices.tolist() == [1, 0]
+    assert_allclose(abs(selected.element(np.int64(0))), [[1.], [0.]], atol=1e-14)
+    table = states.matrix_elements(probe)
+    for initial in ([], [0, True], 1., [[0]], .1):
+        with pytest.raises(ValueError, match="initial"):
+            table.lines(initial=initial)
+    for q in (True, .5):
+        with pytest.raises(ValueError, match="integer"):
+            table.element(q)
+
+
 def test_line_shapes_kinds_and_guards():
     x = np.linspace(-200, 200, 400001)
     for shape in ("lorentzian", "gaussian"):

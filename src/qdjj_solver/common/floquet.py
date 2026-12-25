@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .algebra import FermionOperator, is_integer
-from .problem import Hamiltonian, check_operator_sector
+from .problem import Hamiltonian, check_operator_sector, checked_mode_labels
 
 FOURIER_CONVENTION = "H(t)=sum_k H_k exp(i k omega t); H_{-k}=H_k^dagger; t0=0"
 
@@ -157,8 +157,7 @@ class PeriodicHamiltonian:
         if not np.isreal(self.omega) or not np.isfinite(self.omega) or self.omega <= 0:
             raise ValueError("the drive frequency omega must be positive and finite")
         self.omega = float(self.omega)
-        self.spins = tuple(self.spins)
-        self.eta_labels = None if self.eta_labels is None else tuple(self.eta_labels)
+        self.nimp, self.spins, self.eta_labels = checked_mode_labels(self.nimp, self.spins, self.eta_labels)
         harmonics = {}
         for k, operator in dict(self.harmonics).items():
             if not is_integer(k) or k < 0:
@@ -276,7 +275,7 @@ class PeriodicHamiltonian:
         Observables are copied from the time average without the O(1/omega)
         kick-operator correction.
         """
-        if order not in (0, 1, 2):
+        if not is_integer(order) or order not in (0, 1, 2):
             raise ValueError("van Vleck order must be 0, 1 or 2")
         top = self.max_harmonic if max_harmonic is None else max_harmonic
         if not is_integer(top) or top < 0:

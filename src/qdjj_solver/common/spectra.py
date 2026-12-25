@@ -15,8 +15,18 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .algebra import is_integer
+
 SHAPES = ("lorentzian", "gaussian")
 KINDS = ("signed", "rate", "net")
+
+
+def _integer_indices(selection, name):
+    # Object dtype preserves booleans in mixed lists such as [0, True].
+    values = np.atleast_1d(np.asarray(selection, dtype=object))
+    if values.ndim != 1 or not values.size or not all(is_integer(i) for i in values):
+        raise ValueError(f"{name} must be an integer or a nonempty one-dimensional sequence of integers")
+    return [int(i) for i in values]
 
 
 def line_shape(x, width, shape="lorentzian"):
@@ -184,6 +194,8 @@ class FloquetTransitions:
 
     def element(self, q):
         """The matrix X^(q), shape (bra states, ket states); zero if q is not stored."""
+        if not is_integer(q):
+            raise ValueError("the photon number q must be an integer")
         positions = np.flatnonzero(self.photons == q)
         if not len(positions):
             return np.zeros(self.elements.shape[1:], complex)
@@ -207,7 +219,7 @@ class FloquetTransitions:
         """
         if merge_degenerate and self.metadata.get("multiplet_split"):
             raise ValueError("the computed states split a degenerate static multiplet; increase states or basis_states")
-        initial = [self.default_initial] if initial is None else list(np.atleast_1d(initial))
+        initial = [self.default_initial] if initial is None else _integer_indices(initial, "initial state")
         positions = []
         for state in initial:
             found = np.flatnonzero(self.ket_indices == state)
@@ -314,6 +326,15 @@ def _twist_weights(twists, weights):
             or abs(weights.sum() - 1) > 1e-10:
         raise ValueError("twist weights must be positive, one per twist, and sum to one")
     return twists, weights
+
+
+def _twist_mask(twists, count):
+    indices = _integer_indices(twists, "twists")
+    if min(indices) < -count or max(indices) >= count:
+        raise ValueError("twists must index the stored twist array")
+    mask = np.zeros(count, bool)
+    mask[indices] = True
+    return mask
 
 
 def _halves(twists, weights):
@@ -436,8 +457,7 @@ class TwistedSpectrum:
         selected = self._selection(include)
         weights = self.twist_weights
         if twists is not None:
-            mask = np.zeros(len(self.twists), bool)
-            mask[np.asarray(twists, int)] = True
+            mask = _twist_mask(twists, len(self.twists))
             selected = selected & mask[self.twist_index]
             weights = weights/weights[mask].sum()
         index = np.flatnonzero(selected)
@@ -639,8 +659,7 @@ class TwistedResolvent:
         omega = np.asarray(omega, float)
         weights = self.twist_weights.copy()
         if twists is not None:
-            mask = np.zeros(len(self.twists), bool)
-            mask[np.asarray(twists, int)] = True
+            mask = _twist_mask(twists, len(self.twists))
             weights = np.where(mask, weights, 0.)/weights[mask].sum()
         result = np.zeros(omega.shape, complex)
         for e, k in enumerate(self.twist_index):

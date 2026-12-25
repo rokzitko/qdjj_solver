@@ -105,8 +105,11 @@ For a single line of strength $W$ at $\omega_0$, use
 The Gaussian and the default Lorentzian have unit area over the real axis;
 a finite plotting window can lose appreciable Lorentzian tails.
 
-`initial` uses state indices in the original ket result, even after a
-`ket_states` selection. Its default is `dressed_state(0)` if available,
+`bra_states`, `ket_states` and `initial` each accept a zero-based integer
+index or a nonempty one-dimensional sequence of such indices. Each bra or
+ket selection must contain distinct indices. `initial` uses state indices
+in the original ket result, even after a `ket_states` selection.
+Its default is `dressed_state(0)` if available,
 otherwise the first selected ket. For several initial states, omitting
 `weights` gives each the same share of unit population. Explicit finite
 nonnegative weights are applied **as supplied**; normalize them yourself for
@@ -257,10 +260,11 @@ The two estimators check each other:
 
 An integer `twists` selects midpoint samples. An explicit Python sequence
 gives **equal weight to each entry**, even if the spacing is uneven. For
-central differences keep both `z - derivative_step` and `z + derivative_step`
-strictly inside $(0,1)$ (default step $10^{-5}$). In contrast, the optional
-`twists` argument of `spectrum.resolvent` or `fractions.green` selects a
-nonempty subset by **array index** and renormalizes its weights.
+central differences the positive `derivative_step` (default $10^{-5}$)
+must give three distinct points `z - derivative_step`, `z` and
+`z + derivative_step` strictly inside $(0,1)$. The optional `twists`
+argument of `spectrum.resolvent` or `fractions.green` selects a nonempty
+subset by **integer array index** and renormalizes its weights.
 
 `aliasing_error` requires an even number of equally weighted twists with equal
 spacing including the periodic wrap. It is half the absolute difference between

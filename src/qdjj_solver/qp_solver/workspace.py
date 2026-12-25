@@ -9,6 +9,7 @@ import numpy as np
 from scipy.linalg import ldl
 from scipy.sparse import issparse
 
+from ..common.algebra import is_integer
 from ..common.problem import Hamiltonian
 from ..common.baths import DiscreteBath
 from .basis import DEFAULT_SECTOR, FockBasis
@@ -18,7 +19,10 @@ from .solver import BLOCK_METHODS, DEFAULT_OPTIONS, ProjectedOperator, preflight
 
 def basis_key(h, cutoff, sector):
     cutoff = h.bath_modes if cutoff is None else cutoff
-    return h.nimp, h.spins, cutoff, sector, h.eta_labels
+    # Lookups without preflight must not match an integer key via True == 1.
+    if not is_integer(cutoff):
+        raise ValueError("QP cutoff must be an integer or None")
+    return h.nimp, h.spins, int(cutoff), sector, h.eta_labels
 
 
 @dataclass

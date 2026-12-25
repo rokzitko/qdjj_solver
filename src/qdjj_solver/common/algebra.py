@@ -13,6 +13,18 @@ from numbers import Number
 import numpy as np
 
 
+def is_integer(value) -> bool:
+    """True for Python and NumPy integers, False for booleans and everything else."""
+    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
+
+
+def _operator_index(value):
+    if not is_integer(value) or value == 0:
+        raise ValueError("operator indices must be nonzero signed integers")
+    # Cached words must support sign reversal even for unsigned or narrow NumPy inputs.
+    return int(value)
+
+
 @lru_cache(maxsize=65536)
 def _normal_order(ops: tuple[int, ...]) -> tuple[tuple[tuple[int, ...], int], ...]:
     def rank(op):
@@ -47,9 +59,7 @@ class FermionOperator:
             coefficient = complex(coefficient)
             if not np.isfinite(coefficient):
                 raise ValueError("operator coefficients must be finite")
-            ops = tuple(ops)
-            if any(not isinstance(i, (int, np.integer)) or i == 0 for i in ops):
-                raise ValueError("operator indices must be nonzero signed integers")
+            ops = tuple(map(_operator_index, ops))
             for key, sign in _normal_order(ops):
                 accumulated[key] = accumulated.get(key, 0) + sign * coefficient
         self.terms = {key: value for key, value in accumulated.items() if value != 0}
@@ -147,14 +157,9 @@ class FermionOperator:
         return result
 
 
-def is_integer(value) -> bool:
-    """True for Python and NumPy integers, False for booleans and everything else."""
-    return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
-
-
 def annihilate(mode: int) -> FermionOperator:
     """Annihilation operator of a canonical fermionic mode (zero-based index)."""
-    if not isinstance(mode, (int, np.integer)) or mode < 0:
+    if not is_integer(mode) or mode < 0:
         raise ValueError("mode must be a nonnegative integer")
     return FermionOperator({(-(int(mode) + 1),): 1})
 

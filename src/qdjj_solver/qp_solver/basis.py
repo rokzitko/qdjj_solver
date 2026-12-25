@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-import numpy as np
-
 from . import _core
-from ..common.problem import Sector as Sector, DEFAULT_SECTOR
+from ..common.algebra import is_integer
+from ..common.problem import Sector as Sector, DEFAULT_SECTOR, checked_mode_labels
 
 
 def dimension(nimp, spins, cutoff, sector, eta_labels=None):
     """Exact integer dimension by counting occupations, without forming kets."""
-    if (not isinstance(nimp, (int, np.integer)) or not 0 <= nimp <= len(spins)
-            or any(s not in (-1, 1) for s in spins)):
-        raise ValueError("invalid impurity dimension or mode spin labels")
-    if not isinstance(cutoff, (int, np.integer)) or not 0 <= cutoff <= len(spins) - nimp:
+    nimp, spins, eta_labels = checked_mode_labels(nimp, spins, eta_labels)
+    return _count(nimp, spins, cutoff, sector, eta_labels)
+
+
+def _count(nimp, spins, cutoff, sector, eta_labels):
+    if not is_integer(cutoff) or not 0 <= cutoff <= len(spins) - nimp:
         raise ValueError("QP cutoff must lie between zero and the bath mode count")
-    if eta_labels is not None and (len(eta_labels) != len(spins) or any(e not in (-1, 1) for e in eta_labels)):
-        raise ValueError("invalid eta labels")
     if (sector.eta is not None or sector.eta_charge is not None) and eta_labels is None:
         raise ValueError("this representation has no diagonal eta symmetry")
     counts = {(0, 0, 0, 1, 0, 0): 1}
@@ -50,15 +49,17 @@ class FockBasis:
 
     def __init__(self, nimp, spins, cutoff, sector=DEFAULT_SECTOR, eta_labels=None,
                  max_dimension=5_000_000):
-        self.nimp, self.spins, self.cutoff = nimp, tuple(spins), cutoff
+        if not is_integer(max_dimension) or max_dimension < 1:
+            raise ValueError("max_dimension must be a positive integer")
+        self.nimp, self.spins, eta_labels = checked_mode_labels(nimp, spins, eta_labels)
         self.sector = sector
-        eta_labels = None if eta_labels is None else tuple(eta_labels)
-        self.dimension = dimension(nimp, self.spins, cutoff, sector, eta_labels)
+        self.dimension = _count(self.nimp, self.spins, cutoff, sector, eta_labels)
+        self.cutoff = int(cutoff)
         if self.dimension == 0:
             raise ValueError("empty symmetry sector")
         if self.dimension > max_dimension:
             raise MemoryError(f"sector dimension {self.dimension:,} exceeds max_dimension={max_dimension:,}")
-        self.core = _core.Basis(nimp, list(self.spins), cutoff, sector.parity,
+        self.core = _core.Basis(self.nimp, list(self.spins), self.cutoff, sector.parity,
                                 _core_no_sz if sector.twice_sz is None else sector.twice_sz,
                                 [] if eta_labels is None else list(eta_labels),
                                 0 if sector.eta is None else sector.eta,
