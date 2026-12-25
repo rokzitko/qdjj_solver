@@ -65,8 +65,8 @@ The physics behind this tutorial is explained in the
 
 ## Run
 
-From the repository root, after `python -m pip install '.[plots]'` (matplotlib is needed only
-for the figure):
+From the repository root, with the [base installation](../../docs/getting_started.md#install-the-package)
+or `python -m pip install '.[plots]'` for the figure:
 
 ```sh
 python -B examples/01_subgap_states/run.py                    # quick: coarse scans, about 3 s
@@ -83,14 +83,33 @@ profiles. Results are written to `runs/examples/01_subgap_states/<profile>/`
 or `--output DIR`: `results.json` with the numbers below and the scans, and
 `subgap_states.png` if Matplotlib is available.
 
+`run.py` uses the bundled input and fixed profiles. For a different JSON
+file, use the [single-point calculation](../../docs/static_calculations.md#use-a-measured-gap-and-gate-setting)
+and [phase scan](../../docs/workflows.md#run-a-phase-scan) with `--input`.
+The tutorial covers $0\leq\phi\leq 2\pi$ and scans detuning from
+$-1.2\Delta$ to $1.2\Delta$ at $\phi=0.8$. The handbook scan covers only
+the first half-period and saves separate sector records.
+
+In `results.json`, `values.doublet_energy` and `values.excited_energy`
+are **differences from the singlet**. The `phase_scan` and `detuning_scan`
+arrays `doublet`, `excited` and `singlet` contain **sector energies**.
+The plot subtracts the lower of the singlet and doublet at each point.
+Phase arrays and crossings are in radians; the plot uses $\phi/\pi$.
+
 The scans assume `field=0` and `rho_ws=0` and reject a nonzero value of
 either. Only the reference point checks the second doublet projection.
 For a split doublet see [the sector comparison](../../docs/static_calculations.md#read-the-energies-before-plotting).
 `critical_phase` is the first refined sign change of $E_D-E_S$ on the
 phase scan (`null` if none is resolved); `phase_scan.crossings` lists all
 resolved changes. A tangency or two crossings in one grid interval can be missed.
+The current check uses a centred phase difference with a step of $10^{-4}$
+radians on each branch. `run.py` reports deviations; use the checker below
+to test them against the reference bounds.
 
 ## Expected results
+
+The tolerances test reproducibility at this bath size and cutoff. The
+checker uses the full-precision values in the linked JSON files.
 
 <!-- BEGIN generated: expected-results (tools/gen_docs.py) -->
 `python tools/check_tutorials.py 01_subgap_states` runs the quick profile and compares it with
@@ -99,18 +118,18 @@ resolved changes. A tangency or two crossings in one grid interval can be missed
 
 | Quantity | Key | Quick profile | Full profile | Tolerance |
 |---|---|---|---|---|
-| Singlet energy $E_S$ at the reference point | `singlet_energy` | -0.822154 | -0.822154 | ±1e-09 |
-| Excited-singlet energy $E_{S^*}-E_S$ | `excited_energy` | 0.715993 | 0.715993 | ±1e-09 |
-| Doublet energy $E_D-E_S$ | `doublet_energy` | 0.095788 | 0.095788 | ±1e-09 |
+| Singlet energy $E_S$ at the reference point | `singlet_energy` | -0.8221542714 | -0.8221542714 | ±1e-09 |
+| Excited-singlet energy $E_{S^*}-E_S$ | `excited_energy` | 0.7159930829 | 0.7159930829 | ±1e-09 |
+| Doublet energy $E_D-E_S$ | `doublet_energy` | 0.0957881063 | 0.0957881063 | ±1e-09 |
 | Ground-state parity at $\phi=0.8$ (0 even, 1 odd) | `ground_parity` | 0 | 0 | exact |
 | Difference of $E_D$ between $S_z=+1/2$ and $-1/2$ (spin symmetry) | `doublet_sz_splitting` | at most 1e-10 | at most 1e-10 | upper bound |
-| Current of $S$, $\langle\partial H/\partial\phi\rangle$ in units of $\Delta$ | `current_singlet` | 0.050348 | 0.050348 | ±1e-09 |
-| Current of $D$, $\langle\partial H/\partial\phi\rangle$ in units of $\Delta$ | `current_doublet` | -0.011114 | -0.011114 | ±1e-09 |
+| Current of $S$, $\langle\partial H/\partial\phi\rangle$ in units of $\Delta$ | `current_singlet` | 0.0503477327 | 0.0503477327 | ±1e-09 |
+| Current of $D$, $\langle\partial H/\partial\phi\rangle$ in units of $\Delta$ | `current_doublet` | -0.0111143382 | -0.0111143382 | ±1e-09 |
 | Largest difference between $\langle\partial H/\partial\phi\rangle$ and the finite difference $\partial E/\partial\phi$ | `current_deviation` | at most 1e-08 | at most 1e-08 | upper bound |
-| Singlet–doublet transition phase $\phi_c$ (radians) | `critical_phase` | 1.842597 | 1.842597 | ±1e-08 |
+| Singlet–doublet transition phase $\phi_c$ (radians) | `critical_phase` | 1.842596501 | 1.842596501 | ±1e-08 |
 | Ground-state parity at $\phi=\pi$ | `ground_parity_pi` | 1 | 1 | exact |
-| $E_D-E_S$ at $\phi=\pi$ | `doublet_energy_pi` | -0.115092 | -0.115092 | ±1e-09 |
-| $E_D-E_S$ at $\epsilon=0$, $\phi=0.8$ | `doublet_energy_half_filling` | 0.070905 | 0.070905 | ±1e-09 |
+| $E_D-E_S$ at $\phi=\pi$ | `doublet_energy_pi` | -0.1150921790 | -0.1150921790 | ±1e-09 |
+| $E_D-E_S$ at $\epsilon=0$, $\phi=0.8$ | `doublet_energy_half_filling` | 0.0709053181 | 0.0709053181 | ±1e-09 |
 | Largest difference between energies at $\epsilon$ and $-\epsilon$ | `particle_hole_asymmetry` | at most 1e-10 | at most 1e-10 | upper bound |
 | Deviation from the atomic energies at $\Gamma=0$ | `atomic_deviation` | at most 1e-12 | at most 1e-12 | upper bound |
 <!-- END generated: expected-results -->
@@ -158,14 +177,15 @@ The full profile reproduces the subgap spectrum of section “Subgap states: sin
 
 ## Try next
 
-- In `run.py`, insert `JUNCTION.update(detuning=0.)` after `JUNCTION` is defined.
-  Then try `JUNCTION.update(detuning=0., u=2.)`. The doublet now wins at
-  every sampled phase, including zero. `phase_scan.crossings` lists all
-  sign changes resolved on the grid in radians. `values.critical_phase` is the
-  first, or `null` for an empty list. Refine the grid to resolve narrow intervals;
-  touching levels without a parity change do not count as crossings.
-- Raise `CUTOFF` to 3, or the number of bath `pairs` to 6 or 8, and watch how
-  $E_D-E_S$ changes: QP-cutoff and bath convergence must be checked separately.
+- Copy `examples/01_subgap_states/input/reference.json` to `junction.json` at the repository root. Set
+  `model.detuning` to `0.0` and run
+  `python -B examples/handbook/scan.py --input junction.json --output runs/half`
+  with the `plots` extra. Then set `model.u` to `2.0` and rerun with
+  `--output runs/half-u2`. The doublet now wins at every sampled phase,
+  including zero. Check the sign of `doublet` minus `singlet` in `scan.json`.
+- With the original detuning and interaction, raise `cutoff` to 3 or
+  `bath.pairs` to 6. [Compare the shifts of the crossing](../../docs/workflows.md#check-the-precision-of-the-transition-phase)
+  to distinguish QP-cutoff and bath refinement.
 - Keep the phase scan at zero field. To see the splitting at a positive
   Zeeman field, compare both spin projections with the even sector separately:
 

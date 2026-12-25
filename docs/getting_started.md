@@ -10,37 +10,62 @@ set up and reproduce the corresponding numerical calculation.
 
 Use Python 3.11 or later. Building from source needs a C++17 compiler and the
 development headers for that Python interpreter. On Debian/Ubuntu these normally
-come from `build-essential` and the matching `python3-dev`; macOS uses the Xcode
+come from `build-essential` and the matching `python3-dev`; install `python3-venv`
+for the virtual environment as well. macOS uses the Xcode
 Command Line Tools; Windows uses Visual Studio C++ Build Tools and the Windows
 SDK. Install the compiler and headers first; pip supplies CMake and pybind11.
+
+Use Git to obtain the source:
 
 ```sh
 git clone https://github.com/rokzitko/qdjj_solver.git
 cd qdjj_solver
-python -m venv .venv
 ```
 
-Activate the environment with `source .venv/bin/activate` on macOS/Linux or
-`.venv\Scripts\Activate.ps1` in Windows PowerShell. Choose one installation:
+If you already have the source, including an unpacked release archive, start
+here. The **source root** contains `pyproject.toml`, `src/` and `examples/`.
+Keep it for the inputs and scripts: installing the wheel gives you the Python
+package and terminal commands. Use the documentation and examples from the
+same revision as the installed solver.
+
+In the source root, check the interpreter version, then create and activate
+a private environment. Repeat just the activation step in a new terminal.
+
+| Step | macOS/Linux (bash or zsh) | Windows PowerShell |
+|---|---|---|
+| Check for Python 3.11 or newer | `python3 --version` | `py -3 --version` |
+| Create | `python3 -m venv .venv` | `py -3 -m venv .venv` |
+| Activate | `source .venv/bin/activate` | `.\.venv\Scripts\Activate.ps1` |
+
+Use the activated `python` for pip and for calculations. Choose one command:
+
+- `python -m pip install .` for the base package (models, QP and finite-bath ED).
+- `python -m pip install '.[plots]'` for the QP phase scan with Matplotlib.
+- `python -m pip install '.[dmrg]'` for both solvers and HDF5 storage of MPS states.
+- `python -m pip install '.[dmrg,plots]'` for all the calculations and plots in this guide.
+
+You can add extras later by running the corresponding command in the same
+environment. The dot means the current source directory. A regular install
+builds a copy; repeat the installation after updating the source.
+
+## Check the installation
+
+Run these commands in the terminal:
 
 ```sh
-python -m pip install .
-# Or include the optional DMRG backend and plotting:
-python -m pip install '.[dmrg,plots]'
-```
-
-The base installation supports the model-building API and QP solver. The `dmrg`
-extra adds TeNPy and support for saving MPS states in HDF5 files; `plots` adds Matplotlib. Development and
-documentation dependencies are only needed for their corresponding tasks.
-Run the following command in that same environment to check which package is used:
-
-```sh
+python -m pip check
 python -c "import qdjj_solver; print(qdjj_solver.__version__, qdjj_solver.__file__)"
+qdjj-solver --version
 ```
 
-Commands below that begin with `examples/` are run from the source root. The
-example scripts resolve their supplied inputs relative to their own locations,
-so an absolute script path also works from a separate working directory.
+Expect no broken dependencies, the same version twice and, for the regular
+installation above, a module path inside `.venv`. If the terminal cannot find
+`qdjj-solver`, use `python -m qdjj_solver.cli --version`. The same substitution
+works for `solve` and `spectrum`. See [installation problems](troubleshooting.md#installation-and-example-files).
+
+Run the examples below from the source root. Paths you supply, including
+`--output`, are relative to the working directory unless absolute. The scripts
+find their bundled inputs relative to the script itself.
 
 ## Calculate one state
 
@@ -99,10 +124,23 @@ Tutorial 00 supplies complete inputs for QP, unrestricted same-bath ED and DMRG:
 qdjj-solver solve examples/00_first_calculation/input/qp.json --output results/first.json --save-states
 ```
 
-This creates a JSON record and a companion NPZ file containing the wavefunctions.
-Inspect the JSON filename printed by the command and the saved diagnostics.
-With DMRG, the convergence flags identify whether the returned states satisfy the
-finite-problem checks; its default also permits diagnostic output from unconverged runs.
+Expect `State 0: E=-0.2950595967...` and a residual below `1e-9`.
+The command creates `results/first.json` and a uniquely named NPZ file.
+To check the saved data in a new Python session from the source root:
+
+<!-- docs-test: skip -->
+```python
+from qdjj_solver import load_result
+
+first = load_result("results/first.json")
+print(first.metadata["dimension"], first.energies[0])  # 31, about -0.2950596
+print(first.qp_weights[0])
+```
+
+`--output` here is a **JSON filename**; the tutorial runners below take an
+**output directory**. Give distinct calculations distinct paths. Omitting
+`--save-states` leaves a scalar record readable with `json.load`, while
+`load_result` needs the companion too.
 
 Python and CLI defaults differ. In particular, Python `solve` defaults to
 `cutoff=None`, while the QP CLI defaults to two. Always set consequential numerical
@@ -111,15 +149,26 @@ and representation choices explicitly in a scientific calculation. The full
 
 ## Compare methods and keep the result
 
-With `.[dmrg]` installed, run the full first-calculation tutorial:
+With the base installation, run `python -B examples/sector_convergence.py`.
+It compares both parities through full ED for this small bath. The ground state
+is odd and the parity-changing excitation costs about $0.2776743\Delta$.
+See the [worked example](numerics.md#worked-parity-and-current-example).
+
+With the `dmrg` extra installed, run the full first-calculation tutorial:
 
 ```sh
 python -B examples/00_first_calculation/run.py --profile full --output runs/first-comparison
 ```
 
-This compares the same finite Hamiltonian using QP truncation, DMRG and full
-finite-space ED. Agreement with ED validates the solution of that finite problem.
-Assess its accuracy as a continuum approximation through separate bath refinement.
+In `runs/first-comparison/results.json`, `values.exact_energy_0` should be
+about `-0.29631249`. The QP cutoff-two result lies `0.00125289` higher.
+The tutorial checks DMRG against both ED energies to `1e-9` and requires
+`calculation.finite_problem_converged` in `dmrg.json`. Agreement here tests
+the finite bath; [bath refinement](reservoir_workflow.md) tests its accuracy
+as a continuum approximation. A general DMRG run can
+return unconverged states; inspect that flag even after a successful exit.
+For your own DMRG input start from [Tutorial 00's DMRG file](../examples/00_first_calculation/input/dmrg.json):
+`--backend dmrg` alone leaves an explicit QP cutoff in place and the command fails.
 
 Use the [saved-result workflow](workflows.md) to distinguish scalar-only analysis
 from reloading wavefunctions. The latter requires keeping the JSON and its named
@@ -128,15 +177,14 @@ used as the initial wavefunction for a new optimization.
 
 ## Choose your next route
 
-- To calculate subgap states and current, read [model construction](models.md),
-  [running the solver](interfaces.md), then [static calculations](static_calculations.md).
+- To calculate subgap states and current, run
+  `python -B examples/01_subgap_states/run.py`. This changes to a four-pair
+  bath with $U/\Delta=1$ and $\Gamma/\Delta=0.5$. At $\phi=0.8$ the **even**
+  state wins. The [static calculation](static_calculations.md) explains the
+  input; the [phase scan](workflows.md) follows the change to odd parity.
 - To establish accuracy, read [reservoir refinement](reservoir_workflow.md),
   [QP convergence](qp_workflow.md) or [DMRG refinement](dmrg.md).
 - To calculate driven spectra, first obtain and interpret the static states,
   then follow [Floquet calculations](floquet.md) and [spectroscopy](spectroscopy.md).
 - To look up a parameter, use the [constructor reference](reference/models.md),
   [solver options](reference/options.md) and [input-format reference](reference/configuration.md).
-
-The small installation test above and the reference junction used in the next
-workflow are deliberately different cases. Compare expected energies using
-matched Hamiltonians and numerical settings.

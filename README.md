@@ -37,8 +37,8 @@ The Python modules `qdjj_solver.common`, `qdjj_solver.qp_solver`, and
 
 | I want to… | Start here |
 |---|---|
-| Run a checked calculation | [Install](#install) and [calculate a doublet](#first-calculation), or [run a JSON input](#command-line) |
-| Locate a parity transition or calculate a current | [Static states](https://github.com/rokzitko/qdjj_solver/blob/main/docs/static_calculations.md) and [phase scans](https://github.com/rokzitko/qdjj_solver/blob/main/docs/workflows.md) |
+| Run a checked calculation | [Install and check the environment](https://github.com/rokzitko/qdjj_solver/blob/main/docs/getting_started.md), then [calculate a doublet](#first-calculation) or [run a JSON input](#command-line) |
+| Locate a parity transition or calculate a current | [Reproduce the junction spectrum](https://github.com/rokzitko/qdjj_solver/blob/main/examples/01_subgap_states/README.md#run), [set your own parameters](https://github.com/rokzitko/qdjj_solver/blob/main/docs/static_calculations.md#use-a-measured-gap-and-gate-setting) and [locate the crossing](https://github.com/rokzitko/qdjj_solver/blob/main/docs/workflows.md#locate-a-parity-crossing) |
 | Decide whether to increase the QP cutoff or the bath size | **[Convergence study and cutoff map](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md#which-parameter-should-i-increase)**: separate both errors against DMRG for the odd doublet |
 | Check a new parameter set | [QP dimensions and cutoffs](https://github.com/rokzitko/qdjj_solver/blob/main/docs/qp_workflow.md), [reservoir refinement](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reservoir_workflow.md) and [DMRG bond dimensions](https://github.com/rokzitko/qdjj_solver/blob/main/docs/dmrg.md) |
 | Drive a junction or compute a spectrum | [Floquet calculations](https://github.com/rokzitko/qdjj_solver/blob/main/docs/floquet.md) and [spectroscopy](https://github.com/rokzitko/qdjj_solver/blob/main/docs/spectroscopy.md) |
@@ -62,7 +62,7 @@ compiler**, and **Python development headers** for the interpreter being used.
 Install them before running pip:
 
 - **Linux:** GCC or Clang; on Debian/Ubuntu, for example, install
-  `build-essential` and `python3-dev` (or the development package matching your
+  `build-essential`, `python3-dev` and `python3-venv` (use packages matching your
   Python version).
 - **macOS:** Xcode Command Line Tools (`xcode-select --install`).
 - **Windows:** Visual Studio C++ Build Tools with the C++ workload and Windows SDK.
@@ -70,21 +70,36 @@ Install them before running pip:
 Pip obtains CMake and pybind11 as needed, but does **not** install a C++ compiler
 or Python development headers.
 
+Use Git to get the source, or unpack a release source archive. Keep the source
+directory for the example scripts and inputs; pip installs the package and
+commands separately.
+
 ```sh
 git clone https://github.com/rokzitko/qdjj_solver.git
 cd qdjj_solver
 ```
 
-Choose **one** of these installation alternatives. The **`[dmrg]` extra is
-required for every DMRG example below**, including continuation and
-`examples/00_first_calculation/run.py --profile full`; it installs TeNPy and HDF5 support for saved
-MPS states. The base installation supports models and the QP solver without TeNPy.
+From the directory containing `pyproject.toml`, create a virtual environment.
+On macOS/Linux:
 
 ```sh
-python -m pip install .                 # models and QP solver
-python -m pip install '.[dmrg]'         # add DMRG and saving of MPS states (recommended)
-python -m pip install -e '.[dmrg,dev]'  # development installation
+python3 -m venv .venv
+source .venv/bin/activate
 ```
+
+In Windows PowerShell use `py -3 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
+Choose **one** command in the activated environment:
+
+| Calculation | Install from the source directory |
+|---|---|
+| Models, QP, finite-bath ED and the first example | `python -m pip install .` |
+| QP with Matplotlib for phase scans | `python -m pip install '.[plots]'` |
+| QP and DMRG, including TeNPy and HDF5 for MPS checkpoints | `python -m pip install '.[dmrg]'` |
+| Both backends and plotting | `python -m pip install '.[dmrg,plots]'` |
+
+Check `qdjj-solver --version`, then run `python -B examples/quickstart.py`.
+If either command fails, see [installation checks](https://github.com/rokzitko/qdjj_solver/blob/main/docs/getting_started.md#check-the-installation).
+For an editable development installation see [Contributing](https://github.com/rokzitko/qdjj_solver/blob/main/CONTRIBUTING.md).
 
 ## First calculation
 
@@ -102,9 +117,10 @@ assert max(qp.residuals) < 1e-9
 assert abs(qp.qp_weights[0].sum() - 1) < 1e-12
 ```
 
-From the main source directory, the same QP-only example runs with
-`python -B examples/quickstart.py`.
-It computes the lowest state in the selected sector of a small finite model.
+`examples/quickstart.py` runs this calculation and exits. To try the subsequent
+Python blocks, run the block above in the same Python session first.
+
+The calculation gives the lowest state in one sector of a small finite model.
 Here energies are in units of the gap, `gamma=0.3` is the total hybridization
 of both leads, and `phi=0.8` is their phase difference in radians. To identify
 the global ground state, compare the relevant even and odd sectors.
@@ -193,6 +209,13 @@ Run `python -B examples/00_first_calculation/run.py` for QP with the base instal
 With the `[dmrg]` extra installed, add `--profile full` for all three
 calculations (QP expansion, DMRG and exact diagonalization).
 
+For a junction whose ground state **changes parity** as the phase varies, run
+`python -B examples/01_subgap_states/run.py`. The base installation suffices.
+[Tutorial 01](https://github.com/rokzitko/qdjj_solver/blob/main/examples/01_subgap_states/README.md)
+uses a different bath and dot; expect `critical_phase` near `1.843` radians
+at cutoff two. The [phase scan](https://github.com/rokzitko/qdjj_solver/blob/main/docs/workflows.md)
+shows how to repeat this calculation with your own JSON input.
+
 ## Command line
 
 To specify a calculation in an input file, save the following text as
@@ -227,7 +250,7 @@ from the main source directory. The DMRG solve and `--resume` commands require
 the `[dmrg]` extra: install it first with `python -m pip install '.[dmrg]'`.
 
 ```sh
-qdjj-solver solve examples/qp.json --output results/qp.json --save-states
+qdjj-solver solve examples/qp.json --output results/repository-qp.json --save-states
 qdjj-solver solve examples/dmrg.json --output results/dmrg.json --save-states
 qdjj-solver solve examples/dmrg_refined.json --resume results/dmrg.json --output results/refined.json --save-states
 ```

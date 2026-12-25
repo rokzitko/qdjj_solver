@@ -27,12 +27,14 @@ The following setup is generated from the shared input and runs in a fresh
 Python session. The Python listings in this manual build on one another in
 reading order. Keep \code{bath} and \code{model} for the driven examples.
 Energies are in gap units and the QP cutoff is a many-body approximation to
-the declared finite bath.
+the declared finite bath. This is the four-pair junction of \cref{sec:subgap}.
+The installation check uses a smaller bath and different dot parameters.
 
 \input{generated/practical_code}
 
-The last array compares the spin projections of the doublet. Their degeneracy
-is a check at zero field; in a finite field both must be included when finding
+The three arrays give the two even energies, then the lowest odd energy
+for $S_z=+1/2$ and for $S_z=-1/2$, respectively. The degeneracy of the doublet
+is a check at zero field; in a finite field both projections must be included when finding
 the global minimum. The even sector supplies the singlet $S$ and excited
 singlet $S^*$. At the reference point,
 $E_D-E_S=\q{static.doublet_energy}$ and
@@ -55,6 +57,9 @@ Each observable array has one entry per returned state. The current derivative
 is reported in energy units; multiplying it by $2e/\hbar$ gives the physical
 current. For a normalized gap-unit calculation, the corresponding dimensionless
 number is $I/(2e\Delta/\hbar)$.
+For example, at a physical gap of $200\,\mu\mathrm{eV}$ one current unit
+is approximately $97.4\,\mathrm{nA}$. For inputs in meV, divide the
+reported phase derivative by the gap in meV before applying this factor.
 
 \begin{lstlisting}
 current = even.observables["phase_derivative"][0].real
@@ -76,13 +81,16 @@ operators use the transformation described in \cref{sec:coordinates}.
 
 The QP script \code{examples/handbook/scan.py} scans phase at zero field and
 zero spin-dependent direct hopping. Spin degeneracy then permits one doublet
-projection. It saves both sector results at each completed point and records
-model and solver failures. Its plotting mode reads those saved results without solving
+projection. It saves scalar records for both sectors and records model and
+solver failures. Its plotting mode reads \texttt{scan.json} without solving
 again. Follow the smooth sector branches first, then construct their lower
 envelope and ground-state current as in \cref{fig:primer-current}.
 
-Use a dense phase grid to locate parity crossings, and refine the QP cutoff and
-bath to converge their positions. Track states through same-sector crossings
+Bracket a change of sign of $E_D-E_S$ and solve for its zero using both
+sector energies. At a simple crossing the two slopes generally differ:
+the one-sided currents follow the lower branch on each side. Refine the
+phase grid to check for missed crossings, then the QP cutoff and bath
+to converge their positions. Track states through same-sector crossings
 using symmetries, observables and, in compatible coordinates, overlaps.
 At exact degeneracy compare the complete relevant subspace.
 

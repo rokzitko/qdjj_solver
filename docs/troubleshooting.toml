@@ -19,6 +19,29 @@ the software version and any version information saved with the result on the
 '''
 
 [[section]]
+title = "Installation and example files"
+
+[[section.entry]]
+symptom = "Missing `venv` or `ensurepip`, or an externally managed Python environment"
+remedy = "Use a [virtual environment](getting_started.md#install-the-package). On Debian/Ubuntu install the matching `python3-venv` package. Activate the environment before running pip."
+
+[[section.entry]]
+symptom = "Pip fails to build the wheel, cannot find a C++ compiler or cannot find `Python.h`"
+remedy = "Check the first compiler or CMake error. Install a C++17 toolchain and development headers for the Python used to create the environment. See the [platform prerequisites](getting_started.md#install-the-package)."
+
+[[section.entry]]
+symptom = "`qdjj-solver` missing, wrong version or Python cannot import `qdjj_solver`"
+remedy = "Reactivate the environment and [check the installation](getting_started.md#check-the-installation). Use `python -m qdjj_solver.cli` in place of `qdjj-solver`. The module name includes `.cli`."
+
+[[section.entry]]
+symptom = "Cannot find `examples/` or an input file"
+remedy = "Run from the matching source checkout or unpacked source archive. The installed wheel contains the solver packages; the scripts and example JSON files live in the source tree."
+
+[[section.entry]]
+symptom = "`scan.py` cannot import Matplotlib"
+remedy = "From the source root, install `python -m pip install '.[plots]'`. If `scan.json` contains the complete successful grid, [repeat just the plotting step](workflows.md#run-a-phase-scan) with the same output directory."
+
+[[section]]
 title = "Input files, models and static calculations"
 
 [[section.entry]]
@@ -44,7 +67,7 @@ remedy = "Omit `eta_charge` or set it to `None` (JSON `null`). Check eta parity 
 [[section.entry]]
 message = "fermion parity and twice_sz are incompatible"
 symptom = "Fermion parity and `twice_sz` are incompatible"
-remedy = "Even parity requires an even integer `twice_sz`; odd parity an odd one."
+remedy = 'Omitting `twice_sz` selects 1 even if you changed parity. Use `{"parity": 0, "twice_sz": 0}` for the singlet and `{"parity": 1, "twice_sz": 1}` for the spin-up doublet. Use `"twice_sz": null` for all spin projections.'
 
 [[section.entry]]
 message = "empty symmetry sector"
@@ -99,7 +122,7 @@ remedy = "Reusing MPS states requires the same canonical basis, mode ordering an
 [[section.entry]]
 message = "this result has no supported Fock state artifact"
 symptom = "No supported state artifact, or checkpoint missing"
-remedy = "Save with `save_states=True` or `--save-states`, and keep both the JSON and its named wavefunction file."
+remedy = "Read scalar records with the `json` module. For `load_result`, save with `save_states=True` or `--save-states` and keep the JSON and its named wavefunction file together. [Scan records](workflows.md#reload-states-when-new-matrix-elements-are-needed) omit wavefunctions."
 
 [[section.entry]]
 message = "checksum mismatch"

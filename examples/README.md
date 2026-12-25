@@ -15,6 +15,15 @@ Install from source following the root README's
 including a C++ compiler and the Python development headers. Run all
 commands from the main source directory.
 
+For a first junction calculation start with [00](00_first_calculation/README.md)
+to check the installation, then [01](01_subgap_states/README.md) to find a
+parity crossing. The quick profiles of both run with the base installation.
+Use `python -B tools/check_tutorials.py 00_first_calculation 01_subgap_states --keep runs/checked`
+to check both and retain `runs/checked/<tutorial>/quick/results.json`.
+Without `--keep` the checker uses a temporary directory. It compares
+`results.json` with the full-precision values in `reference/quick.json`.
+Use those files for numerical checks; the README tables round the values.
+
 ## Tutorials
 
 <!-- BEGIN generated: tutorials (tools/gen_docs.py) -->

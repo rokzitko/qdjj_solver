@@ -15,8 +15,18 @@ To report a problem, provide a small input file that reproduces it, the error me
 the software version and any version information saved with the result on the
 [issue page](https://github.com/rokzitko/qdjj_solver/issues).
 
-Messages are abridged; the source is `docs/troubleshooting.toml`, and every quoted message is
-checked against the error messages in the code.
+The table summarizes symptoms and remedies from `docs/troubleshooting.toml`.
+The documentation build checks solver error fragments against the source.
+
+## Installation and example files
+
+| Message or symptom | What to check |
+|---|---|
+| Missing `venv` or `ensurepip`, or an externally managed Python environment | Use a [virtual environment](getting_started.md#install-the-package). On Debian/Ubuntu install the matching `python3-venv` package. Activate the environment before running pip. |
+| Pip fails to build the wheel, cannot find a C++ compiler or cannot find `Python.h` | Check the first compiler or CMake error. Install a C++17 toolchain and development headers for the Python used to create the environment. See the [platform prerequisites](getting_started.md#install-the-package). |
+| `qdjj-solver` missing, wrong version or Python cannot import `qdjj_solver` | Reactivate the environment and [check the installation](getting_started.md#check-the-installation). Use `python -m qdjj_solver.cli` in place of `qdjj-solver`. The module name includes `.cli`. |
+| Cannot find `examples/` or an input file | Run from the matching source checkout or unpacked source archive. The installed wheel contains the solver packages; the scripts and example JSON files live in the source tree. |
+| `scan.py` cannot import Matplotlib | From the source root, install `python -m pip install '.[plots]'`. If `scan.json` contains the complete successful grid, [repeat just the plotting step](workflows.md#run-a-phase-scan) with the same output directory. |
 
 ## Input files, models and static calculations
 
@@ -26,7 +36,7 @@ checked against the error messages in the code.
 | The configuration or one of its sections (`model`, `bath`, `sector`, `solver`) must be an object | Use `{...}` for these objects, JSON booleans for yes/no settings and integers for sector values. Check the reported field path for typos. |
 | Hamiltonian does not conserve `S_z` | For spin-mixing terms or spin-flip drives choose `Sector(parity, twice_sz=None)`, or JSON `"twice_sz": null`. |
 | The additive eta charge changes under a Hamiltonian term | Omit `eta_charge` or set it to `None` (JSON `null`). Check eta parity separately. |
-| Fermion parity and `twice_sz` are incompatible | Even parity requires an even integer `twice_sz`; odd parity an odd one. |
+| Fermion parity and `twice_sz` are incompatible | Omitting `twice_sz` selects 1 even if you changed parity. Use `{"parity": 0, "twice_sz": 0}` for the singlet and `{"parity": 1, "twice_sz": 1}` for the spin-up doublet. Use `"twice_sz": null` for all spin projections. |
 | Empty symmetry sector, or more eigenpairs requested than states | Check the quantum numbers, the QP cutoff, the included modes and the number of requested eigenstates. |
 | Invalid QP cutoff | Use `0 <= cutoff <= h.bath_modes` after model compression, or `None` (JSON `null`) for the full space. Set `cutoff` explicitly to 0 or `null` for impurity-only QP command-line inputs. |
 | Sector dimension exceeds `max_dimension` | Count states with Python [`dimension()`](qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory) before raising `max_dimension`; consider a converged QP cutoff or DMRG. |
@@ -37,7 +47,7 @@ checked against the error messages in the code.
 | DMRG requires `cutoff=null` | Omit the JSON cutoff or set it to `null`; the MPS bond dimension `chi_max` controls the approximation. |
 | Finite-problem convergence failed | Inspect residuals, orthonormality, energy ordering and sweep histories; increase the bond dimension, the number of sweeps or the number of initial-state trials as appropriate. |
 | Initial or compared states have incompatible coordinates or layout | Reusing MPS states requires the same canonical basis, mode ordering and site grouping; start a new calculation if these change. |
-| No supported state artifact, or checkpoint missing | Save with `save_states=True` or `--save-states`, and keep both the JSON and its named wavefunction file. |
+| No supported state artifact, or checkpoint missing | Read scalar records with the `json` module. For `load_result`, save with `save_states=True` or `--save-states` and keep the JSON and its named wavefunction file together. [Scan records](workflows.md#reload-states-when-new-matrix-elements-are-needed) omit wavefunctions. |
 | Checksum or scalar-record mismatch | Recover the matching JSON and wavefunction files from the same save. Editing the JSON invalidates the checksum that links it to the wavefunction file. |
 
 ## Floquet calculations, matrix elements and spectra

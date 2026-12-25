@@ -30,7 +30,7 @@ Reference-model reservoir object. Omitted means a cosh grid with pairs=8; an exp
 
 ### `sector`
 
-Sector constructor keys parity, twice_sz, eta, particle_number, eta_charge. Omitted uses Sector(); non-null labels must be integers.
+Sector constructor keys parity, twice_sz, eta, particle_number, eta_charge. Defaults apply per field: parity and twice_sz each default to 1, the other labels to null. Use `{"parity": 0, "twice_sz": 0}` for the even spin-zero projection or `"twice_sz": null` to include all spin projections. Parity must be 0 or 1; other non-null labels must be integers.
 
 ### `cutoff`
 

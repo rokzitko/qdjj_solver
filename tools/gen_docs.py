@@ -347,8 +347,8 @@ def troubleshooting():
     data = tomllib.loads((ROOT/"docs"/"troubleshooting.toml").read_text())
     strings = source_strings()
     lines = [NOTICE, "", "# Troubleshooting", "", data["intro"].strip(), "",
-             "Messages are abridged; the source is `docs/troubleshooting.toml`, and every quoted message is",
-             "checked against the error messages in the code.", ""]
+             "The table summarizes symptoms and remedies from `docs/troubleshooting.toml`.",
+             "The documentation build checks solver error fragments against the source.", ""]
     for section in data["section"]:
         lines += [f"## {section['title']}", "", "| Message or symptom | What to check |", "|---|---|"]
         for entry in section["entry"]:
@@ -644,8 +644,19 @@ def handbook_outputs():
     recorded = json.loads((ROOT/"examples"/"handbook"/"reference.json").read_text())["values"]
     rows = ["| Quantity | Expected value | Meaning |", "|---|---:|---|"]
     rows += [f"| `{key}` | {item['value']:.10g} | {item['description']} |" for key, item in recorded.items()]
-    def snippet(path, name):
-        return "<!-- docs-test: skip -->\n```python\n"+excerpt(path, name)+"\n```"
+    def snippet(path, name, setup="", report=""):
+        code = "\n".join(part for part in (setup, excerpt(path, name), report) if part)
+        return "<!-- docs-test: skip -->\n```python\n"+code+"\n```"
+    # Give the extracted function bodies the arguments and imports needed at the source root.
+    imports = "import json\nfrom pathlib import Path\nimport numpy as np\n"
+    read_config = ('\nsource = Path("examples/01_subgap_states/input/reference.json")\n'
+                   'config = json.loads(source.read_text())\n')
+    static_setup = (imports + "from qdjj_solver import Sector, load_result, save_result, solve\n"
+                    "from qdjj_solver.common.io import model_from_config\n" + read_config +
+                    'output = Path("runs/handbook/python-static")\n')
+    scan_setup = (imports + "from qdjj_solver import Sector, save_result, solve\n"
+                  "from qdjj_solver.common.io import model_from_config, write_json\n" + read_config +
+                  'output = Path("runs/handbook/python-scan")\npoints = 9\nrecords = []\n')
     dmrg = "examples/11_dmrg_convergence/run.py"
     ladder = "\n\n".join([excerpt(dmrg, "dmrg-imports"),
                           'profile = "quick"\noutput = Path("runs/dmrg-ladder")\n'
@@ -655,9 +666,10 @@ def handbook_outputs():
         "docs/interfaces.md": {"interface-setup": quick},
         "docs/static_calculations.md": {
             "reference-input": "```json\n"+json.dumps(config, indent=2)+"\n```",
-            "static-example": snippet("examples/handbook/static.py", "static"),
+            "static-example": snippet("examples/handbook/static.py", "static", static_setup,
+                                      "print(signed_gap, pair_gap, current)"),
             "static-results": "\n".join(rows)},
-        "docs/workflows.md": {"scan-example": snippet("examples/handbook/scan.py", "scan")},
+        "docs/workflows.md": {"scan-example": snippet("examples/handbook/scan.py", "scan", scan_setup)},
         "docs/custom_models.md": {"custom-example": snippet("examples/handbook/custom.py", "custom")},
         "docs/dmrg.md": {"dmrg-example": f"<!-- docs-test: requires dmrg -->\n```python\n{ladder}\n```"},
     }

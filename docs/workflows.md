@@ -8,15 +8,17 @@ failure. This chapter follows the reference junction of
 
 ## Run a phase scan
 
-With `.[plots]` installed, run from the source root:
+Run from the source root. The first command adds Matplotlib if you have
+only the base package:
 
 ```sh
+python -m pip install '.[plots]'
 python -B examples/handbook/scan.py --output runs/handbook/scan
-python -B examples/handbook/scan.py --output runs/handbook/scan --plot-only
 ```
 
-The first command evaluates nine phases from zero through $\pi$, saving both sector
-records, `scan.json` and `scan.png`. The [script](../examples/handbook/scan.py)
+The scan normally finishes silently. Look for `runs/handbook/scan/scan.png`,
+`scan.json` and nine pairs of files `000-even.json`, `000-odd.json` through
+`008-even.json`, `008-odd.json`. The [script](../examples/handbook/scan.py)
 accepts `--points` (at least two) and `--input` for a **zero-field, two-lead
 QP reference junction**. It requires
 `field=0` and `rho_ws=0` so that the two doublet projections are degenerate.
@@ -26,18 +28,57 @@ table stores energies and phase derivatives in the input energy units; plotting
 divides both by the gap. For a split doublet, [compare both spin
 projections](static_calculations.md#read-the-energies-before-plotting).
 
+The nine default phases run from zero to $\pi$ in steps of $\pi/8$.
+**The horizontal axis is phase divided by $\pi$**; the file stores radians.
+Point `002` is at $\pi/4$, close to but distinct from the static example's
+0.8 radians. The left panel shows the signed gap. The right panel shows
+the two branch currents. The ground state follows the singlet (S) where
+the gap is positive and the doublet (D) where it is negative.
+
+To scan the [modified gate input](static_calculations.md#use-a-measured-gap-and-gate-setting)
+instead, keep its results separate:
+
+```sh
+python -B examples/handbook/scan.py --input runs/handbook/gate.json --points 17 --output runs/handbook/gate-scan
+```
+
+### Recover a plot
+
 Use a fresh `--output` directory for each scan (default `results/handbook-scan`).
 Rerunning starts at index zero and can leave old files beyond a shorter grid.
 `--plot-only` reads just `scan.json` there, using its saved input and grid.
 After interruption check the row count and final phase: a partial table
 containing only successful rows can still produce a plot.
 
-The loop below is extracted from that script. `config`, `output` and `points`
-are its explicit arguments, and `records` starts as an empty list.
+If the run failed on `import matplotlib` after saving the points, install
+`.[plots]` as above and replot the completed table without solving again:
+
+```sh
+python -B examples/handbook/scan.py --output runs/handbook/scan --plot-only
+```
+
+### Run the numerical loop in Python
+
+This optional alternative needs only the base installation. It uses the
+supplied zero-field input and writes a separate `runs/handbook/python-scan/`
+directory. The complete script also checks the input restrictions above
+and plots the results. For your own inputs use its `--input` option.
 
 <!-- BEGIN generated: scan-example (tools/gen_docs.py) -->
 <!-- docs-test: skip -->
 ```python
+import json
+from pathlib import Path
+import numpy as np
+from qdjj_solver import Sector, save_result, solve
+from qdjj_solver.common.io import model_from_config, write_json
+
+source = Path("examples/01_subgap_states/input/reference.json")
+config = json.loads(source.read_text())
+output = Path("runs/handbook/python-scan")
+points = 9
+records = []
+
 for index, phi in enumerate(np.linspace(0., np.pi, points)):
     point = {**config, "model": {**config.get("model", {}), "phi": float(phi)}}
     row = dict(index=index, phi=float(phi), status="ok")
@@ -65,52 +106,152 @@ with their error messages. Plotting a complete scan requires
 successful results at every point. In a separate DMRG scan, also store and inspect the convergence
 flags to identify which states satisfy the finite-problem checks.
 
-## Identify branches before taking a minimum
+## Locate a parity crossing
 
-Follow the lowest even energy and lowest odd energy separately. Their difference
-can cross zero; the nonnegative excitation is its absolute value. Construct the
-global ground-state current from the lower branch only after retaining both
-state-resolved currents. Refine scan density to locate crossings, and refine the
-bath and many-body representation to converge the underlying energy branches.
+Run this analysis from the source root after the [nine-point scan](#run-a-phase-scan). With the
+Python loop above, change `folder` to `runs/handbook/python-scan`. For the
+gate example use `runs/handbook/gate-scan` and `points = 17`.
 
-The energy ordering of excited states can change within a sector. To follow a particular state,
+<!-- docs-test: skip -->
+```python
+import json
+from math import isclose, pi
+from pathlib import Path
+
+folder = Path("runs/handbook/scan")
+points = 9
+scan = json.loads((folder/"scan.json").read_text())
+rows = scan["points"]
+if len(rows) != points or any(
+    r["status"] != "ok" or not isclose(r["phi"], i*pi/(points-1))
+    for i, r in enumerate(rows)
+):
+    raise ValueError("Check scan.json for failed or missing points")
+
+gaps = [r["doublet"] - r["singlet"] for r in rows]
+brackets = [(rows[i]["phi"], rows[i+1]["phi"])
+            for i, (x, y) in enumerate(zip(gaps, gaps[1:])) if x*y < 0]
+print(brackets)
+```
+
+`scan.json` stores the original `input` and the `points` array. Use each
+row's `phi`, even if `input.model.phi` still reads `0.8`. `singlet` and
+`doublet` are sector energies, and `residual` is the larger of the two
+**lowest-state** residuals. For the other roots inspect the sector files.
+
+### Identify branches before taking a minimum
+
+The excitation energy is the absolute gap. To obtain the ground-state
+current, keep the sign: take `current_singlet` for a positive gap and
+`current_doublet` for a negative one. At a crossing retain both one-sided
+currents. For the supplied junction, two rows bracket the sign change:
+
+| Index | Phase (radians) | $(E_D-E_S)/\Delta$ | Lower state | $I/(2e\Delta/\hbar)$ |
+|---|---:|---:|---|---:|
+| 4 | 1.57080 | +0.029982 | S | +0.090543 |
+| 5 | 1.96350 | −0.013962 | D | −0.013605 |
+
+Excited states can change order within a sector. To follow one state,
 compare symmetry labels, observables and overlaps in compatible coordinates.
-At exact degeneracy, compare the whole relevant subspace. Use these physical
-labels and overlaps to track states as their energy ordering changes.
+At exact degeneracy compare the whole relevant subspace.
+
+### Refine the crossing
+
+The test above finds **strict** sign changes between neighbours. If a
+sample is zero or comparable to the numerical uncertainty, examine both
+sides before assigning parity. A tangency or two crossings in a single
+interval can escape this test. Increase `--points` and inspect the branches
+when the gap is small.
+
+To refine each bracket, continue in the same session. Brent's method
+recalculates the two sector minima at trial phases, using the saved input:
+
+<!-- docs-test: skip -->
+```python
+from scipy.optimize import brentq
+from qdjj_solver import Sector, solve
+from qdjj_solver.common.io import model_from_config
+
+config = scan["input"]
+settings = dict(cutoff=config.get("cutoff", 2), options=config.get("solver"))
+
+def signed_gap(phi):
+    model = {**config.get("model", {}), "phi": phi}
+    h = model_from_config({**config, "model": model}, default_compress=False)
+    even = solve(h, sector=Sector(0, 0), **settings)
+    odd = solve(h, sector=Sector(1, 1), **settings)
+    return odd.energies[0] - even.energies[0]
+
+crossings = [brentq(signed_gap, a, b) for a, b in brackets]
+print(crossings)  # radians
+```
+
+Expect **1.84260 radians** for the supplied junction and **1.63069 radians**
+for the changed gate. [Tutorial 01](../examples/01_subgap_states/README.md#run)
+scans a full period, so it also finds the symmetry-related crossing at
+$2\pi-\phi_c$ for the supplied junction.
+
+## Check the precision of the transition phase
+
+Repeat the scan and root search with copies of the original input. Change
+`cutoff` and `bath.pairs` independently and use a fresh output directory
+each time. The same nine-point grid brackets the first crossing for all
+four cases below. Recheck the bracket after each parameter change.
+
+| Level pairs per lead | QP cutoff | Crossing (radians) |
+|---:|---:|---:|
+| 4 | 2 | 1.84260 |
+| 4 | 3 | 1.91205 |
+| 6 | 2 | 1.84311 |
+| 6 | 3 | 1.91284 |
+
+At four pairs the cutoff step moves the crossing by about 0.069 radians.
+The bath step at cutoff two moves it by only 0.00052 radians. For a target
+of 0.01 radians the cutoff change alone exceeds the tolerance. Test higher
+cutoffs at both bath sizes before drawing a continuum conclusion. The digits
+above identify reproducible finite calculations; these two refinements give
+no bound on the remaining error.
 
 ## Analyse scalar records without a solver
 
-Scalar JSON records suffice for energies, previously calculated observables, diagnostics
-and plotting. From the output directory, ordinary Python can read them:
+Scalar JSON records suffice for energies, previously calculated observables,
+diagnostics and plotting. From the source root, read the first even record:
 
 <!-- docs-test: skip -->
 ```python
 import json
 from pathlib import Path
 
-record = json.loads(Path("000-even.json").read_text())
+record = json.loads(Path("runs/handbook/scan/000-even.json").read_text())
 print(record["energies"])
 print(record["observables"]["phase_derivative"])
 print(record["calculation"]["qp_cutoff"])
 ```
 
-This output-dependent excerpt is tested against a freshly generated scan by the
-handbook checks. Resolve paths relative to the chosen output directory.
+Expect two energies starting near `-0.842549`, a vanishing ground-state
+phase derivative at zero phase and a cutoff of two.
 Complex values use real/imaginary objects;
 `qdjj_solver.common.io.complex_array` decodes that representation when needed.
 
 ## Reload states when new matrix elements are needed
 
-Wavefunction amplitudes are stored in the companion state file. Reuse the static example's
-`even.json`, saved with `save_states=True`, to calculate a new matrix element:
+`scan.py` saves scalar sector records. Calling `load_result` on them raises
+`this result has no supported Fock state artifact`. For new matrix elements
+at a scan point, take `scan["input"]`, set `model.phi` from the row and
+`sector` for each required state, then rerun `qdjj-solver solve` with
+`--save-states` and new output filenames.
+
+For the fixed point at 0.8 radians, first run the
+[static script](static_calculations.md#run-the-complete-example). It already
+saved the two even wavefunctions. From the source root:
 
 <!-- docs-test: skip -->
 ```python
 from qdjj_solver import load_result
 
-states = load_result("even.json")
+states = load_result("runs/handbook/static/even.json")
 charge = states.matrix_elements("charge")
-print(abs(charge[1, 0])**2)
+print(abs(charge[1, 0])**2)  # about 0.3731953
 ```
 
 The companion filename is stored in `state_artifact.file`. Keep it alongside the

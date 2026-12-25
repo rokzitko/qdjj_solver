@@ -290,6 +290,12 @@ The `qdjj-solver` command reads a JSON input file, with settings enclosed in
 | `solver` | Object | Chosen method's `SolverOptions` defaults |
 | `spectrum` | Object | Required by `spectrum`; unused by `solve` |
 
+**Set parity and spin together.** Each missing field keeps its own default.
+`{"parity": 0}` still selects `twice_sz=1`, incompatible with even parity.
+Use `{"parity": 0, "twice_sz": 0}` for the even $S_z=0$ sector or
+`{"parity": 0, "twice_sz": null}` for all even states regardless of spin
+projection. The Python equivalents are `Sector(0, 0)` and `Sector(0, None)`.
+
 Unknown top-level keys and unknown settings in the sections used by the
 command are reported with their location, such as `model.impurity.terms[0]`.
 `solve` ignores the contents of `spectrum`; only `reference` models read

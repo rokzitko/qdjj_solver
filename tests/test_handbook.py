@@ -68,6 +68,16 @@ def test_physics_manual_sector_dimensions():
     assert dimension(compressed.nimp, compressed.spins, 2, Sector(1, 1), compressed.eta_labels) == 409
 
 
+def test_first_saved_state_from_cli(tmp_path, monkeypatch):
+    source = ROOT/"examples/00_first_calculation/input/qp.json"
+    monkeypatch.chdir(tmp_path)
+    subprocess.run([sys.executable, "-B", "-m", "qdjj_solver.cli", "solve", str(source),
+                    "--output", "results/first.json", "--save-states"], check=True, timeout=60)
+    first = run_output_excerpt("results/first.json", "docs/getting_started.md")["first"]
+    assert first.metadata["dimension"] == 31
+    assert abs(first.energies[0] + .2950595967187083) < 1e-10
+
+
 def test_portable_static_workflow_and_cli(tmp_path, monkeypatch):
     from qdjj_solver import load_result
     source = tmp_path/"handbook"
@@ -87,23 +97,25 @@ def test_portable_static_workflow_and_cli(tmp_path, monkeypatch):
                    check=True, capture_output=True, timeout=60)
     np.testing.assert_allclose(load_result(output/"cli.json").energies,
                                load_result(output/"even.json").energies, atol=1e-10)
-    moved = tmp_path/"moved"
-    moved.mkdir()
+    moved = tmp_path/"moved/runs/handbook/static"
+    moved.mkdir(parents=True)
     scalar = json.loads((output/"even.json").read_text())
     for name in ("even.json", scalar["state_artifact"]["file"]):
         shutil.copy(output/name, moved/name)
     restored = load_result(moved/"even.json")
     assert restored.matrix_elements("charge").shape == (2, 2)
-    monkeypatch.chdir(moved)
-    session = run_output_excerpt("even.json")
+    monkeypatch.chdir(tmp_path/"moved")
+    session = run_output_excerpt("runs/handbook/static/even.json")
     np.testing.assert_allclose(session["charge"], restored.matrix_elements("charge"), atol=1e-13)
+    assert abs(abs(session["charge"][1, 0])**2 - .3731953) < 5e-8
 
 
-def run_output_excerpt(filename):
-    """Run the exact visible analysis block in a fresh directory containing its input."""
-    blocks = tool("run_doc_examples").code_blocks("docs/workflows.md")
-    (code,) = (text for kind, text, _ in blocks if kind == "skip" and f'"{filename}"' in text)
-    session = {}
+def run_output_excerpt(marker, page="docs/workflows.md", session=None):
+    """Run a visible block that needs files from the checkout or a preceding command."""
+    blocks = tool("run_doc_examples").code_blocks(page)
+    (code,) = (text for kind, text, _ in blocks if kind == "skip" and marker in text)
+    if session is None:
+        session = {}
     exec(code, session)
     return session
 
@@ -114,6 +126,43 @@ def phase_scan():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_handbook_junction_examples_from_source_root(tmp_path, monkeypatch, phase_scan):
+    monkeypatch.chdir(tmp_path)
+    source = Path("examples/01_subgap_states/input/reference.json")
+    source.parent.mkdir(parents=True)
+    shutil.copy(phase_scan.INPUT, source)
+    page = "docs/static_calculations.md"
+    static = run_output_excerpt("python-static", page)
+    assert abs(static["signed_gap"] - .09578810633) < 1e-9
+    assert abs(static["current"] - .05034773273) < 1e-9
+    assert static["even"].basis.dimension == 546
+
+    run_output_excerpt("python-scan")
+    folder = Path("runs/handbook/scan")
+    shutil.copytree("runs/handbook/python-scan", folder)
+    session = run_output_excerpt("brackets =")
+    run_output_excerpt("crossings =", session=session)
+    np.testing.assert_allclose(session["crossings"], [1.842596501], rtol=0, atol=1e-8)
+    table = session["scan"]
+    table["points"].pop()
+    (folder/"scan.json").write_text(json.dumps(table))
+    with pytest.raises(ValueError, match="failed or missing points"):
+        run_output_excerpt("brackets =")
+
+    run_output_excerpt("gate.json", page)
+    gate = json.loads(Path("runs/handbook/gate.json").read_text())
+    assert source.read_bytes() == phase_scan.INPUT.read_bytes()
+    run_script(ROOT/"examples/handbook/static.py", "--input", "runs/handbook/gate.json",
+               "--output", "runs/handbook/gate", cwd=tmp_path)
+    values = json.loads(Path("runs/handbook/gate/summary.json").read_text())["values"]
+    assert abs(values["signed_gap"] - .01545626746) < 1e-9  # meV
+    assert abs(values["current"] - .01073553913) < 1e-9  # meV per radian
+    phase_scan.compute(gate, folder, 9)
+    session = run_output_excerpt("brackets =")
+    run_output_excerpt("crossings =", session=session)
+    np.testing.assert_allclose(session["crossings"], [1.630691489], rtol=0, atol=1e-8)
 
 
 @pytest.mark.parametrize("changes", [{"field": .4}, {"rho_ws": .1}])
@@ -157,13 +206,14 @@ def test_scan_uses_input_gap_and_solver(phase_scan, tmp_path, monkeypatch):
 
 def test_scan_analysis_does_not_resolve_states(tmp_path, monkeypatch, phase_scan):
     pytest.importorskip("matplotlib")
-    run_script(ROOT/"examples/handbook/scan.py", "--points", 3, "--output", tmp_path, cwd=tmp_path)
-    assert len(json.loads((tmp_path/"000-even.json").read_text())["energies"]) == 2
+    output = tmp_path/"runs/handbook/scan"
+    run_script(ROOT/"examples/handbook/scan.py", "--points", 3, "--output", output, cwd=tmp_path)
+    assert len(json.loads((output/"000-even.json").read_text())["energies"]) == 2
     def forbidden(*args, **kwargs):
         raise AssertionError("analysis must not invoke a solver")
     monkeypatch.setattr(phase_scan, "solve", forbidden)
-    phase_scan.plot(tmp_path)
-    record = json.loads((tmp_path/"scan.json").read_text())
+    phase_scan.plot(output)
+    record = json.loads((output/"scan.json").read_text())
     assert len(record["points"]) == 3
     assert all(row["status"] == "ok" for row in record["points"])
     assert record["points"][0]["doublet"] > record["points"][0]["singlet"]
