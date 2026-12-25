@@ -13,6 +13,12 @@ size $K$, the number of drive samples and the propagator time step; see
 quadrature refinement at fixed bandwidth targets a finite-band continuum model.
 Approaching the wide-band limit additionally requires increasing the bandwidth.
 
+For a worked separation of QP and bath errors, see the
+[doublet energy study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+in the Git checkout. Its cutoff map and timing plots complement the
+[observable-specific cutoff study](qp_convergence.md) and
+[reservoir benchmarks](bath_representations.md#measured-comparison).
+
 ## QP diagonalization
 
 The QP expansion follows the authors' [ASQ variational manuscript](references.md#qp-variational-method),
@@ -43,14 +49,15 @@ Dense diagonalization, sparse ARPACK diagonalization, and a matrix-free method
 solve $PHP$. The matrix-free method applies the Hamiltonian to vectors without
 storing the full matrix. Automatic method selection depends on the Hilbert-space
 dimension, with basis and matrix-storage limits checked in advance.
-ARPACK accepts a Ritz value only when its residual is small relative to the value itself, so
-it cannot converge an eigenvalue that is exactly zero and silently returns other states instead;
-such zeros occur in decoupled limits, for example the doublet at $\Gamma=0$. The sparse and
+Near zero, ARPACK's relative convergence test has a very small absolute floor.
+An unshifted iteration can miss a zero eigenvalue and return higher states
+with small residuals. An example at risk is the doublet at $\Gamma=0$. The sparse and
 matrix-free methods therefore iterate with $H-\sigma$, where $\sigma$ lies an irrational offset
 below the smallest diagonal element (recorded as `metadata["spectral_shift"]`), and report
 energies and residuals of $H$ itself. They also check Ky Fan's bound: the sum of the $j$ lowest
 energies cannot exceed the sum of the $j$ smallest diagonal elements. A violation indicates
 missed eigenvalues; the calculation is then repeated with a second shift, or an error is reported.
+Passing the bound alone cannot establish that the lowest multiplet is complete.
 `method='schur'` eliminates a diagonal two-QP block below its poles when seeking
 the lowest state at cutoff two.
 The implementation treats off-diagonal entries of magnitude at most `1e-13`

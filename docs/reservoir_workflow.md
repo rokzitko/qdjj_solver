@@ -11,6 +11,7 @@ and retained quasiparticles must be distinguished.
 | Representation | Typical use | What to inspect |
 |---|---|---|
 | `cosh_grid` | A transparent quadrature for a flat finite band | Level-pair refinement and the normal-measure diagnostic |
+| `twisted_grid` | [QP spectra into the continuum](spectroscopy.md#spectra-into-the-continuum) | Change the number of pairs and twists independently at fixed broadening |
 | `fit_surrogate` | Compact fits to the imaginary-frequency hybridization | Fitting interval, objective, initial guesses, seed and independent validation error |
 | `chain_expansion` | Deterministic Padé-derived reservoirs, returned in star coordinates | Signed level count, odd/even sequences and finite/wide-band target |
 | `DiscreteBath` | Explicit or independently designed quadrature | Nodes, positive weights, density normalization and provenance |
@@ -66,6 +67,22 @@ Assess the accuracy of a gap-edge excitation or current by refining the bath and
 comparing that observable. `max_nfev` sets the computational budget for each fit start;
 the resulting accuracy is determined by these separate checks.
 
+For real-frequency comparisons, `qdjj_solver.retarded_hybridization_g` gives
+the flat finite-band kernel at $z=E+i\eta$. The default `eta=0.` takes the
+retarded limit. Away from the band edges, check the sign and normalization
+of its imaginary part against the BCS continuum:
+
+```python
+from qdjj_solver import retarded_hybridization_g
+
+energy = np.array([-2., 0., 2.])
+g = retarded_hybridization_g(energy, delta=1., bandwidth=10.)
+np.testing.assert_allclose(g.imag, np.array([-1., 0., 1.])/np.sqrt(3), atol=1e-14)
+```
+
+This kernel enters the non-interacting reference in
+[Tutorial 12](../examples/12_ionization/README.md).
+
 ## Refine the physical observable
 
 1. Fix the physical Hamiltonian and the target continuum: gap, bandwidth,
@@ -83,6 +100,10 @@ Keep the bath fixed when comparing QP and DMRG, and keep the physical bandwidth
 fixed during a finite-band refinement. `wide_band=True` in `chain_expansion`
 selects an infinite-band target; its bandwidth parameter then specifies only
 the density normalization.
+
+The [doublet convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+uses this procedure with DMRG on each bath. Its level count $N$ corresponds
+to `2*pairs` for `cosh_grid`. The study is available in the Git checkout.
 
 ## Interpret comparative evidence
 

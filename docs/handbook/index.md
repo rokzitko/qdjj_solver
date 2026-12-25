@@ -15,7 +15,9 @@ representation and the bath discretization separately.
 
 The HTML edition and this PDF use the same canonical chapters. Source-file links
 identify the corresponding software revision; the matching source distribution
-contains the examples and public inputs needed to run them offline.
+contains the examples and public inputs needed to run them offline. The
+separate [doublet convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+is available in the Git checkout.
 
 ```{toctree}
 :maxdepth: 1

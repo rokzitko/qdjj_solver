@@ -58,6 +58,13 @@ diagnostics. Use `True` for a calculation that must satisfy finite-problem
 criteria. The residual calculation has temporary memory costs and can be more
 demanding than an expectation value. Turning it off leaves convergence unverified.
 
+To inspect the MPS layout, use `result.prepared`, a
+[`PreparedModel`](reference/api.md#dmrg-backend-qdjj_solverdmrg_solver).
+It records the mode permutation `order`, the modes per site `groups` and
+the conserved `target_charge`. `qdjj_solver.dmrg_solver.prepare(h, sector)`
+constructs the layout without running sweeps. Match `mode_order` and
+`group_size` to the solver options when reproducing a saved calculation.
+
 The local Lanczos probability tolerance and the full-state residual tolerance
 are distinct. Convergence requires both adequate bond dimension and sufficiently
 accurate local solves. Increasing the bond dimension can reveal an optimization precision
@@ -65,12 +72,42 @@ limit that was previously hidden by truncation.
 
 ## Use the existing refinement helper
 
-The tested tutorial uses the following code. Here `h` and `sector` specify the
-finite problem, and the function `archive`, defined in the complete script, saves each completed step:
+This example runs the tutorial's quick refinement and writes `history.json`
+and an MPS checkpoint under `runs/dmrg-ladder`. Import `solve` and `SolverOptions`
+from `qdjj_solver.dmrg_solver` for the continuation. The top-level `solve`
+defaults to QP. Here `exact_solve` names the QP solver used for the full
+finite-bath reference.
 
 <!-- BEGIN generated: dmrg-example (tools/gen_docs.py) -->
-<!-- docs-test: skip -->
+<!-- docs-test: requires dmrg -->
 ```python
+from pathlib import Path
+
+from qdjj_solver import Sector, cosh_grid, load_result, reference_model, save_result
+from qdjj_solver.common.io import numerical_environment, write_json
+from qdjj_solver.dmrg_solver import SolverOptions, solve
+from qdjj_solver.dmrg_solver.convergence import converge_bond_dimension
+from qdjj_solver.qp_solver import solve as exact_solve
+
+profile = "quick"
+output = Path("runs/dmrg-ladder")
+output.mkdir(parents=True, exist_ok=True)
+
+h = reference_model(cosh_grid(pairs=1, delta=1., bandwidth=5.),
+                    u=1.6, gamma=.3, phi=.8, symmetry=False, compress=False)
+sector = Sector(1, 1)
+exact = exact_solve(h, cutoff=None, sector=sector)
+rows = []
+
+def archive(result, entry):
+    row = {**entry, "max_actual_bond": max(max(state.chi, default=1) for state in result.states),
+           "charge": result.observables["impurity_charge"],
+           "gram_error": result.metadata["gram_error"]}
+    rows.append(row)
+    write_json(output/"history.json", dict(rows=rows, exact_energy=exact.energies[0]))
+    print(f"chi={entry['chi_max']:2d} E={result.energies[0]:.12f} "
+          f"r={max(result.residuals):.3e} converged={entry['finite_problem_converged']}")
+
 options = SolverOptions(eigenpairs=1, seed_trials=1, seed=1729,
                         max_sweeps=40, min_sweeps=8, mixer_sweeps=4,
                         lanczos_probability_tolerance=1e-22)

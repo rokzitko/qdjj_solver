@@ -127,21 +127,29 @@ bath refinements to assess continuum accuracy.
 
 \section{Canonical coordinates}\label{sec:coordinates}
 
-All solvers act on the Hamiltonian written in \emph{canonical coordinates}: the impurity
-operators $d_\sigma$ and the Bogoliubov quasiparticles $\gamma_{li\sigma}$ of the
-\emph{isolated} reservoirs, \cref{eq:bogoliubov}. In these coordinates the reservoir
-Hamiltonian is diagonal. When the QP expansion converges rapidly, the coupled
+Both solvers use the \emph{canonical coordinates} declared by the model.
+By default the bath modes are the Bogoliubov quasiparticles $\gamma_{li\sigma}$
+of the isolated reservoirs (\cref{eq:bogoliubov}); direct hopping between leads
+remains an explicit interaction between their modes. With
+\code{bath_reference="coupled"} the quadratic bath including direct hopping
+is diagonalized first. This requires spin-conserving hopping and a gapped,
+unpolarized vacuum. The two choices give different truncated spaces; the
+coupled vacuum's energy shift is retained relative to the isolated reservoirs.
+When the QP expansion converges rapidly, the coupled
 ground state is dominated by components with few bath quasiparticles: the
 impurity is dressed by virtual quasiparticle excitations. Whether this description
 is adequate must be checked at the couplings of interest. The
 map from electron operators to canonical modes is stored with the model
-(\code{metadata["coordinates"]}); \code{h.physical_operator} applies it to any electron
-operator.
+(\code{metadata["coordinates"]}). Use \code{h.physical_operator} on an
+uncompressed model for an arbitrary electron operator.
 
 Two optional reductions exploit the symmetry of the single-dot junction. The eta
 representation diagonalizes the particle--hole-type symmetry of \cref{sec:symmetries}.
 Paired-mode compression keeps only the combination of mirror-symmetric levels that couples
-to the dot and freezes the decoupled (\enquote{dark}) combinations in their vacuum. Both
+to the dot and freezes the decoupled (\enquote{dark}) combinations in their vacuum.
+The supplied observables include the vacuum contractions of discarded modes;
+multiplying separately projected electron operators can lose these contractions.
+Both reductions
 depend on the parameters: the eta representation exists only at $\eps=0$, and the
 compressed modes depend on $\phi$. They are therefore switched off for driven calculations
 (\cref{sec:fixed-coordinates}).
@@ -185,8 +193,10 @@ and transition locations themselves.
 
 \begin{table}[htb]
 \centering\small
-\caption{Fock-space dimensions of the reference junction (two leads, \code{cosh_grid}),
-even sector $S_z=0$ / odd sector $S_z=\tfrac12$.}\label{tab:dimensions}
+\caption{Fock-space dimensions of the reference junction (two leads, \code{cosh_grid},
+\code{compress=False}, no eta restriction), even sector $S_z=0$ / odd sector
+$S_z=\tfrac12$. With eight pairs per lead the default half-filled Python model
+compresses to 32 bath modes and 409 odd states at $q=2$.}\label{tab:dimensions}
 \begin{tabular}{rrrrr}
 \toprule
 level pairs per lead & bath modes & $q=2$ & $q=3$ & $q=4$\\

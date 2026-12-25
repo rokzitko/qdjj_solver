@@ -148,7 +148,7 @@ isolated-vacuum construction supports general spin-mixing contacts.
 
 `reference_model` constructs a single dot with symmetric lead couplings.
 `gamma` is **total** hybridization:
-$\Gamma_l=\pi\rho\,t_l^2$ for the tunnelling amplitude $t_l$ of lead $l$, $\Gamma=\sum_l\Gamma_l$.
+$`\Gamma_l=\pi\rho\,t_l^2`$ for the tunnelling amplitude $t_l$ of lead $l$, $\Gamma=\sum_l\Gamma_l$.
 A symmetric junction uses $\Gamma/2$ per lead and phases $[-\phi/2,+\phi/2]$.
 Phases are in radians, with $\phi=\phi_R-\phi_L$. In the `(up, down)` spin order,
 the reference model's direct contact matrix is

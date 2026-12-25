@@ -4,7 +4,8 @@
 
 Generated from the argument parsers of both programs. Calculation files are described in
 [Input files and terminal commands](../interfaces.md#input-files-and-terminal-commands). Both
-programs return exit status 0 on success and 2 when a calculation fails.
+programs return 2 for recognized errors. Exit 0 can accompany unconverged DMRG states or
+Lanczos spectra; check the [saved diagnostics](../troubleshooting.md).
 
 ## `qdjj-solver`
 
@@ -74,4 +75,7 @@ Fit a particle-hole-symmetric BCS surrogate.
 | `--starts` | int | `4` | Number of optimization attempts with different initial guesses |
 | `--output` | path | required | Path of the output JSON bath file |
 
-`qpsolver` is the legacy QP-only program; `qdjj-solver` is the unified interface.
+For basis counts use Python [`dimension()`](../qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory).
+The legacy QP-only `qpsolver` rejects `backend` and defaults to `compress=true`
+for reference models. For example, `qpsolver dimension examples/qp_legacy.json`
+reads the [legacy input](../../examples/qp_legacy.json).

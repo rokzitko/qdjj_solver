@@ -80,7 +80,7 @@ The QP calculation copies the model metadata and adds the following fields. Addi
 
 ### `sector`
 
-All four Sector fields.
+Sector fields: parity, twice_sz, eta, particle_number, eta_charge.
 
 ### `qp_cutoff`
 
@@ -121,6 +121,10 @@ Whether the projected calculation used real arithmetic.
 ### `nnz`
 
 Stored sparse entry count if available, otherwise null.
+
+### `reuse`
+
+Booleans for reuse of the basis, projected operator, matrix and eigensystem. A fresh solve sets all four to false.
 
 ## DMRG calculation metadata
 
@@ -298,7 +302,7 @@ The input configuration as read.
 
 ### `spectrum`
 
-The estimator's record(): poles, flow velocities, twists, thresholds and sum-rule totals (flow), or Lanczos coefficients, norms and initial energies (lanczos), with metadata.
+The estimator's record(): poles, flow velocities, twists, thresholds and sum-rule totals (flow), or Lanczos coefficients, norms and initial energies (lanczos), with metadata. Check `spectrum.metadata.converged` for Lanczos even after exit status 0.
 
 ### `frequencies`
 
@@ -314,7 +318,7 @@ Twist-averaged Lorentzian spectrum at the grid frequencies.
 
 ### `aliasing_error`
 
-Half the difference between the spectra of the two interleaved halves of the twist set; present for an even number of twists.
+Half the absolute difference between interleaved spectra; present for an even number of twists. Errors common to both halves cancel.
 
 ### `bin_centres`
 

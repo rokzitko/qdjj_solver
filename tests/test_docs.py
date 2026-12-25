@@ -65,6 +65,44 @@ def test_headings_without_math(tmp_path):
     assert check_docs.check_headings(root) == ["README.md:1: mathematics in a heading: Energy $E$"]
 
 
+def test_github_math_preserves_escapes_and_ignores_code(tmp_path):
+    root = tree(tmp_path, {"README.md": (
+        r"Use $`a\,b`$, $\mathrm{asinh}(x)$ and `$a\,b$`." "\n\n"
+        r"Bad $a\,b$ and $k$th." "\n\n"
+        r"$`\operatorname{asinh}(x)`$" "\n\n"
+        "```math\n\\operatorname{asinh}(x)\n```\n\n"
+        "```python\ns = r'$\\operatorname{foo}$'\n```\n")})
+    problems = check_docs.check_math(root)
+    assert len(problems) == 4
+    assert "README.md:3: protect escaped punctuation" in problems[0]
+    assert "adjacent words" in problems[1]
+    assert all(r"\operatorname" in message for message in problems[2:])
+
+
+def test_github_math_delimiters(tmp_path):
+    root = tree(tmp_path, {"README.md": (
+        r"Price \$5; `\( ... \)`; $k$-th." "\n\n$$\na+b\n$$\n\n"
+        r"Bad \(x\), term$y$, $ z$ and $w." "\n")})
+    errors = check_docs.check_math(root)
+    assert len(errors) == 5
+    assert sum("unsupported math delimiter" in error for error in errors) == 3
+    assert all("README.md:7:" in error for error in errors)
+
+
+def test_checkout_study_links_stay_external_and_check_anchors(tmp_path):
+    from docs._ext.github_markdown import rewrite
+    link = f"[Study]({check_docs.SELF_URL}convergence/README.md#which-cutoff)"
+    assert rewrite(link, "docs/index") == link
+    root = tree(tmp_path, {"README.md": link})
+    assert not check_docs.check_links(root)  # extracted source distribution
+    (root/"convergence").mkdir()
+    report = root/"convergence/README.md"
+    report.write_text("# Which cutoff?\n")
+    assert not check_docs.check_links(root)
+    report.write_text("# New heading\n")
+    assert "missing anchor #which-cutoff" in check_docs.check_links(root)[0]
+
+
 def test_physics_manual_labels(tmp_path):
     root = tree(tmp_path, {"README.md": "# T\n\nSee `ch:probes` and `sec:gone`; `x:y` is not a label.\n",
                            "docs/manual/chapters/a.tex": "\\chapter{P}\\label{ch:probes}\n"})
@@ -128,6 +166,14 @@ def test_field_docstrings_are_required_and_plain(tmp_path):
     assert "SolverOptions.seed has no field docstring" in problems
 
 
+def test_missing_public_field_table(tmp_path):
+    root = copy_sources(tmp_path)
+    generator = root/"tools"/"gen_docs.py"
+    generator.write_text(generator.read_text() + "\nMODEL_CLASSES = MODEL_CLASSES[1:]\n")
+    assert check_docs.check_docstrings(root) == [
+        "tools/gen_docs.py: missing field table for qdjj_solver.common.baths.DiscreteBath"]
+
+
 def test_observable_descriptions_cover_the_built_in_observables():
     from qdjj_solver import cosh_grid, reference_model
     from qdjj_solver.common.models import OBSERVABLE_DOCS
@@ -171,7 +217,7 @@ def test_tutorial_readme_sections(tmp_path):
 # --- executed code blocks -----------------------------------------------------------------
 # Python blocks of the user-manual pages run in order in one namespace (in a temporary
 # directory). Hidden HTML comments steer them: `<!-- docs-test: continue PAGE -->` first runs
-# the blocks of another page, `<!-- docs-test: setup CODE -->` runs hidden code at its position,
+# the blocks of another page, `<!-- docs-test: requires dmrg -->` declares a dependency,
 # `<!-- docs-test: skip -->` skips the next block and `<!-- docs-test: weekly -->` runs it only
 # in the weekly job (QDJJ_DOCS_WEEKLY=1). DMRG blocks are skipped without TeNPy.
 example_spec = importlib.util.spec_from_file_location("run_doc_examples", ROOT/"tools"/"run_doc_examples.py")
@@ -180,7 +226,7 @@ example_spec.loader.exec_module(doc_examples)
 
 
 def code_blocks(relative):
-    """[(kind, code or argument, line)] for a page: kind is run, setup, skip, weekly or continue."""
+    """[(kind, code or argument, line)] for a page in reading order."""
     return doc_examples.code_blocks(relative)
 
 
@@ -202,15 +248,30 @@ def test_code_blocks_run(relative, tmp_path, monkeypatch):
 
 
 def test_code_block_directives(tmp_path, monkeypatch):
-    text = ("# T\n\n<!-- docs-test: setup x = 2 -->\n\n```python\ny = x + 1\n```\n\n<!-- docs-test: skip -->\n\n"
+    (tmp_path/"base.md").write_text("```python\nx = 2\n```\n")
+    text = ("[Setup](base.md)\n\n<!-- docs-test: continue base.md -->\n\n```python\ny = x + 1\n```\n\n"
+            "<!-- docs-test: skip -->\n\n"
             "```python\nraise RuntimeError\n```\n\n<!-- docs-test: weekly -->\n\n```python\nraise RuntimeError\n```\n")
     path = tmp_path/"example.md"
     path.write_text(text)
-    assert [kind for kind, _, _ in doc_examples.code_blocks("example.md", tmp_path)] == ["setup", "run", "skip", "weekly"]
+    steps = doc_examples.code_blocks("example.md", tmp_path)
+    assert [kind for kind, _, _ in steps] == ["continue", "run", "skip", "weekly"]
     namespace = {}
     monkeypatch.delenv("QDJJ_DOCS_WEEKLY", raising=False)
     doc_examples.run_page("example.md", namespace, set(), tmp_path)
     assert namespace["y"] == 3
+    path.write_text("<!-- docs-test: setup x = 2 -->\n\n```python\nprint(x)\n```\n")
+    with pytest.raises(ValueError, match="show setup code"):
+        doc_examples.code_blocks("example.md", tmp_path)
+
+
+def test_continuations_link_the_prerequisite():
+    for name in snippet_pages():
+        for kind, prerequisite, line in code_blocks(name):
+            if kind == "continue":
+                links = check_docs.Page(ROOT, name).links
+                assert any(number < line and (ROOT/name).parent.joinpath(href.split("#")[0]).resolve() == ROOT/prerequisite
+                           for number, href, _ in links), name
 
 
 def test_latex_code_and_references(tmp_path):

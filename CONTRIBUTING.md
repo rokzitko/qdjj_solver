@@ -19,7 +19,9 @@ Before submitting, run the [local checks](docs/validation.md#local-checks): the 
 with the 95% line-coverage gate, `ruff`, the distribution checks and, when documented
 behaviour or documentation changes, the documentation checks. The regular suite excludes
 the `slow`, `docs` and `tutorial` tests; run them explicitly with `-m slow`, `-m docs` or
-`-m tutorial`. Keep `tools/minimum-runtime.txt` synchronized with the supported runtime lower
+`-m tutorial`. Add `plots` for the full set of tutorial checks and `docs-pdf`
+for the [manual builds and checks](docs/documentation.md#building).
+Keep `tools/minimum-runtime.txt` synchronized with the supported runtime lower
 bounds in `pyproject.toml`. Tagged builds and version agreement are described in
 [releases](docs/releases.md).
 

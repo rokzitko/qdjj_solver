@@ -25,7 +25,9 @@ def code_blocks(relative, root=ROOT):
     for token in MarkdownIt("commonmark").parse((root/relative).read_text()):
         if token.type in ("html_block", "html_inline"):
             for kind, argument in DIRECTIVE.findall(token.content):
-                if kind in ("setup", "continue", "requires"):
+                if kind == "setup":
+                    raise ValueError(f"{relative}:{token.map[0]+1}: show setup code in a Python block")
+                if kind in ("continue", "requires"):
                     steps.append((kind, argument.strip(), token.map[0]+1))
                 else:
                     pending = kind
@@ -83,7 +85,7 @@ def main():
         print(f"passed {args.page}", flush=True)
     else:
         for page in handbook_pages():
-            if not any(kind == "run" for kind, _, _ in code_blocks(page)):
+            if not any(kind in ("run", "weekly") for kind, _, _ in code_blocks(page)):
                 continue
             command = [sys.executable, "-B", str(Path(__file__).resolve()), "--page", page]
             if args.require_all:

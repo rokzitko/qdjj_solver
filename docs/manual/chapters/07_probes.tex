@@ -41,14 +41,18 @@ Parseval's theorem and the completeness of the Floquet states give
   \sum_\alpha\sum_q\abs{X^{(q)}_{\alpha\beta}}^2=\frac1T\int_0^T\dd t\,
   \matel{\psi_\beta(t)}{X(t)\dg X(t)}{\psi_\beta(t)} ,
 \end{equation}
-the time-averaged weight of the state $X(t)\ket{\psi_\beta}$. The code reports both sides,
-\code{captured} and \code{total}. Their ratio, \code{completeness}, is the fraction of the
-spectral weight accounted for by the computed final states. A complete set
-(\code{selection="all"}) in the full Fock space of the destination sector saturates the sum rule.
+the time-averaged weight of the state $X(t)\ket{\psi_\beta}$. For a restricted destination
+sector or QP cutoff, replace $X$ by its projection into that space.
+The code reports the two sides as \code{captured} and \code{total}. The latter
+is evaluated before truncating to $K$ static eigenstates. The flag \code{complete}
+refers to the retained representation alone. The ratio \code{completeness} can
+therefore be small even with this flag set. A finite harmonic window also spoils
+orthonormality at individual times, so the ratio can exceed unity. Check its
+approach to one for nonzero total strength as $K$ and $M$ increase.
 
 \section{Probes}
 
-Probes are specified by name:
+QP and Floquet calculations accept probes by name:
 \begin{itemize}
 \item \code{current}, the phase derivative $\partial H/\partial\phi$, for a flux or phase probe;
 \item \code{charge}, the dot occupation $n_d$, for a gate probe;
@@ -57,7 +61,9 @@ spin resonance;
 \item \code{d_up}, \code{d_dn} and their adjoints \code{d_up_dagger}, \code{d_dn_dagger},
 for tunnelling spectroscopy.
 \end{itemize}
-Any other named model observable may also be used. Two physical distinctions are important.
+Any other named model observable may also be used. For DMRG matrix elements
+pass the operator explicitly, for example \code{h.probe("charge")}. Two
+physical distinctions are important.
 \begin{itemize}
 \item \emph{Time-dependent probes.} A phase drive changes the current operator itself, so the
 probe has harmonics. \pkg{} samples the observables together with the Hamiltonian and uses
@@ -101,17 +107,17 @@ width larger than the level spacing; \cref{sec:continuum-spectra} replaces this 
 average over a family of baths.
 
 \begin{incode}
-%! omega = np.linspace(0., 1.5, 1501)
 \begin{lstlisting}[frame=none,backgroundcolor={},aboveskip=0pt,belowskip=0pt]
 options = dict(floquet_cutoff=6, selection="all", method="dense")
 states = solve_floquet(periodic, 2, Sector(0, 0), options)
 table = states.matrix_elements("charge")              # FloquetTransitions
 lines = table.lines(initial=states.dressed_state(0))   # SpectralLines
+omega = np.linspace(0., 1.5, 1501)
 rate = lines.spectrum(omega, width=.002, kind="rate")
 odd = solve_floquet(periodic, 2, Sector(1, 1), dict(floquet_cutoff=6, states=1))
 removal = states.matrix_elements("d_up", odd)         # odd state -> even states
 \end{lstlisting}
-For the junction of \cref{ch:practical}, the complete even set needs a dense Sambe
+With \code{periodic} from \cref{sec:drives}, the complete even set needs a dense Sambe
 matrix of dimension $13\times546$, which takes a few minutes of computing time;
 \code{basis="eigen"} reduces the cost. The two sets of states must belong to the same drive
 and must treat the c-number terms of \cref{sec:gauge} in the same way; their sectors, QP
@@ -174,22 +180,26 @@ threshold and the BCS edge. \pkg{} instead averages over a family of baths whose
 through the band.
 
 \paragraph{Twisted grids.} With $\xi=a\sinh x$, the positive half of the band,
-$0\le x\le X=\operatorname{asinh}(D/a)$, is cut at $x_k=(k+z)h$, with $h=X/L$ for $L$ level pairs. The twist $z\in[0,1)$
-shifts all the boundaries. The interval $[x_{k-1},x_k]$ is represented by one level with
+$0\le x\le X=\operatorname{asinh}(D/a)$, is cut at $x_k=(k+z)h$, with $h=X/L$
+and $L$ the input \code{pairs}. The twist $z\in[0,1)$ shifts the interior
+boundaries. There are $L$ levels per side at $z=0$ and $L+1$ for $0<z<1$.
+A full interval $[x_{k-1},x_k]$ is represented by one level with
 \begin{equation}\label{eq:twisted-grid}
   w=\rho a\,(\sinh x_k-\sinh x_{k-1}),\qquad \xi=\frac ah\,(\cosh x_k-\cosh x_{k-1}),
 \end{equation}
-including the partial interval $[0,zh]$ at the gap edge, and the negative half is the mirror
-image (\code{twisted_grid}). Since $\partial x_k/\partial z=h$,
+also used for the partial interval $[0,zh]$ at the gap edge. The negative half
+is the mirror image (\code{twisted_grid}). Since moving boundaries have $\partial_z x_k=h$,
 \begin{equation}\label{eq:twist-flow}
-  \frac{\partial\xi}{\partial z}=a\,(\sinh x_k-\sinh x_{k-1})=\frac w\rho
+  \frac{\partial\abs{\xi}}{\partial z}=a\,(\sinh x_k-\sinh x_{k-1})=\frac w\rho
 \end{equation}
-for every level. As $z$ advances by one, each level moves to the position of its neighbour, and
-the measure $\sum_jw_j\,\delta(\xi-\xi_j(z))$ averaged over $z$ is exactly the flat normal-state
-measure $\rho\,\dd\xi$. This is the spectral-flow condition of the $z$-averaging of the numerical
+on these intervals. The signed velocities of mirror levels are opposite. Along
+each trajectory the twist average gives the flat normal-state measure $\rho\,\dd\xi$.
+This is the spectral-flow condition of the $z$-averaging of the numerical
 renormalization group~\cite{yoshida1990renormalization,zitko2009energy}. Both halves of the band
-move outward together. If the levels at $\xi<0$ moved against those at $\xi>0$, the branches of
-equal energy would anticross through the dot, and the average would fail (\cref{app:twist}).
+move outward together, so both quasiparticle energies increase (\cref{app:twist}).
+The outermost interval uses its actual width in place of $h$ in the level energy;
+its weight remains exact but \eqref{eq:twist-flow} need not hold there. Optional
+quadrature nodes outside the twisted window are fixed.
 
 \paragraph{Twist averaging.} For a probe $X$ and an initial state $i$, the twist-averaged
 spectrum is
@@ -197,8 +207,9 @@ spectrum is
   \bar S_X(\omega)=\int_0^1\dd z\sum_f W_f(z)\,\delta\bigl(\omega-\omega_f(z)\bigr),
   \qquad \omega_f=E_f-E_i .
 \end{equation}
-For a bound complex plus one outgoing quasiparticle, the twist average of the resolvent equals
-the resolvent of the continuum, also for widths below the level spacing. The discretized
+For a fixed bound complex and one outgoing quasiparticle on an ideal uniform
+lattice with constant couplings, the twist average recovers the continuum
+resolvent even for widths below the level spacing. The discretized
 channel enters through $\cot\pi(\cdot)$ of the twist, whose average replaces it by $-\ii$, as for
 a level coupled to a quasicontinuum~\cite{fano1961effects,bixon1968intramolecular}
 (\cref{app:twist}). The remaining errors come from the discretization of the bound states, the
@@ -225,7 +236,10 @@ The sum rule is the average of $\norm{\phi_i}^2$ over the initial multiplet.
 \paragraph{Estimators.} \code{twisted_transitions} computes the poles $\omega_f(z_k)$ and
 strengths $W_f$ at the twists $z_k=(k+\tfrac12)/N_z$. It also computes their flow velocities
 $v_f=\partial\omega_f/\partial z=\matel f{\partial_zH}f-\matel i{\partial_zH}i$ from the
-Hellmann--Feynman theorem. Two estimators of \eqref{eq:twist-average} follow.
+Hellmann--Feynman theorem. At a degeneracy, diagonalize the derivative within
+the multiplet and rotate the probe amplitudes with the states. If the initial
+multiplet splits, average the spectra of its members with their individual slopes.
+Two estimators of \eqref{eq:twist-average} follow.
 \begin{itemize}
 \item \emph{Flow boxes} (\code{density}). During its share $1/N_z$ of the period, a pole sweeps an
 interval of length $\abs{v_f}/N_z$. It is spread uniformly over that interval,
@@ -233,33 +247,40 @@ interval of length $\abs{v_f}/N_z$. It is spread uniformly over that interval,
   \bar S_X(\omega)\simeq\sum_{k,f}\frac{W_f}{\abs{v_f}}\,
   \chi\Bigl(\abs{\omega-\omega_f(z_k)}<\frac{\abs{v_f}}{2N_z}\Bigr),
 \end{equation}
-where $\chi$ is the indicator function. The boxes tile the frequency axis up to the curvature
-of $\omega_f(z)$ and need no broadening parameter.
+where $\chi$ is the indicator function. A stationary pole ($v_f=0$) contributes
+a delta function of weight $W_f/N_z$. The code integrates these contributions
+over frequency bins. Curvature can leave gaps or overlaps between successive boxes.
 \item \emph{Twist-averaged resolvent} (\code{broadened}, \code{TwistedResolvent}). With
-Lorentzian lines of half width $\eta$, the summand of \eqref{eq:twist-average} is periodic in $z$
-and analytic in a strip of half width $\eta/v_{\max}$, where $v_{\max}$ is the largest velocity.
-The midpoint rule therefore converges exponentially~\cite{trefethen2014exponentially},
+Lorentzian lines of half width $\eta$, a periodic summand $F$ analytic and bounded by $B$
+in a strip of half width $s$ gives exponential midpoint convergence~\cite{trefethen2014exponentially},
 \begin{equation}\label{eq:twist-aliasing}
-  \Bigl\lvert\frac1{N_z}\sum_kF(z_k)-\int_0^1F\,\dd z\Bigr\rvert\lesssim2\max\abs F\,
-  \ee^{-2\pi N_z\eta/v_{\max}} .
+  \Bigl\lvert\frac1{N_z}\sum_kF(z_k)-\int_0^1F\,\dd z\Bigr\rvert
+  \le \frac{2B}{\ee^{2\pi N_z s}-1}.
 \end{equation}
-\code{suggested_eta} chooses $\eta=v_{\max}\ln(1/\alpha)/(2\pi N_z)$ for a relative accuracy
-$\alpha$. The even- and odd-numbered twists form two $N_z/2$-point rules; their difference estimates
-the error (\code{aliasing_error}). \code{twisted_resolvent} obtains the same average from Lanczos
+Locally linear pole motion suggests the scale $s\sim\eta/v_{\max}$.
+\code{suggested_eta} uses $\eta=v_{\max}\ln(1/\alpha)/(2\pi N_z)$ as a trial width
+for target $\alpha$, using sampled continuum velocities above a relative strength
+cutoff. The half-difference of the even- and odd-index spectra
+(\code{aliasing_error}) can miss errors common to both. Repeat with more twists
+at fixed $\eta$ (\cref{app:twist}). \code{twisted_resolvent} obtains the same average from Lanczos
 continued fractions started at $\ket{\phi_i}$. Only the elastic projection can require
 final eigenstates. The recursion stops when the Krylov space closes, or when successive
 checks give a nonempty set of poles with small residuals and stable positions and weights
 in the requested window. Reaching \code{max_steps} first leaves the result unconverged.
 \end{itemize}
 
-\paragraph{The QP cutoff.} A final state is a bound complex plus an outgoing quasiparticle. At
-the cutoff of the initial state it is described less accurately than the complex at the
-threshold, and the continuum starts too high. The final cutoff therefore defaults to the initial
-cutoff plus one. The distance of the lowest continuum state from the threshold,
-\code{onset_offset}, must be small.
+\paragraph{The QP cutoff.} To accommodate a bound complex plus one outgoing
+quasiparticle, the final cutoff defaults to the initial cutoff plus one, capped
+at the number of bath modes. The automatic threshold uses the lowest complex
+energy at the initial cutoff with parity and spin compatible with emission into
+the final sector, plus the smallest lead gap, less the initial energy. Check
+additional symmetry constraints separately. The smallest offset of a level above
+this edge over the twists, \code{onset_offset}, ignores probe strength. Check both
+the level positions and the onset of spectral weight as the cutoffs and bath grow.
 
 \begin{lstlisting}
-from qdjj_solver.qp_solver import reference_factory, twisted_resolvent, twisted_transitions
+from qdjj_solver.qp_solver import (reference_factory, twisted_resolvent,
+                                   twisted_transitions)
 
 factory = reference_factory(3, u=1., gamma=.5, phi=.8, detuning=.2,
                             bandwidth=10., symmetry=False)          # z -> H(z)
@@ -271,16 +292,19 @@ omega = np.linspace(.8, 2.6, 181)
 eta = family.suggested_eta(1e-3)
 smooth, error = family.broadened(omega, eta), family.aliasing_error(omega, eta)
 fractions = twisted_resolvent(factory, "charge", **common)
+assert fractions.metadata["converged"]
 \end{lstlisting}
 
-\paragraph{Decay of dressed states.} Under a drive $AX\cos\Omega t$, a dressed bound state
-whose one-photon replica lies in the continuum decays (\cref{sec:continuum}). Its time-averaged
-spectral function
+\paragraph{Decay of dressed states.} A drive $AX\cos\Omega t$ can couple a dressed
+bound state to an allowed one-photon continuum (\cref{sec:continuum}). Its
+time-averaged spectral function, measured from the static energy $E_a$, is
 \begin{equation}\label{eq:dressed-spectral}
-  A_a(\qe)=\sum_{\alpha,m}\abs{\braket{a}{u_{\alpha,m}}}^2\,\delta(\qe-\qe_\alpha+m\Omega),
+  A_a(\omega)=\sum_{\alpha,m}\abs{\braket{a}{u_{\alpha,m}}}^2\,\delta(\omega+E_a-\qe_\alpha+m\Omega).
 \end{equation}
-averaged over the twists (\code{twisted_dressed_spectrum}), is a Lorentzian. Its centre is the AC
-Stark shift and its full width at half maximum is the decay rate. At weak drive the rate is
+The twist average from \code{twisted_dressed_spectrum} is approximately
+Lorentzian near an isolated resonance in a smooth continuum.
+Its centre estimates the AC Stark shift and its full width at half maximum
+estimates the decay rate. At weak drive the one-photon absorption rate is
 \begin{equation}\label{eq:decay-golden}
   \Gamma_a=2\pi\Bigl(\frac A2\Bigr)^2S_X(\Omega)=\frac{\pi A^2}2\,S_X(\Omega),
 \end{equation}
@@ -288,10 +312,17 @@ with $S_X$ the static spectrum \eqref{eq:twist-average} of the same probe from t
 The quasienergies flow with
 $\partial\qe_\alpha/\partial z=\sum_{m,m'}\matel{u_{\alpha,m}}{\partial_zH_{m-m'}}{u_{\alpha,m'}}$,
 the Hellmann--Feynman theorem for the truncated Sambe matrix. \code{resonance} reads the centre
-and width from the quartiles of the twist-averaged weight. \code{twisted_floquet_transitions}
-gives the probe lines from a dressed state with the same velocities.
+and width from the quartiles assuming a Lorentzian. Inspect the shape and change
+the window to test this assumption. For dressed poles subtract $\partial_z E_a$
+from the quasienergy velocity. For probe lines (\code{twisted_floquet_transitions})
+take the difference of the two quasienergy velocities.
+In the eigenstate calculations a Floquet state is classified as bound if its time-averaged weight
+on the selected static bound subspace exceeds one half. To compare probe
+lines at zero drive, use the same bath and QP cutoff in both sectors of
+the static calculation (\code{final_cutoff=cutoff}).
 
-\paragraph{Limits.} The average is exact for one outgoing quasiparticle. Above $2\Delta$, final
+\paragraph{Limits.} Even for one outgoing quasiparticle the finite grid requires
+bath refinement (\cref{app:twist}). Above the pair-breaking threshold, final
 states with two continuum quasiparticles appear. The twist moves both of them together, and
 the average of these contributions converges only as the grid is refined. The DMRG backend has
 no continuum spectra.

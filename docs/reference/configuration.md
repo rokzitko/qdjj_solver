@@ -34,7 +34,7 @@ Sector constructor keys parity, twice_sz, eta, particle_number, eta_charge. Omit
 
 ### `cutoff`
 
-Nonnegative integer or null. Omitted means 2 for QP CLI, null for DMRG. DMRG requires null, including after a backend override. Python solve instead defaults to None.
+For solve, a nonnegative integer or null (full bath). Omitted means 2 for QP, null for DMRG. DMRG requires null or omission, including after a backend override. Python solve defaults to None. The spectrum command requires an integer (default 2) and rejects null.
 
 ### `solver`
 
@@ -96,7 +96,7 @@ Optional string-keyed object for constructors that accept it, notably an explici
 
 Implementation: `src/qdjj_solver/common/io.py: spectrum_from_config, twisted_model_factory; src/qdjj_solver/cli.py: spectrum_main`.
 
-The spectrum command evaluates a probe spectrum from a discrete initial state into the continuum by averaging a twisted-bath family (twisted_transitions or twisted_resolvent). Every bath of kind 'twisted-grid' (the reference-model bath or model.reservoirs entries) is twisted; Hamiltonian models and the DMRG backend are rejected. cutoff is the QP cutoff of the initial sector; the top-level sector is the default initial sector.
+The spectrum command averages a twisted-bath family (twisted_transitions or twisted_resolvent). Every bath of kind 'twisted-grid' (the reference-model bath or model.reservoirs entries) is twisted; Hamiltonian models and the DMRG backend are rejected. The initial QP cutoff is an integer (default 2); the top-level sector is the default initial sector.
 
 ### `probe`
 
@@ -116,7 +116,7 @@ Sector object of the final states; null or omitted means the initial sector.
 
 ### `final_cutoff`
 
-QP cutoff of the final sector; null or omitted selects cutoff + 1, so that a bound complex plus one outgoing QP is as accurate as the complex at the threshold.
+QP cutoff of the final sector; null or omitted selects min(cutoff + 1, h.bath_modes) to allow an outgoing quasiparticle.
 
 ### `initial_state`
 
@@ -124,7 +124,7 @@ Index of the initial state in its sector, default 0; a degenerate multiplet is a
 
 ### `omega_max`
 
-Required positive largest transition frequency; choose it several eta above grid.stop.
+Required positive upper transition frequency for flow eigenpairs or Lanczos convergence checks. Choose it several eta above grid.stop.
 
 ### `twists`
 
@@ -136,7 +136,7 @@ Number of equally spaced twists (k+1/2)/N, default 16. An even number enables th
 
 ### `threshold`
 
-'auto' (default: opposite-parity ground state plus the gap), a frequency, or null. Lower poles are bound lines.
+Flow only: poles below this frequency are bound. Null disables classification. The default 'auto' uses the lowest complex energy compatible with final parity and spin after removing one QP, plus the minimum gap minus the initial energy. Check additional selection rules.
 
 ### `grid`
 
@@ -144,11 +144,11 @@ Required object with start, stop and points (at least 2): the output frequencies
 
 ### `eta`
 
-Lorentzian half width of the broadened output; 'auto' (default, flow only) chooses v_max ln(1/accuracy)/(2 pi N_z) for the poles in the grid.
+Positive Lorentzian half width. For flow, 'auto' (default) estimates v_max ln(1/accuracy)/(2 pi N_z) from appreciable continuum poles in the grid. Supply a number for Lanczos or if no velocity is resolved.
 
 ### `accuracy`
 
-Target relative aliasing error of eta='auto', between zero and one; default 1e-3.
+Target used for the trial width eta='auto', between zero and one; default 1e-3. Check by increasing the twist count at fixed width.
 
 ### `tolerance`
 

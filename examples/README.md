@@ -48,6 +48,7 @@ python -B examples/sector_convergence.py
 python -B examples/qp_convergence.py
 python -B examples/floquet.py
 qdjj-solver solve examples/qp.json --output results/qp.json --save-states
+qpsolver dimension examples/qp_legacy.json
 ```
 
 `quickstart.py` checks the README's finite-model energy, residual, and
@@ -64,6 +65,12 @@ compares Sambe diagonalization in the Fock and static bases, the one-period
 propagator and the two-level rotating-wave model. Its self-checks compare the
 splitting with the weak-drive estimate $A\lvert\langle 0\vert\partial_\phi H\vert 1\rangle\rvert$.
 See [Floquet calculations](../docs/floquet.md).
+
+Use Python [`dimension()`](../docs/qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory)
+to count states for your Hamiltonian. The last command counts 31 states in
+[`qp_legacy.json`](qp_legacy.json), a single-lead example for the legacy QP
+interface. It omits `backend`, which `qpsolver` rejects. The unified
+[`qp.json`](qp.json) is a different calculation.
 
 ### DMRG-required examples
 

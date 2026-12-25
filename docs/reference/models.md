@@ -126,6 +126,126 @@ Default: `1.0`. Positive finite superconducting gap in energy units.
 
 Default: `100.0`. Positive finite normal-state half-bandwidth in the same energy units. Coarse weights retain their quadrature values.
 
+## Twisted reservoir grid
+
+`qdjj_solver.twisted_grid`
+
+### `pairs`
+
+Default: `required`. Positive integer number of steps per side. Each side has pairs moving levels at zero twist and pairs + 1 at interior twists.
+
+### `twist`
+
+Default: `0.5`. Dimensionless displacement in [0, 1). Omit this field for the spectrum command, which supplies the twists.
+
+### `delta`
+
+Default: `1.0`. Positive finite superconducting gap in energy units.
+
+### `bandwidth`
+
+Default: `100.0`. Positive finite normal-state half-bandwidth in energy units.
+
+### `scale`
+
+Default: `None`. Positive energy scale of the sinh mapping; None uses the gap.
+
+### `window`
+
+Default: `None`. Outer energy of the moving grid, strictly between zero and the half-bandwidth. None twists the whole band.
+
+### `tail_nodes`
+
+Default: `4`. Positive integer number of fixed Gauss–Legendre nodes per side outside the window. Ignored for a full-band grid.
+
+## Uniform twist samples
+
+`qdjj_solver.twist_points`
+
+### `count`
+
+Default: `required`. Positive integer number of twists. Use an even count for the interleaved comparison.
+
+### `offset`
+
+Default: `0.5`. Fraction of a step in [0, 1). The default gives midpoints. Keep samples away from the endpoints when differentiating with respect to twist.
+
+## Static junction at variable twist
+
+`qdjj_solver.qp_solver.reference_factory`
+
+### `pairs`
+
+Default: `required`. Number of steps per side of the twisted grid. The returned function takes the twist as its argument.
+
+### `scale`
+
+Default: `None`. Energy scale of twisted_grid; None uses the gap.
+
+### `window`
+
+Default: `None`. Outer energy of the moving grid, or None for the full band.
+
+### `tail_nodes`
+
+Default: `4`. Fixed quadrature nodes per side beyond the moving grid when window is given.
+
+### `delta`
+
+Default: `1.0`. Positive superconducting gap.
+
+### `bandwidth`
+
+Default: `100.0`. Positive normal-state half-bandwidth.
+
+### `**model`
+
+Optional `reference_model` keywords, passed directly, for example `gamma=0.4`. Compression defaults to `False` to retain dark final states.
+
+## Driven junction at variable twist
+
+`qdjj_solver.qp_solver.periodic_reference_factory`
+
+### `pairs`
+
+Default: `required`. Number of steps per side of the twisted grid. The returned function builds a PeriodicHamiltonian at each twist.
+
+### `drives`
+
+Default: `required`. One ParameterDrive or a sequence of drives passed to PeriodicHamiltonian.from_parameters.
+
+### `omega`
+
+Default: `required`. Positive drive angular frequency in energy units with hbar=1.
+
+### `scale`
+
+Default: `None`. Energy scale of twisted_grid; None uses the gap.
+
+### `window`
+
+Default: `None`. Outer energy of the moving grid, or None for the full band.
+
+### `tail_nodes`
+
+Default: `4`. Fixed quadrature nodes per side beyond the moving grid when window is given.
+
+### `delta`
+
+Default: `1.0`. Positive superconducting gap.
+
+### `bandwidth`
+
+Default: `100.0`. Positive normal-state half-bandwidth.
+
+### `samples`
+
+Default: `64`. Number of time samples per period, independent of the number of bath twists.
+
+### `**base`
+
+Pass `reference_model` keywords directly. Supply the undriven value of each driven parameter, for example `detuning=0.` for a gate drive. Both `symmetry` and `compress` default to `False`.
+
 ## Fitted surrogate reservoir
 
 `qdjj_solver.fit_surrogate`
@@ -244,7 +364,7 @@ Default: `1`. Positive integer harmonic order relative to omega.
 
 ### `index`
 
-Default: `None`. Optional nonnegative array-element index; None selects a scalar parameter.
+Default: `None`. Optional nonnegative index into a real one-dimensional array; None selects a real scalar parameter.
 
 ## Periodic model from driven parameters
 
@@ -280,7 +400,7 @@ Default: `1e-09`. Acceptance scale for the midpoint interpolation-error bound, i
 
 ### `verify`
 
-Default: `True`. Verify the Fourier reconstruction at sample midpoints; failures raise an error.
+Default: `True`. Check Hamiltonian coefficients at sample midpoints; failures raise an error. Refine samples separately for observables.
 
 ### `observables`
 
@@ -320,7 +440,7 @@ Default: `1e-09`. Midpoint interpolation-error acceptance scale, in energy units
 
 ### `verify`
 
-Default: `True`. Check the reconstructed Fourier series at sample midpoints.
+Default: `True`. Check Hamiltonian coefficients at sample midpoints. Refine samples separately for observables.
 
 ### `observables`
 
@@ -520,7 +640,7 @@ Nonempty sequence of cosine components with distinct positive orders.
 
 Type: `int | None`. Default: `None`.
 
-Optional nonnegative index of an array parameter; `None` selects a scalar parameter.
+Optional nonnegative index into a real one-dimensional array; `None` selects a real scalar.
 
 ## Periodic Hamiltonian fields
 

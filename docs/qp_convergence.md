@@ -15,6 +15,11 @@ uses calculation records from Teodor Iličin and Rok Žitko's manuscript
 with additional analysis of individual observables and checks using the current solver. The scripts and data
 needed to reproduce this page are supplied in this repository.
 
+For the dependence on **both** cutoff and level count, see the
+[doublet energy study and cost comparisons](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+in `convergence/` in the Git checkout. It compares QP results with DMRG on
+each bath to separate two errors that can partially cancel.
+
 ## What the cutoff controls
 
 The integer $Q$ limits the number of occupied **bath quasiparticle modes**.
@@ -78,12 +83,14 @@ $\langle n_d\rangle=1$. The local spin magnitude obeys
 $\langle\mathbf S_d^2\rangle=3P_1/4$; it differs from the spin fraction $q_d$.
 
 These quantities use the built-in physical observables, which include the
-constructor's coordinate transformation:
-
-<!-- docs-test: continue README.md -->
-<!-- docs-test: setup result = qp -->
+constructor's coordinate transformation. For example, on the small bath of
+the [first calculation](../README.md#first-calculation):
 
 ```python
+from qdjj_solver import Sector, cosh_grid, reference_model, solve
+
+h = reference_model(cosh_grid(1, bandwidth=5.), u=1.6, gamma=.3, phi=.8, compress=False)
+result = solve(h, cutoff=2, sector=Sector(1, 1))
 obs = result.observables
 n_d = obs["impurity_charge"][0].real
 P_2 = obs["double_occupancy_0"][0].real

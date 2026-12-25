@@ -34,14 +34,14 @@ from qdjj_solver.qp_solver import (periodic_reference_factory, reference_factory
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
-# The reference junction of the physics manual (Delta = 1), with twisted baths of three level pairs per lead.
+# The reference junction of the physics manual (Delta = 1); PAIRS + 1 mirrored pairs at interior twists.
 JUNCTION = dict(u=1., gamma=.5, phi=.8, detuning=.2, bandwidth=10., symmetry=False)
 PAIRS = 3
 CUTOFF = 1              # QP cutoff of the doublet; the final states use CUTOFF + 1
 OMEGA_MAX = 12.         # final states up to this probe frequency; check the captured weight
 WINDOW = (.6, 2.6)      # plotted probe frequencies
 BIN = .05               # width of the flow-box bins
-ACCURACY = 1e-3         # target relative aliasing error of the twist-averaged Lorentzians
+ACCURACY = 1e-3         # target used to estimate a trial Lorentzian width
 # U = 0 check: a dot level coupled to one lead, against the exact continuum.
 LEVEL, HYBRIDIZATION, EXACT_PAIRS, EXACT_BANDWIDTH = .3, .5, 10, 100.
 # Decay of the driven doublet: one lead at half filling, gate drive A (n_d - 1) cos(Omega t). One QP cutoff

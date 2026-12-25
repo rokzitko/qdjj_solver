@@ -5,6 +5,7 @@ import json
 import numpy as np
 from numpy.testing import assert_allclose
 import pytest
+from scipy.integrate import trapezoid
 from scipy.optimize import brentq
 
 from qdjj_solver import (FermionOperator, Hamiltonian, ParameterDrive, Sector, TwistedResolvent, TwistedSpectrum,
@@ -42,6 +43,9 @@ def test_twisted_grid_flow_identity_and_measure(window):
     xi, weights = positive(bath)
     flow = weights[:twisted - 1]/(bath.rho*velocity[bath.levels//2:][:twisted - 1])
     assert_allclose(flow, 1., rtol=1e-7)
+    assert_allclose(velocity, -velocity[::-1], atol=1e-9)
+    # The outer moving cell uses its actual width, not the interior step.
+    assert not np.isclose(velocity[bath.levels//2 + pairs], weights[pairs]/bath.rho)
     if window is None:
         assert abs(bath.metadata["measure_error"]) < 1e-14 and bath.levels == 2*twisted
     else:
@@ -110,7 +114,7 @@ def test_retarded_kernel_is_the_continuation_of_the_matsubara_kernel():
     assert_allclose(limit[5].imag, 1/q)
     xi = np.linspace(-BAND, BAND, 2_000_001)
     z = .7 + .05j
-    numerical = np.trapezoid(1/(xi**2 + 1 - z**2), xi)/np.pi
+    numerical = trapezoid(1/(xi**2 + 1 - z**2), xi)/np.pi
     assert_allclose(retarded_hybridization_g(.7, eta=.05), numerical, rtol=1e-6)
     with pytest.raises(ValueError, match="eta nonnegative"):
         retarded_hybridization_g(1., eta=-1.)
@@ -205,7 +209,7 @@ def test_twist_averaged_resolvent_converges_exponentially(exact_u0):
     points = np.r_[np.linspace(threshold + 1e-10, threshold + .01, 4001)[:-1],
                    np.linspace(threshold + .01, 10., 100_001)[:-1], np.geomspace(10., 400., 4001)]
     values = spectrum(points)
-    reference = np.array([np.trapezoid(values*eta/np.pi/((x - points)**2 + eta**2), points) for x in omega])
+    reference = np.array([trapezoid(values*eta/np.pi/((x - points)**2 + eta**2), points) for x in omega])
     errors = {}
     for count in (8, 32):
         twisted = bdg_spectrum(20, count)
@@ -499,6 +503,20 @@ def test_uniform_flow_gives_a_flat_density_and_vanishing_aliasing():
     assert_allclose(shapes, 1/81, rtol=1e-6)
 
 
+def test_interleaved_twists_can_share_an_alias():
+    # A single pole with periodic strength 1 + cos(2 pi N z)/2 has mean strength 1.
+    # Both halves of the N-point midpoint rule give 1/2. Refinement resolves the mode.
+    def line(count):
+        z = twist_points(count)
+        strength = 1 + .5*np.cos(2*np.pi*8*z)
+        return TwistedResolvent(z, None, np.arange(count), [[0.]]*count, [[]]*count,
+                                strength, np.zeros(count))
+    coarse, fine = line(8), line(16)
+    assert_allclose(coarse.aliasing_error([0.], 1.), 0., atol=1e-15)
+    assert_allclose(coarse.spectrum([0.], 1.), [.5/np.pi], rtol=1e-13)
+    assert_allclose(fine.spectrum([0.], 1.), [1/np.pi], rtol=1e-13)
+
+
 def test_resonance_of_a_twisted_lorentzian():
     count, center, gamma = 16, .1, .01
     twists = twist_points(count)
@@ -669,6 +687,17 @@ def test_spectrum_command_writes_a_restorable_record(tmp_path, capsys, estimator
     assert_allclose(values, record["broadened"])
     assert len(record["aliasing_error"]) == len(grid)
     assert "Saved" in capsys.readouterr().out
+
+
+def test_spectrum_exit_status_does_not_certify_lanczos_convergence(tmp_path):
+    path = tmp_path/"in.json"
+    output = tmp_path/"out.json"
+    settings = dict(estimator="lanczos", max_steps=1, eta=.2, twists=3)
+    path.write_text(json.dumps(spectrum_config(spectrum=settings)))
+    assert cli.main(["spectrum", str(path), "--output", str(output)]) == 0
+    record = json.loads(output.read_text())
+    assert record["spectrum"]["metadata"]["converged"] is False
+    assert "aliasing_error" not in record
 
 
 @pytest.mark.parametrize("changes, message", [

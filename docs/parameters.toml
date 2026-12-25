@@ -44,6 +44,52 @@ delta = "Positive finite superconducting gap in energy units."
 bandwidth = "Positive finite normal-state half-bandwidth in the same energy units. Coarse weights retain their quadrature values."
 
 [[callable]]
+name = "qdjj_solver.twisted_grid"
+title = "Twisted reservoir grid"
+[callable.parameters]
+pairs = "Positive integer number of steps per side. Each side has pairs moving levels at zero twist and pairs + 1 at interior twists."
+twist = "Dimensionless displacement in [0, 1). Omit this field for the spectrum command, which supplies the twists."
+delta = "Positive finite superconducting gap in energy units."
+bandwidth = "Positive finite normal-state half-bandwidth in energy units."
+scale = "Positive energy scale of the sinh mapping; None uses the gap."
+window = "Outer energy of the moving grid, strictly between zero and the half-bandwidth. None twists the whole band."
+tail_nodes = "Positive integer number of fixed Gauss–Legendre nodes per side outside the window. Ignored for a full-band grid."
+
+[[callable]]
+name = "qdjj_solver.twist_points"
+title = "Uniform twist samples"
+[callable.parameters]
+count = "Positive integer number of twists. Use an even count for the interleaved comparison."
+offset = "Fraction of a step in [0, 1). The default gives midpoints. Keep samples away from the endpoints when differentiating with respect to twist."
+
+[[callable]]
+name = "qdjj_solver.qp_solver.reference_factory"
+title = "Static junction at variable twist"
+[callable.parameters]
+pairs = "Number of steps per side of the twisted grid. The returned function takes the twist as its argument."
+scale = "Energy scale of twisted_grid; None uses the gap."
+window = "Outer energy of the moving grid, or None for the full band."
+tail_nodes = "Fixed quadrature nodes per side beyond the moving grid when window is given."
+delta = "Positive superconducting gap."
+bandwidth = "Positive normal-state half-bandwidth."
+model = "Optional `reference_model` keywords, passed directly, for example `gamma=0.4`. Compression defaults to `False` to retain dark final states."
+
+[[callable]]
+name = "qdjj_solver.qp_solver.periodic_reference_factory"
+title = "Driven junction at variable twist"
+[callable.parameters]
+pairs = "Number of steps per side of the twisted grid. The returned function builds a PeriodicHamiltonian at each twist."
+drives = "One ParameterDrive or a sequence of drives passed to PeriodicHamiltonian.from_parameters."
+omega = "Positive drive angular frequency in energy units with hbar=1."
+scale = "Energy scale of twisted_grid; None uses the gap."
+window = "Outer energy of the moving grid, or None for the full band."
+tail_nodes = "Fixed quadrature nodes per side beyond the moving grid when window is given."
+delta = "Positive superconducting gap."
+bandwidth = "Positive normal-state half-bandwidth."
+samples = "Number of time samples per period, independent of the number of bath twists."
+base = "Pass `reference_model` keywords directly. Supply the undriven value of each driven parameter, for example `detuning=0.` for a gate drive. Both `symmetry` and `compress` default to `False`."
+
+[[callable]]
 name = "qdjj_solver.fit_surrogate"
 title = "Fitted surrogate reservoir"
 [callable.parameters]
@@ -91,7 +137,7 @@ parameter = "Builder keyword name; its undriven value must be present in base."
 amplitude = "Finite real amplitude in that parameter's units (radians for phases)."
 phase = "Finite real cosine phase offset, in radians."
 order = "Positive integer harmonic order relative to omega."
-index = "Optional nonnegative array-element index; None selects a scalar parameter."
+index = "Optional nonnegative index into a real one-dimensional array; None selects a real scalar parameter."
 
 [[callable]]
 name = "qdjj_solver.PeriodicHamiltonian.from_parameters"
@@ -104,7 +150,7 @@ omega = "Positive finite drive angular frequency, in energy units with hbar=1."
 samples = "Integer number of equally spaced samples per period, at least three; refine to check Fourier resolution."
 coefficient_tolerance = "Nonnegative coefficient cleanup scale applied to harmonics."
 sampling_tolerance = "Acceptance scale for the midpoint interpolation-error bound, in energy units."
-verify = "Verify the Fourier reconstruction at sample midpoints; failures raise an error."
+verify = "Check Hamiltonian coefficients at sample midpoints; failures raise an error. Refine samples separately for observables."
 observables = "Also sample model observables and store their time-dependent harmonics."
 
 [[callable]]
@@ -118,7 +164,7 @@ reference = "Static Hamiltonian whose eigenstates define the tracked-state label
 assume_fixed_coordinates = "Explicitly assume fixed coordinates for a model without coordinate metadata. Valid use requires a time-independent canonical basis."
 coefficient_tolerance = "Nonnegative coefficient cleanup scale applied to harmonics."
 sampling_tolerance = "Midpoint interpolation-error acceptance scale, in energy units."
-verify = "Check the reconstructed Fourier series at sample midpoints."
+verify = "Check Hamiltonian coefficients at sample midpoints. Refine samples separately for observables."
 observables = "Sample the function's named observables as well as the Hamiltonian."
 
 [[callable]]

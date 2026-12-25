@@ -68,7 +68,7 @@ choose the settings.
 | `basis` | `str` | `"fock"` | `"fock"` uses the full QP Fock space of the sector, `"eigen"` the `basis_states` lowest static eigenstates. |
 | `states` | `int` | `4` | Number of lowest static states tracked through the drive; they label the dressed states. |
 | `basis_states` | `int` | `32` | Size K of the static eigenbasis for `basis="eigen"`; choose K at a gap of the static spectrum, retaining complete degenerate multiplets. |
-| `selection` | `str` | `"tracked"` | `"tracked"` returns the continuations of the tracked static states, `"all"` every distinct Floquet state of the truncated Sambe matrix (dense solver or explicit `targets`). |
+| `selection` | `str` | `"tracked"` | `"tracked"` follows the tracked static states. `"all"` keeps distinct Floquet states found by the solver; shift-invert requires explicit `targets` and finds only nearby states. |
 | `branch` | `str` | `"auto"` | Replica that defines the reported quasienergy: `"label"` continues the assigned static state, `"centroid"` is the replica whose harmonic centroid lies in [-1/2, 1/2); `"auto"` uses `"label"` for `selection="tracked"` and `"centroid"` for `selection="all"`. |
 | `method` | `str` | `"auto"` | Sambe eigensolver: `"dense"`, `"shift-invert"` or `"auto"` (dense up to `dense_dimension`). |
 | `dense_dimension` | `int` | `2000` | Largest dimension diagonalized densely: the Sambe matrix for `method="auto"`, the static solution and the propagator. |

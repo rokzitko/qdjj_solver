@@ -123,7 +123,8 @@ class FloquetTransitions:
     ``elements[i, a, b]`` is X^(q) for ``photons[i]``, bra state ``bra_indices[a]``
     (final) and ket state ``ket_indices[b]`` (initial) of the two FloquetStates.
     ``total[b]`` is ``sum_m ||(X u_b)_m||^2``, the right-hand side of the sum rule
-    ``sum_a sum_q |X^(q)_ab|^2 = total[b]``, which holds for a complete set of bra states.
+    ``sum_a sum_q |X^(q)_ab|^2 = total[b]`` for a complete orthonormal basis at each
+    time in the destination Fock space. Check harmonic and static-basis convergence.
     """
 
     omega: float
@@ -145,11 +146,11 @@ class FloquetTransitions:
     ket_indices: np.ndarray
     """Indices of the initial states in their ``FloquetStates``."""
     total: np.ndarray
-    """Time-averaged squared norm of X(t) applied to each initial state: the right-hand side of the sum rule."""
+    """Time-averaged squared probe-image norm in the destination QP space, before static-basis truncation."""
     same_states: bool
     """True when bra and ket come from the same ``FloquetStates`` object."""
     complete: bool
-    """True when the bra states form the complete set of their representation."""
+    """All states of the bra representation were returned without a bra subset. Check ``completeness`` separately."""
     default_initial: int
     """Initial state used by ``lines()`` without arguments: the dressed ground state of the ket sector,
     ``dressed_state(0)``, or the first ket state if that state was not selected."""
@@ -176,7 +177,7 @@ class FloquetTransitions:
 
     @property
     def completeness(self):
-        """``captured/total``: the fraction of the sum rule exhausted by the computed bra states."""
+        """``captured/total`` for each ket. Finite harmonic windows can give ratios above one."""
         return self.captured/np.maximum(self.total, np.finfo(float).tiny)
 
     def element(self, q):
@@ -340,13 +341,13 @@ class TwistedSpectrum:
     twist_index: np.ndarray
     """Index into ``twists`` of each pole, shape (n,)."""
     frequencies: np.ndarray
-    """Transition frequencies omega_f = E_f - E_i (plus q times the drive frequency), shape (n,)."""
+    """Transition frequencies including photon shifts, or dressed poles relative to the static energy, shape (n,)."""
     strengths: np.ndarray
     """Nonnegative strengths W_f, for example squared probe matrix elements, shape (n,)."""
     velocities: np.ndarray
     """Flow velocities d omega_f/dz from the Hellmann--Feynman theorem, shape (n,)."""
     bound: np.ndarray
-    """True for poles below the continuum threshold (discrete lines), shape (n,)."""
+    """Static: below threshold. Driven: time-averaged weight on the chosen static bound subspace exceeds 1/2. Shape (n,)."""
     photons: np.ndarray
     """Photon number q of each pole (zero for static transitions), shape (n,)."""
     final: np.ndarray
@@ -453,10 +454,10 @@ class TwistedSpectrum:
                 ).reshape(omega.shape)
 
     def aliasing_error(self, omega, eta, include="all"):
-        """Half the difference of the Lorentzian spectra of the two interleaved halves of the twist set.
+        """Half the absolute difference of the Lorentzian spectra on the two interleaved twist sets.
 
-        For equally spaced twists the aliasing error of the half sets decays as
-        exp(-pi N_z eta/v_max); this conservative estimate bounds the error of the full set.
+        Both halves can share a quadrature error. Check this diagnostic by
+        repeating the calculation with more twists at the same ``eta``.
         """
         even, odd = _halves(self.twists, self.twist_weights)
         return abs(self.resolvent(omega, eta, include, even).imag
@@ -473,7 +474,12 @@ class TwistedSpectrum:
         return float(np.max(abs(self.velocities[strong])))
 
     def suggested_eta(self, accuracy=1e-3, window=None):
-        """Lorentzian HWHM v_max ln(1/accuracy)/(2 pi N_z) at which the twist sum reaches ``accuracy``."""
+        """Trial Lorentzian HWHM v_max ln(1/accuracy)/(2 pi N_z) for locally linear flow.
+
+        Uses ``max_velocity`` with its default continuum and strength filters.
+        Zero indicates no resolved motion in the selection. Check accuracy by
+        refining the twist set at fixed positive width.
+        """
         if not 0 < accuracy < 1:
             raise ValueError("accuracy must lie between zero and one")
         return self.max_velocity(window)*np.log(1/accuracy)/(2*np.pi*len(self.twists))
@@ -534,6 +540,8 @@ class TwistedSpectrum:
         half width at half maximum of a Lorentzian truncated to the window,
         gamma = q/sqrt(1 - 2q/half_width). ``weight`` is the strength in the window and
         ``total`` that weight corrected for the Lorentzian tails outside it.
+        Check that the peak is isolated and the result stable under changes of
+        window. ``hwhm`` is infinite when 2q >= half_width.
         """
         if not np.isfinite(half_width) or half_width <= 0:
             raise ValueError("the half width of the window must be positive")
@@ -578,8 +586,8 @@ class TwistedResolvent:
     Entry e belongs to the twist ``twists[twist_index[e]]``; ``alphas[e]`` and
     ``betas[e]`` are its Lanczos coefficients, started from the probe image phi with the
     weighted squared norm ``norms[e]``, and frequencies are measured from its initial
-    energy ``initial_energies[e]``. The twist average of the resolvent at
-    omega + i*eta converges exponentially in the number of twists for eta > 0.
+    energy ``initial_energies[e]``. Exponential twist convergence at fixed
+    positive eta requires a periodic integrand analytic in a strip about the real axis.
     """
 
     twists: np.ndarray
@@ -645,7 +653,7 @@ class TwistedResolvent:
         return -self.green(omega, eta).imag/np.pi
 
     def aliasing_error(self, omega, eta):
-        """Half the difference of the spectra of the two interleaved halves of the twist set."""
+        """Half the absolute difference of the interleaved spectra; shared errors cancel."""
         even, odd = _halves(self.twists, self.twist_weights)
         return abs(self.green(omega, eta, even).imag - self.green(omega, eta, odd).imag)/(2*np.pi)
 

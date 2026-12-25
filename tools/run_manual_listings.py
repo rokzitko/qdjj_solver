@@ -3,10 +3,9 @@
     python tools/run_manual_listings.py          # all listings (several minutes)
     python tools/run_manual_listings.py --list   # show the listings without running them
 
-Listings build on earlier ones, as a reader would type them. Lines ``%! code``
-placed directly before ``\\begin{lstlisting}`` hold code that the listing needs
-but the text does not show (for example a frequency grid); ``%! skip`` excludes
-a listing. Listings with ``language=bash`` are not Python and are skipped.
+Listings build on earlier ones, as a reader would type them. ``%! skip``
+directly before ``\\begin{lstlisting}`` excludes a listing. Listings with
+``language=bash`` are skipped.
 The listings run in a temporary directory with one numerical thread.
 """
 
@@ -30,7 +29,7 @@ def chapters(manual=MANUAL):
 
 
 def listings(manual=MANUAL):
-    """[(path, line, code)] of the Python listings, with the code of their ``%!`` lines prepended."""
+    """[(path, line, code)] of the visible Python listings in reading order."""
     found = []
     active = set()
     def parse(path):
@@ -51,14 +50,13 @@ def listings(manual=MANUAL):
                 index += 1
                 continue
             options = match.group(1) or ""
-            hidden, back = [], index - 1
-            while back >= 0 and lines[back].lstrip().startswith("%!"):
-                hidden.insert(0, lines[back].lstrip()[2:].strip())
-                back -= 1
+            directive = lines[index - 1].strip() if index else ""
+            if directive.startswith("%!") and directive != "%! skip":
+                raise ValueError(f"{path}:{index}: show setup code in the listing")
             end = next(i for i in range(index + 1, len(lines)) if "\\end{lstlisting}" in lines[i])
             body = lines[index + 1:end]
-            if "language=bash" not in options and "skip" not in hidden:
-                found.append((path, index + 1, "\n".join(hidden + body)))
+            if "language=bash" not in options and directive != "%! skip":
+                found.append((path, index + 1, "\n".join(body)))
             index = end + 1
         active.remove(path)
     for path in chapters(manual):

@@ -1,7 +1,7 @@
 """Continuum spectra from families of twisted finite baths.
 
-A twisted bath family H(z), 0 <= z < 1 (``twisted_grid``), moves every reservoir level
-by one level spacing per unit twist. The twist average of the discrete line spectrum
+A twisted bath family H(z), 0 <= z < 1 (``twisted_grid``), moves the mirrored levels
+outwards within the twisted window. The twist average of the discrete line spectrum
 of the finite Hamiltonian then approximates the continuum spectrum, including
 threshold singularities and resonance widths below the level spacing.
 ``twisted_transitions`` returns the poles with their Hellmann--Feynman flow
@@ -135,7 +135,7 @@ def _window_solve(h, cutoff, sector, upper, options, tolerance, dense_dimension)
 
 
 def _threshold(h, energy, sector, cutoff, options):
-    """Lowest energy of a one-QP continuum: the opposite-parity ground state plus the smallest gap."""
+    """One-QP edge relative to the initial energy, resolving final parity and spin only."""
     baths = h.metadata.get("bath")
     if not baths:
         raise ValueError("threshold='auto' needs the bath records of a model constructor; pass a threshold")
@@ -240,11 +240,15 @@ def twisted_transitions(factory, probe, *, initial_sector, omega_max, twists=16,
     initial multiplet before restriction to the final space. Its elastic continuation
     there (summed squared overlap above one half) is omitted as well.
     ``threshold`` ('auto', a number, ``callable(z, h)`` or None) classifies lower poles as bound.
-    ``final_cutoff`` defaults to ``cutoff + 1``: a continuum state is a bound complex
-    plus one outgoing QP, and needs one more QP than the complex alone to be as
-    accurate as the threshold. Final sectors up to ``dense_dimension`` are
-    diagonalized densely. ``metadata['onset_offset']`` is the smallest distance from the
-    threshold to a continuum final state; it should vanish as the twist approaches zero.
+    The automatic edge adds the minimum gap to the lowest energy at the initial
+    cutoff with parity opposite to the final sector and spin compatible with one
+    outgoing QP, then subtracts the initial energy. For further symmetry restrictions
+    check the allowed channels and supply an explicit threshold if needed.
+    ``final_cutoff`` defaults to ``min(cutoff + 1, h.bath_modes)`` to allow an
+    outgoing QP. Final sectors up to ``dense_dimension`` are diagonalized densely.
+    ``metadata['onset_offset']`` is the minimum over twists of the lowest level
+    offset at or above the edge (within tolerance), regardless of probe strength,
+    or None if no such level was found.
     """
     options = _options(options)
     final_sector = initial_sector if final_sector is None else final_sector
@@ -591,11 +595,11 @@ def _solve_floquet(periodic, cutoff, sector, options, tolerance):
 def twisted_floquet_transitions(factory, probe, *, ket_sector, omega_max, bra_sector=None, cutoff=None, twists=16,
                                 ket_label=0, omega_min=0., options=None, orbital=None, bound_states="auto",
                                 derivative_step=1e-5, degeneracy_tolerance=1e-8) -> TwistedSpectrum:
-    """Probe lines from a dressed state into all Floquet states of a sector, for a twisted-bath drive family.
+    """Probe lines into the retained Floquet representation for a twisted-bath drive family.
 
     ``factory(z)`` returns the ``PeriodicHamiltonian`` at twist z (for example
     ``periodic_reference_factory``). For each twist the final (bra) sector is solved
-    completely, with a dense Sambe diagonalization; the initial state is the dressed
+    by dense Sambe diagonalization in the chosen basis; the initial state is the dressed
     state of the static state ``ket_label`` of ``ket_sector`` (with its degenerate
     partners, uniformly weighted). Lines eps_a - eps_i + q Omega in
     [``omega_min``, ``omega_max``] are kept, with the Sambe Hellmann--Feynman
@@ -603,6 +607,8 @@ def twisted_floquet_transitions(factory, probe, *, ket_sector, omega_max, bra_se
     state is bound when more than half of its time-averaged weight lies on the static
     bound states of its sector: ``bound_states='auto'`` takes the static states below
     the one-QP continuum, an integer the lowest static states, None none.
+    To compare with ``twisted_transitions`` at zero drive, set its ``final_cutoff``
+    equal to the common QP cutoff used here.
     """
     from .floquet import _options as floquet_options
     from .floquet import _static_options
@@ -695,11 +701,11 @@ def twisted_dressed_spectrum(factory, label=0, *, sector, window, cutoff=None, t
                              tolerance=1e-8, max_steps=2000):
     """Twist family of the dressed spectral function A_a(eps) of the static state ``label``.
 
-    ``A_a(eps) = sum_{alpha,m} |<a|u_{alpha,m}>|^2 delta(eps - eps_alpha + m Omega)`` is the
+    ``A_a(w) = sum_{alpha,m} |<a|u_{alpha,m}>|^2 delta(w + E_a - eps_alpha + m Omega)`` is the
     time-averaged spectral density of the static state ``|a>`` of the reference
     Hamiltonian under the drive. Frequencies are measured from the static energy E_a,
-    so the centre of a resonance is the AC Stark shift and its full width at half
-    maximum the decay rate of the dressed state. ``window`` = (lo, hi) selects the
+    so for an isolated Lorentzian peak the centre estimates the AC Stark shift and
+    the full width at half maximum estimates the decay rate. ``window`` = (lo, hi) selects the
     frequencies relative to E_a. ``method='states'`` diagonalizes the Sambe matrix
     densely and returns a ``TwistedSpectrum``; ``method='lanczos'`` returns Lanczos
     continued fractions of the Fock-space Sambe matrix from ``|a, m=0>``

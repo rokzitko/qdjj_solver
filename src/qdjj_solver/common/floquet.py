@@ -63,7 +63,7 @@ class ParameterDrive:
     harmonics: tuple[Harmonic, ...]
     """Nonempty sequence of cosine components with distinct positive orders."""
     index: int | None = None
-    """Optional nonnegative index of an array parameter; ``None`` selects a scalar parameter."""
+    """Optional nonnegative index into a real one-dimensional array; ``None`` selects a real scalar."""
 
     def __post_init__(self):
         if not isinstance(self.parameter, str) or not self.parameter:
@@ -322,7 +322,9 @@ class PeriodicHamiltonian:
         spaced times of one period, and the operator coefficients are Fourier
         transformed. With ``verify=True`` the Fourier series is compared with the
         model at the midpoints between samples and must agree within
-        ``sampling_tolerance``. The undriven model ``builder(**base)`` labels the
+        ``sampling_tolerance`` for the Hamiltonian. This checks only those times;
+        refine ``samples`` separately for time-dependent observables.
+        The undriven model ``builder(**base)`` labels the
         dressed states. For the reference junction use, e.g.,
         ``builder=reference_model, base=dict(bath=bath, phi=.8, symmetry=False, compress=False)``.
         """

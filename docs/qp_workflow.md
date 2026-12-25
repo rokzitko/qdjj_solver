@@ -23,6 +23,26 @@ use `h.bath_modes` for the full finite-space count. A solver call instead accept
 `cutoff=None` as the full-space shorthand. Counts grow combinatorially with
 bath size and cutoff, so start with a deliberately small case.
 
+For legacy QP inputs, `qpsolver dimension examples/qp_legacy.json` reports 31
+states. The legacy command rejects the `backend` key of a unified input such as
+`examples/qp.json`. It also defaults to `compress=true` for reference models,
+whereas `qdjj-solver` defaults to `false`. Set compression explicitly when
+comparing counts, or use `dimension` on the actual Hamiltonian as above.
+
+After a solve, `result.basis` is the [QP backend's](reference/api.md#qp-backend-qdjj_solverqp_solver)
+`FockBasis`. Its `occupations()` and `qp_counts()` rows follow the order of
+`result.vectors[:, i]` for state `i`. For example, summing squared amplitudes
+by QP number recovers the first state's weights:
+
+```python
+import numpy as np
+
+result = solve(h, cutoff=2, sector=sector)
+weights = np.bincount(result.basis.qp_counts(), weights=abs(result.vectors[:, 0])**2,
+                      minlength=3)
+np.testing.assert_allclose(weights, result.qp_weights[0], rtol=0, atol=1e-12)
+```
+
 The automatic eigensolver chooses dense, sparse or matrix-free operation based
 on dimension. Matrix-free operation reduces matrix storage but still needs a
 basis, iterative vectors and workspace for applying operators. `max_memory_gib` limits
@@ -53,8 +73,6 @@ require additional memory. Use `block` for matrix-free LOBPCG.
 ## Refine the cutoff at fixed bath
 
 ```python
-import numpy as np
-
 exact = solve(h, cutoff=None, sector=sector)
 for q in [1, 2, 3, 4]:
     state = solve(h, cutoff=q, sector=sector)
@@ -143,6 +161,19 @@ The probability at the QP cutoff is a useful diagnostic of the state composition
 Observable-error estimates require explicit refinement: enlarging the space changes
 amplitudes already retained, and observables can connect QP sectors through coherent
 matrix elements. Store the distribution alongside the refinement results.
+
+## Choose between a larger cutoff and a finer bath
+
+The **[doublet convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)**
+in the Git checkout varies both parameters. At each number $N$ of signed
+levels per lead, compare the QP energy with the same-bath DMRG energy $D_N$.
+Then compare $D_N$ with the study's continuum estimate $D_{40}$. These
+signed differences can cancel. At $N=18$ a higher cutoff can improve the
+finite-bath energy while moving it farther from $D_{40}$. The
+[cutoff map](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md#which-parameter-should-i-increase)
+shows which contribution dominates and flags unresolved differences.
+The map concerns the energy of the lowest odd doublet, including where the
+singlet is the ground state. Repeat the comparison for other observables.
 
 ## Recognize numerical rather than truncation failures
 

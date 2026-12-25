@@ -287,3 +287,10 @@ physics = ["ch:ex-ionization", "sec:continuum-spectra", "app:twist"]
 user = ["docs/spectroscopy.md", "docs/floquet.md", "docs/bath_representations.md", "docs/interfaces.md"]
 quick_seconds = 30
 extras = ["plots"]
+
+# The non-interacting threshold is shared. The interacting spectra use different QP cutoffs.
+[[tutorial.shared]]
+reference = "exact_threshold"
+manual = "ionization.exact_threshold"
+atol = 1e-9
+rtol = 0

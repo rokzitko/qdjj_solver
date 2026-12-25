@@ -23,9 +23,11 @@ parameters, representation choices and solver tolerances have separate roles.
 
 \section{A first calculation}\label{sec:first-calculation}
 
-The following setup is generated from the shared input; it uses explicit
-parameters so that it also runs in a fresh Python session. Energies are in gap
-units and the QP cutoff is a many-body approximation to the declared finite bath.
+The following setup is generated from the shared input and runs in a fresh
+Python session. The Python listings in this manual build on one another in
+reading order. Keep \code{bath} and \code{model} for the driven examples.
+Energies are in gap units and the QP cutoff is a many-body approximation to
+the declared finite bath.
 
 \input{generated/practical_code}
 
@@ -72,9 +74,10 @@ operators use the transformation described in \cref{sec:coordinates}.
 
 \section{Sweep a parameter and retain the results}
 
-The standalone script \code{examples/handbook/scan.py} scans phase, writes both
-sector results after every completed point, and retains any failed point with
-its diagnostic. Its plotting mode reads those saved results without solving
+The QP script \code{examples/handbook/scan.py} scans phase at zero field and
+zero spin-dependent direct hopping. Spin degeneracy then permits one doublet
+projection. It saves both sector results at each completed point and records
+model and solver failures. Its plotting mode reads those saved results without solving
 again. Follow the smooth sector branches first, then construct their lower
 envelope and ground-state current as in \cref{fig:primer-current}.
 
@@ -97,7 +100,11 @@ The small DMRG tutorial deliberately begins with insufficient bond dimension,
 then approaches the result of full ED for the same finite bath, demonstrating
 the first two checks. Apply the third through bath refinement. The larger
 reference junction here illustrates a finite-bath, cutoff-two calculation;
-assess its continuum accuracy using all three checks.
+assess its continuum accuracy using all three checks. For an example where
+the QP and bath errors have opposite signs, see the
+\href{https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md}{doublet convergence study}
+in the Git checkout. It compares QP energies with DMRG on each bath and
+estimates the bath error by comparing DMRG energies across sizes.
 
 \tutorial{11_dmrg_convergence}
 

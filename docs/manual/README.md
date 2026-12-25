@@ -79,10 +79,9 @@ it needs to explain.
 - Point to the user manual with `\usermanual{docs/page.md}` and to a tutorial with
   `\tutorial{NN_topic}`; both are generated, and unknown keys are LaTeX errors. Refer to
   figures, sections and equations with `\cref`, never with hard-coded numbers.
-- Code that a listing needs but the text does not show (for example a frequency grid) goes
-  into `%! code` lines directly before `\begin{lstlisting}`; a `%! skip` line excludes the
-  listing. `tools/run_manual_listings.py` runs the listings in document order, each building
-  on the earlier ones.
+- Show all prerequisites, including frequency grids. `tools/run_manual_listings.py`
+  runs the visible Python listings in document order, each building on the earlier
+  ones. A `%! skip` line directly before `\begin{lstlisting}` excludes a listing.
 - `tools/run_manual_listings.py` also follows generated LaTeX inputs in document
   order. The practical chapter's setup is generated from Tutorial 01's canonical
   input, so its displayed parameters and executable listing remain synchronized.

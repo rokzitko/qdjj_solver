@@ -17,8 +17,9 @@ values as `result.observables[name]`. The definitions are in `OBSERVABLE_DOCS`
 
 ## Probes
 
-Probe names accepted by `matrix_elements` and by `Hamiltonian.probe` and
-`PeriodicHamiltonian.probe` (`PROBE_DOCS` in `src/qdjj_solver/common/probes.py`). The
+QP and Floquet `matrix_elements` accept the names resolved by `Hamiltonian.probe`
+and `PeriodicHamiltonian.probe` (`PROBE_DOCS` in `src/qdjj_solver/common/probes.py`).
+For DMRG pass the operator explicitly, for example `mps.matrix_elements(h.probe("charge"))`. The
 spin-flip and single-electron probes, and `charge` and `spin_z` when `orbital` is given, act on
 one impurity orbital (`orbital`, default 0) and need an uncompressed model; any other name
 selects a model observable.

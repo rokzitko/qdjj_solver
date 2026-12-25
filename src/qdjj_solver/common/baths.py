@@ -101,8 +101,8 @@ def cosh_grid(pairs: int, delta=1., bandwidth=100.) -> DiscreteBath:
 def twist_points(count: int, offset=.5) -> np.ndarray:
     """Equally spaced twists (k+offset)/count for k = 0, ..., count-1, all in [0, 1).
 
-    The default midpoints are symmetric under z -> 1-z, so that their average
-    restores the mirror symmetry of individually asymmetric twisted grids.
+    The default midpoints avoid the endpoints and are symmetric under z -> 1-z.
+    Each ``twisted_grid`` is itself mirror symmetric in normal-state energy.
     """
     if not isinstance(count, (int, np.integer)) or isinstance(count, (bool, np.bool_)) or count < 1:
         raise ValueError("the number of twists must be a positive integer")
@@ -118,14 +118,15 @@ def twisted_grid(pairs: int, twist=.5, delta=1., bandwidth=100., scale=None, win
     On each side the twisted region 0 <= x <= X, X = asinh(edge/a), with edge = ``window``
     or the half-bandwidth, is divided at x = (k+twist)h, h = X/``pairs``. Each interval
     [x0, x1] carries the normal-state measure rho*a*(sinh x1 - sinh x0) and sits at
-    xi = (a/h)(cosh x1 - cosh x0), also the partial interval [0, twist*h] next to the gap
-    edge. Then d xi/d twist = w/rho for every level, so the twist-averaged measure is
-    exactly flat (Zitko--Pruschke spectral flow), and at twist -> 1 each level continues
-    into the next one. Only the partial interval at the outer edge is placed at its mean.
+    abs(xi) = (a/h)(cosh x1 - cosh x0), including the partial interval next to the gap
+    edge, except for the outermost interval, which uses its actual width in place
+    of h. Away from that outer interval d abs(xi)/d twist = w/rho: the two mirror
+    levels move outwards, giving a flat averaged measure along their trajectories.
+    The outer interval preserves its integrated weight but has a different velocity.
     There are ``pairs`` levels per side at twist 0 and ``pairs+1`` for 0 < twist < 1.
     With ``window``, ``|xi| > window`` is represented by ``tail_nodes`` fixed
-    Gauss--Legendre nodes per side in the ``cosh_grid`` mapping. The twisted measure is
-    exact; the tail error is recorded in ``measure_error``.
+    Gauss--Legendre nodes per side in the ``cosh_grid`` mapping. ``measure_error``
+    records the error in the total weight, including this tail quadrature.
     """
     if (not isinstance(pairs, (int, np.integer)) or isinstance(pairs, (bool, np.bool_))
             or pairs < 1):

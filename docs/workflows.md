@@ -17,8 +17,14 @@ python -B examples/handbook/scan.py --output runs/handbook/scan --plot-only
 
 The first command evaluates nine phases between zero and pi, saving both sector
 records and a scan table. The second redraws the figure directly from the saved records.
-The complete [script](../examples/handbook/scan.py) accepts
-`--input` for another reference-junction JSON and `--points` for a denser grid.
+The [script](../examples/handbook/scan.py) accepts `--points` for a denser grid
+and `--input` for a **zero-field, two-lead QP reference junction**. It requires
+`field=0` and `rho_ws=0` so that the two doublet projections are degenerate.
+It uses the input's bath, cutoff (default two) and solver options, replacing
+`phi` and `sector` with the scan coordinate and the two sectors below. The
+table stores energies and phase derivatives in the input energy units; plotting
+divides both by the gap. For a split doublet, compare both spin projections
+as in [the static calculation](static_calculations.md).
 
 The loop below is extracted from that script. `config`, `output` and `points`
 are its explicit arguments, and `records` starts as an empty list.
@@ -27,28 +33,30 @@ are its explicit arguments, and `records` starts as an empty list.
 <!-- docs-test: skip -->
 ```python
 for index, phi in enumerate(np.linspace(0., np.pi, points)):
-    point = {**config, "model": {**config["model"], "phi": float(phi)}}
-    h = model_from_config(point, default_compress=False)
+    point = {**config, "model": {**config.get("model", {}), "phi": float(phi)}}
     row = dict(index=index, phi=float(phi), status="ok")
     try:
-        even = solve(h, cutoff=point["cutoff"], sector=Sector(0, 0))
-        odd = solve(h, cutoff=point["cutoff"], sector=Sector(1, 1))
+        h = model_from_config(point, default_compress=False)
+        settings = dict(cutoff=point.get("cutoff", 2), options=point.get("solver"))
+        even = solve(h, sector=Sector(0, 0), **settings)
+        odd = solve(h, sector=Sector(1, 1), **settings)
         save_result(even, output/f"{index:03d}-even.json")
         save_result(odd, output/f"{index:03d}-odd.json")
         row.update(singlet=float(even.energies[0]), doublet=float(odd.energies[0]),
                    current_singlet=float(np.real(even.observables["phase_derivative"][0])),
                    current_doublet=float(np.real(odd.observables["phase_derivative"][0])),
                    residual=max(float(even.residuals[0]), float(odd.residuals[0])))
-    except (ValueError, RuntimeError) as error:
+    except (ValueError, TypeError, RuntimeError, MemoryError) as error:
         row.update(status="failed", error=str(error))
     records.append(row)
     write_json(output/"scan.json", dict(input=config, points=records))
 ```
 <!-- END generated: scan-example -->
 
-Results are saved immediately after each completed point. A rejected or failed calculation remains in
-`scan.json` together with its error message. Plotting a complete scan requires
-successful results at every point. For DMRG, also store and inspect the convergence
+The script rejects unsupported inputs before the scan. Once it starts, each
+point is saved immediately; model or solver failures remain in `scan.json`
+with their error messages. Plotting a complete scan requires
+successful results at every point. In a separate DMRG scan, also store and inspect the convergence
 flags to identify which states satisfy the finite-problem checks.
 
 ## Identify branches before taking a minimum

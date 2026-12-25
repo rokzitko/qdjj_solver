@@ -5,6 +5,7 @@ python examples/11_dmrg_convergence/run.py --profile quick --output runs/dmrg-la
 
 import argparse
 from dataclasses import asdict
+# BEGIN handbook: dmrg-imports
 from pathlib import Path
 
 from qdjj_solver import Sector, cosh_grid, load_result, reference_model, save_result
@@ -12,11 +13,13 @@ from qdjj_solver.common.io import numerical_environment, write_json
 from qdjj_solver.dmrg_solver import SolverOptions, solve
 from qdjj_solver.dmrg_solver.convergence import converge_bond_dimension
 from qdjj_solver.qp_solver import solve as exact_solve
+# END handbook: dmrg-imports
 
 HERE = Path(__file__).resolve().parent
 
 
 def compute(profile, output):
+    # BEGIN handbook: dmrg-ladder
     h = reference_model(cosh_grid(pairs=1, delta=1., bandwidth=5.),
                         u=1.6, gamma=.3, phi=.8, symmetry=False, compress=False)
     sector = Sector(1, 1)
@@ -32,7 +35,6 @@ def compute(profile, output):
         print(f"chi={entry['chi_max']:2d} E={result.energies[0]:.12f} "
               f"r={max(result.residuals):.3e} converged={entry['finite_problem_converged']}")
 
-    # BEGIN handbook: dmrg-ladder
     options = SolverOptions(eigenpairs=1, seed_trials=1, seed=1729,
                             max_sweeps=40, min_sweeps=8, mixer_sweeps=4,
                             lanczos_probability_tolerance=1e-22)

@@ -115,7 +115,8 @@ print(states.quasienergies, states.static_weights[:, :2])
 Each `ParameterDrive` displaces one builder keyword,
 $p(t)=p_0+\sum_n A_n\cos(n\Omega t+\theta_n)$, with one `Harmonic(order, amplitude, phase)`
 per term. Amplitudes carry the parameter's units, so phase amplitudes are in
-radians. `index=` drives one element of an array keyword, such as the `phases`
+radians. The keyword must be a real scalar or, with `index=`, a selected
+element of a real one-dimensional array, such as the `phases`
 of `make_model`. Several parameters may be driven together, with relative phases
 $\theta_n$. `PeriodicHamiltonian.from_callable(function, omega)` samples an
 arbitrary `function(t)` that returns a `Hamiltonian`. The static states that label
@@ -129,11 +130,16 @@ Each operator coefficient is Fourier transformed, which retains harmonics up to
 $k=\lceil N/2\rceil-1$ for $N$ samples. With `verify=True` the builder is also
 evaluated at the midpoints between samples. There the $\ell_1$ norm of the
 coefficient differences must not exceed `sampling_tolerance` (default $10^{-9}$).
-This norm bounds the operator-norm error caused by aliasing, harmonic truncation
-and the removal of small coefficients. `periodic.metadata["floquet"]` records the norms
+This bounds the Hamiltonian operator-norm error **at those midpoints**.
+`periodic.metadata["floquet"]` records the norms
 `harmonic_l1`, `interpolation_error`, `hermiticity_error` and `cleanup_bound`.
 Model observables, for example `phase_derivative`, are sampled as well and
 stored as `periodic.observables[name][k]` for later Floquet matrix elements.
+The midpoint check covers the Hamiltonian only. For a highest harmonic $k_{\max}$
+use $N>2k_{\max}$. For example, $\cos(16\Omega t)$ is unity at all eight samples
+and their midpoints for $N=8$, so even a zero interpolation error can conceal
+aliasing. With $N=33$ the harmonic is resolved. For nonlinear drives, refine
+`samples` until both the energies and the probe matrix elements are stable.
 
 **Fixed canonical coordinates.** The QP basis is defined in the canonical
 (Bogoliubov) coordinates of the model. Every sample must have the same
@@ -182,8 +188,9 @@ diagonalizes the truncated Sambe matrix.
 
 - `basis="fock"` uses the full QP Fock basis of the sector at the given cutoff,
   so the Sambe dimension is $(2M+1)d$, with $d$ the dimension of the sector.
-  Problems up to `dense_dimension` (default
-  2000) are diagonalized densely; larger ones use shift-invert.
+  In **either basis**, `method="auto"` diagonalizes Sambe matrices up to
+  `dense_dimension` (default 2000) densely and uses shift-invert for larger ones.
+  Very small shift-invert problems fall back to dense diagonalization.
   - Shift-invert factorizes $Q-\sigma$ by sparse LU at each target $\sigma$ and
     runs ARPACK. The default targets are the static energies of the tracked states.
   - The vectors from all targets are merged by pivoted QR and a Rayleigh–Ritz
@@ -196,7 +203,7 @@ diagonalizes the truncated Sambe matrix.
     `max_memory_gib`, the solver raises `MemoryError` and suggests the static basis.
 - `basis="eigen"` truncates to the `basis_states` lowest static eigenstates
   of the reference Hamiltonian, uses the matrix elements $\langle a\vert H_k\vert b\rangle$
-  between them and is diagonalized densely.
+  between them and gives Sambe dimension $(2M+1)K$ for $K$ retained states.
   - Choose the truncation to retain complete degenerate static multiplets;
     splitting a multiplet raises `ValueError`.
   - `fock_residuals` reports each state's residual in the full cutoff Fock
@@ -204,7 +211,9 @@ diagonalizes the truncated Sambe matrix.
 - `selection="tracked"` (default) assigns the lowest `states` static states to
   Floquet states by maximizing their static weights. A weight below
   `tracking_threshold` raises `RuntimeError`.
-- `selection="all"` returns one replica of every Floquet state, ordered by quasienergy.
+- `selection="all"` keeps one replica per distinct state found, ordered by quasienergy.
+  Use dense diagonalization for a complete representation. Shift-invert requires
+  explicit `targets` with this selection and finds only nearby states.
 
 `residuals` combine two parts:
 
@@ -298,18 +307,23 @@ quantum; negative ones describe stimulated emission. For a complete set of final
 strengths obey a sum rule. The physics manual derives these results and discusses the
 Mollow and Autler–Townes patterns (`ch:probes`).
 
-<!-- docs-test: setup omega_grid = np.linspace(0., 1.5, 1501) -->
+Continue with `periodic` and the imports from [Specifying a drive](#specifying-a-drive):
 
 ```python
 states = solve_floquet(periodic, cutoff=2, sector=Sector(0, 0),
                        options=dict(floquet_cutoff=6, selection="all", method="dense"))
 table = states.matrix_elements("charge")                    # FloquetTransitions
 lines = table.lines(initial=states.dressed_state(0))        # out of the dressed ground state
+omega_grid = np.linspace(0., 1.5, 1501)
 spectrum = table.spectrum(omega_grid, width=0.002, kind="rate")
 odd = solve_floquet(periodic, cutoff=2, sector=Sector(1, 1), options=dict(floquet_cutoff=6, states=2))
 tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sectors
 ```
 
+- **Calling convention.** The [QP function](reference/api.md#qp-backend-qdjj_solverqp_solver)
+  `floquet_matrix_elements(odd, "d_up_dagger", states)` is equivalent to the
+  last line above. Use `ket_states` and `bra_states` to restrict the initial
+  and final state indices, respectively.
 - **Probes.** Probes are given by name (`periodic.probe(name)`), as a `FermionOperator`
   (treated as time independent), or as a dictionary of harmonics. Named observables use
   their sampled harmonics: the current under a phase drive depends on time, while charge,
@@ -318,9 +332,10 @@ tunnelling = odd.matrix_elements("d_up_dagger", states)     # across parity sect
   `PeriodicHamiltonian.fingerprint()`) and the same scalar gauge (`drop_scalar_harmonics`).
   Sectors, QP cutoffs, representations and methods may differ.
 - **`FloquetTransitions`.** It holds `photons` ($q$), `elements` $X^{(q)}_{\alpha\beta}$,
-  `frequencies`, `strengths`, `total` (the sum-rule value) and `completeness` (the fraction of
-  `total` captured by the computed final states); `complete` marks a complete set of final
-  states.
+  `frequencies`, `strengths`, `total` (the sum-rule value in the destination QP space)
+  and `completeness` (`captured/total`). `complete` refers only to the selected
+  representation. Check [captured strength and convergence](spectroscopy.md#check-captured-strength-and-convergence)
+  even when it is true.
 - **`lines(initial, weights)`.** It returns `SpectralLines` out of the chosen initial states,
   by default the dressed ground state. Degenerate multiplets are merged, which makes the strengths
   independent of the basis inside a multiplet. Photon numbers are [aligned to a common
@@ -340,10 +355,11 @@ Autler–Townes doublet appears for an initial state outside the pumped pair.
 
 ### Decay of dressed states
 
-Above a multiphoton threshold, a dressed subgap state decays into the quasiparticle continuum.
-A single finite bath shows this only as avoided crossings. A twisted bath family, averaged over
-the twist, turns them into a resonance. Its centre is the AC Stark shift and its full width at
-half maximum is the decay rate ([continuum spectra](spectroscopy.md#spectra-into-the-continuum)).
+A drive can ionize a subgap state when a replica reaches a symmetry-allowed continuum
+and the coupling is nonzero. A single finite bath shows avoided crossings. With
+twist averaging, an isolated resonance in a smooth continuum can be approximately
+Lorentzian. Its centre relative to the static energy estimates the AC Stark shift
+and its full width at half maximum estimates the decay rate in units with $\hbar=1$.
 
 ```python
 from qdjj_solver import ParameterDrive, Sector
@@ -358,25 +374,33 @@ resonance = dressed.resonance(0., .1)              # quartiles of the twist-aver
 print(resonance["center"], 2*resonance["hwhm"])    # Stark shift and decay rate
 ```
 
-- **`twisted_dressed_spectrum`** returns $`A_a(\varepsilon)=\sum_{\alpha m}\lvert\langle a|u_{\alpha m}\rangle\rvert^2\,\delta(\varepsilon-\varepsilon_\alpha+m\Omega)`$
-  of the static state `label`, with frequencies relative to its static energy. `method="states"`
+- **`twisted_dressed_spectrum`** returns the twist average of
+  $`A_a(\omega)=\sum_{\alpha m}\lvert\langle a\vert u_{\alpha m}\rangle\rvert^2\,\delta(\omega+E_a-\varepsilon_\alpha+m\Omega)`$
+  for the static state `label`, subtracting its energy $E_a$ at each twist. `method="states"`
   diagonalizes the Sambe matrix densely and returns a `TwistedSpectrum`. `method="lanczos"`
   returns continued fractions of the Fock-space Sambe matrix (`TwistedResolvent`).
-  Check `metadata["converged"]`: the [Lanczos convergence checks](spectroscopy.md#spectra-into-the-continuum)
+  For Lanczos, check `metadata["converged"]`: the [convergence checks](spectroscopy.md#spectra-into-the-continuum)
   apply to both ends of `window`.
+- **Line shape.** `resonance` infers the width from quartiles assuming a truncated
+  Lorentzian. Inspect the peak and vary the fitting window. Overlapping peaks,
+  a nearby threshold or an infinite `hwhm` invalidate a simple lifetime estimate.
 - **`twisted_floquet_transitions`** gives probe lines from a dressed state into all Floquet
-  states of a sector, with Sambe Hellmann–Feynman velocities. At vanishing drive it reproduces
-  `twisted_transitions`.
-- **Weak drive.** For $H(t)=H_0+A\,X\cos\Omega t$ the decay rate approaches the golden rule
+  states of the retained representation, with Sambe Hellmann–Feynman velocities.
+  To recover the static lines at zero drive, match the bath, sectors, initial
+  state and frequency window and use `final_cutoff=cutoff` in `twisted_transitions`.
+  In the eigenstate calculations, a state is bound when its time-averaged weight on
+  the selected static bound subspace exceeds one half. Sideband frequencies alone
+  cannot determine this classification.
+- **Weak drive.** For $`H(t)=H_0+A\,X\cos\Omega t`$ the one-photon absorption rate approaches the golden rule
   $`\Gamma=(\pi A^2/2)\,S_X(\Omega)`$, with $S_X$ from the static twisted spectrum of the same
   bath family. The Floquet calculation uses one QP cutoff for all states, so compute $S_X$ with
-  `final_cutoff=cutoff`. At that cutoff the continuum starts at the threshold plus
-  `metadata["onset_offset"]` of the static spectrum, higher than with the default final cutoff.
-- **Twists.** The dressed state lingers near the resonance for most of the twist period and
-  crosses the level spacing quickly. Its width converges with the number of twists; check the
-  result against twice as many.
-- **Apparent widths.** Below the threshold the dressed state is stable, but its AC Stark shift
-  still varies with the twist. This gives an apparent width that decreases as the bath is refined.
+  `final_cutoff=cutoff`. Check the [static onset and threshold](spectroscopy.md#spectra-into-the-continuum):
+  the common cutoff can raise the onset relative to the default static calculation.
+- **Twists.** A narrow resonance can transfer weight between levels over a small
+  twist interval. Double the twist count and check both the peak shape and the
+  inferred width. Repeat at a finer bath discretization.
+- **Apparent widths.** Even when all relevant decay channels are closed, the AC Stark shift
+  varies with the twist. This gives an apparent width that decreases as the bath is refined.
   Above $2\Delta$ the drive can also break a pair, and the final states contain two continuum
   quasiparticles. The twist average of these states converges only as the bath is refined.
 

@@ -22,6 +22,9 @@ Both numerical methods solve the same finite-bath Hamiltonian:
 
 Bath discretization is a separate approximation. Small finite models allow
 direct comparisons between the two methods and unrestricted ED.
+Both backends support static states and matrix elements. **Floquet states and
+twist-averaged continuum spectra use the QP backend.** DMRG can also solve a
+static effective Hamiltonian obtained from a high-frequency expansion.
 
 The [QP method references](https://github.com/rokzitko/qdjj_solver/blob/main/docs/references.md#qp-variational-method)
 describe our Andreev spin-qubit (ASQ) variational theory and its earlier single-impurity and
@@ -29,6 +32,17 @@ quantum-dot Josephson-junction formulations.
 
 The Python modules `qdjj_solver.common`, `qdjj_solver.qp_solver`, and
 `qdjj_solver.dmrg_solver` provide the common model definitions and the two solvers.
+
+## Find a calculation
+
+| I want to… | Start here |
+|---|---|
+| Run a checked calculation | [Install](#install) and [calculate a doublet](#first-calculation), or [run a JSON input](#command-line) |
+| Locate a parity transition or calculate a current | [Static states](https://github.com/rokzitko/qdjj_solver/blob/main/docs/static_calculations.md) and [phase scans](https://github.com/rokzitko/qdjj_solver/blob/main/docs/workflows.md) |
+| Decide whether to increase the QP cutoff or the bath size | **[Convergence study and cutoff map](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md#which-parameter-should-i-increase)**: separate both errors against DMRG for the odd doublet |
+| Check a new parameter set | [QP dimensions and cutoffs](https://github.com/rokzitko/qdjj_solver/blob/main/docs/qp_workflow.md), [reservoir refinement](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reservoir_workflow.md) and [DMRG bond dimensions](https://github.com/rokzitko/qdjj_solver/blob/main/docs/dmrg.md) |
+| Drive a junction or compute a spectrum | [Floquet calculations](https://github.com/rokzitko/qdjj_solver/blob/main/docs/floquet.md) and [spectroscopy](https://github.com/rokzitko/qdjj_solver/blob/main/docs/spectroscopy.md) |
+| Look up a function or option | [API and reference tables](#reference) |
 
 ## Browser applet
 
@@ -248,6 +262,8 @@ see [PDF editions and local builds](https://github.com/rokzitko/qdjj_solver/blob
 
 - [Installation and a first checked calculation](https://github.com/rokzitko/qdjj_solver/blob/main/docs/getting_started.md)
 - [Static states, observables and transitions](https://github.com/rokzitko/qdjj_solver/blob/main/docs/static_calculations.md)
+- [Choosing and refining reservoirs](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reservoir_workflow.md)
+- [QP calculations, memory estimates and observable convergence](https://github.com/rokzitko/qdjj_solver/blob/main/docs/qp_workflow.md)
 - [Parameter scans and reproducible saved results](https://github.com/rokzitko/qdjj_solver/blob/main/docs/workflows.md)
 - [DMRG refinement](https://github.com/rokzitko/qdjj_solver/blob/main/docs/dmrg.md) and [custom models](https://github.com/rokzitko/qdjj_solver/blob/main/docs/custom_models.md)
 - [Tutorial 00: the first calculation with inputs and reference outputs](https://github.com/rokzitko/qdjj_solver/blob/main/examples/00_first_calculation/README.md)
@@ -264,10 +280,16 @@ see [PDF editions and local builds](https://github.com/rokzitko/qdjj_solver/blob
 
 ### Reference
 
+For rendered Python signatures and class methods, open the **API reference**
+in the [User's Guide and Reference Manual PDF](https://github.com/rokzitko/qdjj_solver/blob/main/docs/user_manual.md#download-a-matching-edition)
+or `build/docs/docs/reference/api.html` after the HTML build above. GitHub
+displays the [API page source](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/api.md)
+with Sphinx directives. The following tables can be read directly on GitHub:
+
 - [Model/drive constructors](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/models.md),
   [JSON configuration](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/configuration.md) and
   [saved records and artifacts](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/records.md)
-- [API](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/api.md), [options](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/options.md),
+- [Options](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/options.md),
   [results](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/results.md), [command line](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/cli.md),
   [observables and probes](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/observables.md),
   [conventions](https://github.com/rokzitko/qdjj_solver/blob/main/docs/reference/conventions.md) and
@@ -276,9 +298,14 @@ see [PDF editions and local builds](https://github.com/rokzitko/qdjj_solver/blob
 
 ### Research results
 
-- [Research applications and literature reproductions](https://github.com/rokzitko/qdjj_solver/blob/main/applications/README.md)
+- **[QP cutoff versus bath size: convergence of the lowest odd doublet](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)**.
+  At four hybridizations this study separates QP truncation from bath error,
+  shows where they cancel and compares QP and DMRG runtimes. The scripts,
+  plots and tables in `convergence/` are available in the Git checkout only;
+  they are excluded from source distributions and wheels.
+- [Ten literature reproductions](https://github.com/rokzitko/qdjj_solver/blob/main/applications/README.md), with inputs, parameter mappings and comparisons to published data
 - [Large-hybridization study: 2QP, 4QP, 6QP and DMRG through Gamma/Delta = 10](https://github.com/rokzitko/qdjj_solver/blob/main/large_Gamma/README.md)
-- [NRG comparison results](https://github.com/rokzitko/qdjj_solver/blob/main/NRG_comparisons/README.md) and [test1 results](https://github.com/rokzitko/qdjj_solver/blob/main/NRG_comparisons/test1/README.md)
+- [Independent NRG comparisons](https://github.com/rokzitko/qdjj_solver/blob/main/NRG_comparisons/README.md), starting with [test 1](https://github.com/rokzitko/qdjj_solver/blob/main/NRG_comparisons/test1/README.md)
 
 ### Development
 

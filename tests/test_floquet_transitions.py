@@ -183,6 +183,27 @@ def test_sum_rule_hermiticity_and_replicas():
     assert not partial.complete and np.all(partial.completeness < 1)
 
 
+def test_complete_representation_can_miss_probe_weight():
+    n = number(0) + number(1)
+    def dot(detuning):
+        op = detuning*(n-1) - .3*hermitian_pair(create(0)*create(1))
+        return Hamiltonian(op, 2, (1, -1), observables={"impurity_charge": n})
+    drive = PeriodicHamiltonian.from_callable(lambda t: dot(.2 + .02*np.cos(.72*t)), .72,
+                                             reference=dot(.2), assume_fixed_coordinates=True)
+    def states(m, **options):
+        return solve_floquet(drive, 0, Sector(0, 0),
+                             dict(selection="all", method="dense", floquet_cutoff=m, **options))
+    small = states(5, basis="eigen", basis_states=1, states=1)
+    table = small.matrix_elements("charge")
+    # In a one-state basis the captured ratio is <n>^2 / <n^2>, with n^2 = 2n.
+    expected = (1 - .2/np.hypot(.2, .3))/2
+    assert table.complete and small.residuals[0] < 1e-10 and small.fock_residuals[0] > .01
+    assert_allclose(table.completeness, [expected], atol=1e-10, rtol=0)
+    short = states(1).matrix_elements("charge")
+    assert short.complete and short.completeness.max() > 1.001
+    assert_allclose(states(4).matrix_elements("charge").completeness, 1., atol=1e-9, rtol=0)
+
+
 def test_cross_sector_tien_gordon_both_gauges():
     amplitude, omega, theta = .7, 1., .3
     model = junction(gamma=0.)

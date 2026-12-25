@@ -49,8 +49,8 @@ class FloquetOptions:
     """Size K of the static eigenbasis for ``basis="eigen"``; choose K at a gap of the static spectrum,
     retaining complete degenerate multiplets."""
     selection: str = "tracked"
-    """``"tracked"`` returns the continuations of the tracked static states, ``"all"`` every distinct Floquet
-    state of the truncated Sambe matrix (dense solver or explicit ``targets``)."""
+    """``"tracked"`` follows the tracked static states. ``"all"`` keeps distinct Floquet states found by the
+    solver; shift-invert requires explicit ``targets`` and finds only nearby states."""
     branch: str = "auto"
     """Replica that defines the reported quasienergy: ``"label"`` continues the assigned static state,
     ``"centroid"`` is the replica whose harmonic centroid lies in [-1/2, 1/2); ``"auto"`` uses ``"label"``

@@ -41,8 +41,8 @@ messages are generated from the code: update the source, never the generated pag
 The numbers quoted in the physics manual, `docs/manual/generated/quoted.tex`, are written
 separately by `make quoted` (see the [physics manual](manual/README.md)).
 
-Generated files are committed so that they render on GitHub. Their first line names the
-generator.
+Generated files are committed with their sources. The API page uses Sphinx
+autodoc; read the rendered signatures in the HTML or user/reference PDF build.
 
 ## Writing Markdown
 
@@ -53,10 +53,15 @@ Every shared page must preserve the same content and mathematical notation on Gi
 - Follow the mathematics rules in `AGENTS.md`: `$...$` inline, ``$`...`$`` for spans with
   escaped punctuation, and ```` ```math ```` fences for display equations. A multi-line display
   equation uses an explicit environment such as `aligned` and contains no blank lines.
+  `python tools/check_docs.py math` checks delimiters, inline escapes, adjacent
+  words and unsupported `\operatorname` commands. Use `\mathrm{asinh}` for the inverse
+  hyperbolic sine.
 - Keep mathematics out of headings, and link files rather than directories.
 - Link other pages relatively. Absolute `https://github.com/rokzitko/qdjj_solver/blob/main/...`
   links are reserved for `README.md`, which is also the package description on PyPI; the
-  site turns them into internal links.
+  site turns them into internal links. The checkout-only
+  [doublet convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+  is linked externally from all editions; its targets are checked in a Git checkout.
 - Refer to the physics manual by section title and label, for example
   “Probing the driven junction” (`ch:probes`). The checker verifies that the label exists and
   that a quoted title matches the LaTeX heading.
@@ -65,8 +70,8 @@ Every shared page must preserve the same content and mathematical notation on Gi
 
 | Command | When | What it checks |
 |---|---|---|
-| `python tools/check_docs.py` | Every pull request | Links and anchors; headings; physics-manual labels and quoted titles; generated files; docstrings; tutorials against the catalogue and the chapters' `\tutorial` pointers, and shared quantities; quoted numbers; listings and `\code{}` names against the package; hard-coded cross-reference numbers |
-| `python -B -m pytest -m docs` | Every pull request | The checks above, negative tests that each check catches rot, and the Python code blocks of the user manual |
+| `python tools/check_docs.py` | Every pull request | Links and anchors; headings and GitHub math; physics-manual labels and quoted titles; generated files; docstrings and public dataclass fields; tutorials against the catalogue and the chapters' `\tutorial` pointers, and shared quantities; quoted numbers; listings and `\code{}` names against the package; hard-coded cross-reference numbers |
+| `python -B -m pytest -m docs` | Every pull request | The checks above, negative tests, visible Python examples, constructor and record inventories, and shared model and numerical settings against saved figure data |
 | `python -B -m pytest -m tutorial` | Every pull request | The quick profile of every tutorial against its reference |
 | `python -m sphinx -W --keep-going -c docs -b html . build/docs` | Every pull request | Strict site build, including the API reference |
 | `python -B tools/build_manuals.py --manual user` | Every pull request | User/reference PDF from shared sources, TeX diagnostics, actual PDF/version/content and manifest |
@@ -92,8 +97,8 @@ The Python blocks of the user-manual pages run in order, and later blocks use th
 of earlier ones. HTML comments, invisible on GitHub and on the site, steer them:
 
 - `<!-- docs-test: continue README.md -->` first runs the blocks of another page;
-- `<!-- docs-test: setup CODE -->` runs code that the reader does not see, such as a
-  frequency grid;
+  include a visible link to the required calculation. Show all imports, aliases
+  and grids in the session the reader runs.
 - `<!-- docs-test: skip -->` skips the next block, and `<!-- docs-test: weekly -->` runs it
   only in the weekly job.
 - `<!-- docs-test: requires dmrg -->` declares the next block's optional backend;
@@ -130,8 +135,16 @@ chapter, and run `python tools/gen_docs.py` and the checks.
 
 ## Building
 
+From the repository root, with the [system prerequisites](user_manual.md#build-locally)
+installed, build the HTML site and the physics PDF from tracked figure data:
+
 ```sh
-python -m pip install -e '.[dmrg,dev,docs]'
-python -m sphinx -W --keep-going -c docs -b html . build/docs   # open build/docs/index.html
-cd docs/manual && make pdf                                       # build/manual.pdf; see its README
+python -m pip install -e '.[dmrg,dev,docs,docs-pdf,plots]' -c tools/docs-constraints.txt
+python -m sphinx -W --keep-going -c docs -b html . build/docs   # open build/docs/docs/index.html
+make -C docs/manual pdf                                         # docs/manual/build/manual.pdf
+python tools/check_manual.py
 ```
+
+`plots` supplies Matplotlib for rendering the physics figures. `docs-pdf`
+supplies PDF inspection and SVG conversion for the publication checks.
+Use `python -B tools/build_manuals.py --manual all` for both versioned PDFs.

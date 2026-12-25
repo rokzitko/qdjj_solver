@@ -16,7 +16,7 @@
   },
   "onset_offset": {
    "max": 1e-05,
-   "description": "Lowest continuum state above $\\omega_c$ (`onset_offset`)"
+   "description": "Minimum level offset from $\\omega_c$ over twists (`onset_offset`)"
   },
   "eta": {
    "value": 0.15374483493726437,
@@ -26,7 +26,7 @@
   },
   "aliasing": {
    "max": 0.03,
-   "description": "Aliasing estimate (even/odd halves), relative to the peak"
+   "description": "Half-difference of interleaved spectra, relative to the peak"
   },
   "lanczos": {
    "max": 0.0001,
@@ -48,13 +48,13 @@
    "value": 0.06072926742999947,
    "rtol": 1e-06,
    "format": ".4f",
-   "description": "Flow-box weight above $\\omega_c$ in the window $0.6<\\omega<2.6$"
+   "description": "Gate flow-box weight in whole bins above the mean threshold, $1.05\\le\\omega<2.6$"
   },
   "completeness": {
    "value": 0.990557157982272,
    "rtol": 1e-06,
    "format": ".4f",
-   "description": "Smallest fraction of the sum rule in the computed lines"
+   "description": "Smallest fraction of the gate sum rule in the computed lines"
   },
   "cli_difference": {
    "max": 1e-12,
@@ -88,19 +88,19 @@
    "value": 1.5515361299030694,
    "atol": 1e-06,
    "format": ".4f",
-   "description": "Continuum onset of the driven dot at the common QP cutoff 2"
+   "description": "Estimated continuum onset of the driven dot at the common QP cutoff 2"
   },
   "decay_rate": {
    "value": 0.0016725970032123155,
    "rtol": 0.0001,
    "format": ".3e",
-   "description": "Floquet decay rate (FWHM) at $\\Omega=2.2$"
+   "description": "Inferred Floquet width (FWHM) at $\\Omega=2.2$"
   },
   "decay_golden": {
    "value": 0.0017892275210318945,
    "rtol": 1e-05,
    "format": ".3e",
-   "description": "Golden rule $\\pi A^2 S_X(\\Omega)/2$ at $\\Omega=2.2$"
+   "description": "Golden-rule estimate for $\\Omega=2.2$, including the AC Stark shift"
   },
   "decay_ratio": {
    "value": 0.9348151554519376,
@@ -116,7 +116,7 @@
   },
   "decay_below": {
    "max": 0.0002,
-   "description": "Largest apparent width below the continuum onset"
+   "description": "Largest apparent width below the estimated onset"
   }
  }
 }

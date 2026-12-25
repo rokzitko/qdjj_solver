@@ -6,7 +6,9 @@ The `qdjj-solver solve` command returns exit status **0** after saving a result 
 recognized errors in input, required libraries, numerical calculations or file access; invalid
 command arguments also return 2. With DMRG's default `require_convergence=False`, exit 0 can
 accompany `Finite-problem checks passed: False`; set `require_convergence=true` in JSON when a
-calculation must meet those checks. For continuum calculations, also assess bath
+calculation must meet those checks. `qdjj-solver spectrum` can also return 0
+with unconverged Lanczos fractions. Check `spectrum.metadata.converged` in the
+output and increase `max_steps` if needed. For continuum calculations, also assess bath
 convergence through refinement ([numerics](numerics.md)).
 
 To report a problem, provide a small input file that reproduces it, the error message,
@@ -27,7 +29,7 @@ checked against the error messages in the code.
 | Fermion parity and `twice_sz` are incompatible | Even parity requires an even integer `twice_sz`; odd parity an odd one. |
 | Empty symmetry sector, or more eigenpairs requested than states | Check the quantum numbers, the QP cutoff, the included modes and the number of requested eigenstates. |
 | Invalid QP cutoff | Use `0 <= cutoff <= h.bath_modes` after model compression, or `None` (JSON `null`) for the full space. Set `cutoff` explicitly to 0 or `null` for impurity-only QP command-line inputs. |
-| Sector dimension exceeds `max_dimension` | Estimate the basis size (`qpsolver dimension`) before raising `max_dimension`; consider a converged QP cutoff or DMRG. |
+| Sector dimension exceeds `max_dimension` | Count states with Python [`dimension()`](qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory) before raising `max_dimension`; consider a converged QP cutoff or DMRG. |
 | An array needs more memory than `max_memory_gib` | The message names the array and a method or option that avoids it. Raise `max_memory_gib` only if the machine has that much free memory. |
 | Sparse matrix exceeds `max_nnz` | Dense, sparse, sparse-block and Schur methods build this matrix. Check both `max_nnz` and the memory-derived cap from `max_memory_gib`, or use `method="matrix-free"` or `method="block"`, whose basis and vector limits still apply. |
 | A sum of the lowest LOBPCG energies exceeds its diagonal bound | Change the starting `seed`, check the selected sector and compare with sparse ARPACK or dense diagonalization. |

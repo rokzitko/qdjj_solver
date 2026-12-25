@@ -127,6 +127,20 @@ def test_phase_drive_harmonics_follow_jacobi_anger():
                       static.observables["impurity_charge"]) < 1e-15
 
 
+def test_midpoint_check_can_miss_a_common_alias():
+    def model(t):
+        return Hamiltonian(np.cos(16*t)*number(0), 2, (1, -1))
+
+    def sample(count):
+        return PeriodicHamiltonian.from_callable(model, 1., samples=count, assume_fixed_coordinates=True)
+
+    coarse, resolved = sample(8), sample(33)
+    assert coarse.metadata["floquet"]["interpolation_error"] < 1e-13
+    t = np.pi/16
+    assert_allclose(coarse.operator_at(t).terms[1, -1], 1., atol=1e-13)
+    assert_allclose(resolved.operator_at(t).terms[1, -1], -1., atol=1e-13)
+
+
 def test_linear_parameter_drives_are_band_limited():
     base = junction()
     amplitude, theta, omega = .3, .25, .8

@@ -12,9 +12,12 @@ monochromatic modulation of a parameter on which the Hamiltonian depends linearl
 faster than exponentially once $k>A_\phi/4$, so a modest $N$ suffices. The construction is
 checked at the midpoints $t_{j+1/2}$, where the model is rebuilt and compared with the
 Fourier series. The largest $\ell_1$ norm of the coefficient differences bounds the
-operator-norm error of the interpolated Hamiltonian and must stay below
-\code{sampling_tolerance}. The observables of the model, e.g.\ $\partial H/\partial\phi$,
-are sampled in the same way, since they too depend on time under a phase drive.
+operator-norm error of the interpolated Hamiltonian at those midpoints and must stay below
+\code{sampling_tolerance}. For example, $\cos(2N\Omega t)$ equals one on both grids,
+so it aliases to a constant even when this test passes. The observables of the
+model, e.g.\ $\partial H/\partial\phi$, are sampled too, but the midpoint test
+checks only the Hamiltonian. Increase $N$ and check the probe matrix elements
+as well as the quasienergies.
 
 \section{Sambe-space diagonalization}\label{sec:sambe-method}
 
@@ -25,7 +28,7 @@ eigenstates of the undriven Hamiltonian (\code{basis="eigen"}, $K$ set by
 \code{basis_states}). In the static basis the harmonics become the $K\times K$ matrices
 $\matel a{H_k}b$ between the static eigenstates. The Sambe dimension is $(2M+1)d$, where
 $d$ is the dimension of the Fock space of the sector or $d=K$. Small problems are
-diagonalized densely. Large Fock-space problems use shift-invert Arnoldi iterations
+diagonalized densely. In either basis, large problems by default use shift-invert Arnoldi iterations
 (ARPACK)~\cite{lehoucq1998arpack}, with a sparse LU factorization of $Q-\sigma$ for each
 target quasienergy $\sigma$~\cite{li2005superlu}; by default the targets are the static
 energies of the tracked states.
@@ -58,9 +61,10 @@ exceed \code{tracking_threshold}. Near a resonance the eigenpairs closest to one
 target can be replicas of the state assigned at another target. The solver therefore doubles
 the number of eigenpairs requested at that target until the corresponding static state is assigned, up to
 \code{max_eigenpairs_per_target}. With
-\code{selection="all"}, every Floquet state in the window is returned. Complete sets, needed
-for the sum rule of \cref{ch:probes}, require the dense solver, because shift-invert finds
-only the states near explicit \code{targets}. The reported quasienergy is placed on a
+\code{selection="all"}, one replica of each distinct state found is returned.
+Use dense diagonalization to obtain a complete representation for the sum-rule
+check of \cref{ch:probes}; shift-invert with this selection finds only states
+near explicit \code{targets}. The reported quasienergy is placed on a
 definite branch:
 \begin{itemize}
 \item \code{branch="label"} (default for tracked states) chooses the replica in which the

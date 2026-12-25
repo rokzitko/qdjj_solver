@@ -280,8 +280,8 @@ def _within_diagonal_bound(energies, diagonal, tolerance):
 
 
 # ARPACK accepts a Ritz value only when its residual bound is below tol*max(eps**(2/3), |value|).
-# An exactly zero eigenvalue then never converges, and ARPACK silently returns converged unwanted
-# ones instead (for example the decoupled doublet at Gamma=0, whose energy is exactly zero).
+# Near zero this can be too stringent: ARPACK may miss the decoupled doublet at Gamma=0
+# and silently return converged higher states.
 # The ARPACK solvers therefore work with H - sigma, sigma = (smallest diagonal element) - offset.
 # Exactly structured eigenvalues are sums of model parameters; an irrational offset keeps them away
 # from zero. If a result still violates the diagonal bound, a second, incommensurate offset is tried.

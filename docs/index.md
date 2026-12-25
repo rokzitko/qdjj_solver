@@ -1,8 +1,9 @@
 # qdjj_solver documentation
 
 `qdjj_solver` computes the subgap states of superconducting quantum-impurity models, such as
-quantum-dot Josephson junctions, with a truncated quasiparticle expansion or with DMRG, for
-static and periodically driven Hamiltonians.
+quantum-dot Josephson junctions. For static problems use the quasiparticle (QP)
+expansion or DMRG. The QP backend also computes Floquet states and spectra
+into the quasiparticle continuum.
 
 The documentation consists of three parts, each addressing a different question. Where topics overlap,
 one document gives the authoritative account and the others link to it.
@@ -13,8 +14,11 @@ one document gives the authoritative account and the others link to it.
 | **[Physics manual](manual/README.md)** (LaTeX, PDF) | *What is computed and what does it mean?* | Models and equations, methods and their error control, physical interpretation, worked physics examples with figures |
 | **[Tutorials](../examples/README.md)** (`examples/`) | *Show me, and let me run it.* | Runnable, checked calculations with expected results; each README points back to the physics manual |
 
-The [research applications](../applications/README.md) reproduce published results and
-document their parameter mappings, references and convergence evidence.
+**Which parameter should I increase?** The [doublet convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+separates QP and bath errors at four hybridizations and compares the costs
+of QP and DMRG. Its plots, tables and scripts live in `convergence/` in the
+Git checkout. Apply the [QP](qp_workflow.md) and [reservoir](reservoir_workflow.md)
+workflows to assess other observables.
 
 **PDF editions:** releases built with the two-manual workflow include the separate
 User's Guide and Reference Manual and physics manual. See [reading and building
@@ -72,7 +76,16 @@ Overview </examples/README>
 <!-- END generated: tutorial-toctree -->
 
 ```{toctree}
-:caption: Research applications
+:caption: Convergence and solver comparisons
+:maxdepth: 1
+
+QP cutoff and bath size (GitHub) <https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md>
+/large_Gamma/README
+/NRG_comparisons/README
+```
+
+```{toctree}
+:caption: Literature reproductions
 :maxdepth: 1
 
 /applications/README
@@ -86,8 +99,6 @@ Overview </examples/README>
 /applications/zitko_2023_knight_shift/README
 /applications/zonda_2016_unequal_gaps/README
 /applications/zonda_2023_double_dot/README
-/large_Gamma/README
-/NRG_comparisons/README
 ```
 
 ```{toctree}

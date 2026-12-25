@@ -80,9 +80,9 @@ in the source.
 | `ket_labels` | `np.ndarray` | Static labels of the initial states. |
 | `bra_indices` | `np.ndarray` | Indices of the final states in their `FloquetStates`. |
 | `ket_indices` | `np.ndarray` | Indices of the initial states in their `FloquetStates`. |
-| `total` | `np.ndarray` | Time-averaged squared norm of X(t) applied to each initial state: the right-hand side of the sum rule. |
+| `total` | `np.ndarray` | Time-averaged squared probe-image norm in the destination QP space, before static-basis truncation. |
 | `same_states` | `bool` | True when bra and ket come from the same `FloquetStates` object. |
-| `complete` | `bool` | True when the bra states form the complete set of their representation. |
+| `complete` | `bool` | All states of the bra representation were returned without a bra subset. Check `completeness` separately. |
 | `default_initial` | `int` | Initial state used by `lines()` without arguments: the dressed ground state of the ket sector, `dressed_state(0)`, or the first ket state if that state was not selected. |
 | `probe` | `str` | Name of the probe. |
 | `metadata` | `dict` | Probe harmonics, sectors, methods and the matrix-element convention. |
@@ -110,10 +110,10 @@ in the source.
 | `twists` | `np.ndarray` | Twists z_k in [0, 1), shape (n_z,). |
 | `twist_weights` | `np.ndarray` | Quadrature weights c_k of the twists, positive and summing to one; also the twist interval of a pole. |
 | `twist_index` | `np.ndarray` | Index into `twists` of each pole, shape (n,). |
-| `frequencies` | `np.ndarray` | Transition frequencies omega_f = E_f - E_i (plus q times the drive frequency), shape (n,). |
+| `frequencies` | `np.ndarray` | Transition frequencies including photon shifts, or dressed poles relative to the static energy, shape (n,). |
 | `strengths` | `np.ndarray` | Nonnegative strengths W_f, for example squared probe matrix elements, shape (n,). |
 | `velocities` | `np.ndarray` | Flow velocities d omega_f/dz from the Hellmann--Feynman theorem, shape (n,). |
-| `bound` | `np.ndarray` | True for poles below the continuum threshold (discrete lines), shape (n,). |
+| `bound` | `np.ndarray` | Static: below threshold. Driven: time-averaged weight on the chosen static bound subspace exceeds 1/2. Shape (n,). |
 | `photons` | `np.ndarray` | Photon number q of each pole (zero for static transitions), shape (n,). |
 | `final` | `np.ndarray` | Final-state index of each pole within its twist, shape (n,). |
 | `initial` | `np.ndarray` | Initial-state index of each pole within its twist, shape (n,). |

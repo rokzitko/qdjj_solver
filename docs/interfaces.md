@@ -125,8 +125,11 @@ $\langle\mathrm{bra}_i\vert\mathrm{operator}\vert\mathrm{ket}_j\rangle$.
 DMRG transition results require identical canonical coordinates, mode ordering,
 grouping, and types of conserved quantum numbers. Their values may differ. For example,
 both results must use parity-only tensors or both must use parity-plus-spin tensors.
+Pass an explicit canonical `FermionOperator`, for example `h.probe("charge")`.
+Symmetry-forbidden DMRG transitions can return zero, as for charge between
+even and odd states.
 
-**QP results** offer the same functions. The operator may be a `FermionOperator`
+**QP results** also provide overlaps and matrix elements. The operator may be a `FermionOperator`
 in canonical coordinates or a probe name (`h.probe(name)`; see the
 [probe list](reference/observables.md#probes)); any other name selects a model
 observable. The ket result may belong to another sector or QP cutoff.
@@ -138,7 +141,7 @@ addition = odd.matrix_elements("d_up_dagger", even)   # <D|d_up^dagger|S>, <D|d_
 pair = even.matrix_elements("current")                 # includes <S|dH/dphi|S*>
 ```
 
-Requesting matrix elements between sectors that no term of the operator connects raises an error. For
+The QP sector check raises `ValueError` if no operator term connects the requested sectors. For
 single vectors, `ProjectedOperator` gives direct access:
 
 ```python
@@ -360,9 +363,9 @@ and the density-normalization meaning of `bandwidth` when `wide_band=true`.
 `qdjj-solver spectrum input.json --output spectrum.json` computes a probe spectrum from a
 discrete initial state into the continuum ([continuum spectra](spectroscopy.md#spectra-into-the-continuum)).
 The input file needs at least one bath of kind `twisted-grid` and a `spectrum` block. The command
-sets the twist of every such bath and leaves the twist field of the input unset. It uses the QP
-backend; `cutoff` is the cutoff of the initial sector, and the top-level `sector` is the default
-initial sector.
+sets the twist of every such bath; omit `twist` from the input. It uses the QP
+backend. The initial `cutoff` must be a nonnegative integer (default two);
+`null` is rejected. The top-level `sector` is the default initial sector.
 
 ```json
 {
@@ -377,9 +380,12 @@ initial sector.
 ```
 
 The `estimator` is `flow` (eigenpairs with flow velocities, the default) or `lanczos`
-(continued fractions, which needs a numerical `eta`). The output record stores the estimator's
-`record()`, the broadened spectrum on the grid, the aliasing estimate and, for `flow`, the
-flow-box histogram with bins between consecutive grid points. The
+(continued fractions, requiring a positive numerical `eta`). **For Lanczos,
+check `spectrum.metadata.converged` in the output JSON.** The command can save
+an unconverged result and exit with status 0 when `max_steps` is exhausted.
+Inspect `spectrum.metadata.fractions` and repeat with more steps. The output
+stores the estimator's `record()`, the broadened spectrum, the half-set estimate
+for even twist counts and, for `flow`, the histogram between consecutive grid points. The
 [input reference](reference/configuration.md#continuum-spectrum-block) lists every key and the
 [record reference](reference/records.md#continuum-spectrum-record) every output field.
 

@@ -65,11 +65,44 @@ def scan(name, values):
     return {key: np.array([row[key] for row in rows]) for key in rows[0]}
 
 
+def parity_crossings(phases, gap):
+    """Refine all resolved sign changes, counting a crossing on the grid once."""
+    def difference(phi):
+        state = subgap(phi=phi)
+        return state["doublet"] - state["singlet"]
+
+    nonzero = np.flatnonzero(gap)
+    roots = []
+    for left, right in zip(nonzero[:-1], nonzero[1:], strict=True):
+        if np.sign(gap[left]) != np.sign(gap[right]):
+            roots.append(brentq(difference, phases[left], phases[right], xtol=1e-13))
+    return roots
+
+
+def atomic_error():
+    """Compare the lowest sector energies with the decoupled dot and free bath."""
+    atomic = subgap(gamma=0.)
+    low, high = sorted(JUNCTION["u"]/2 + sign*JUNCTION["detuning"] for sign in (-1, 1))
+    even, odd = [low, high], [0.]
+    energy = min(cosh_grid(**BATH).energies)
+    if CUTOFF >= 1:
+        # A singly occupied dot plus a QP of opposite spin gives two Sz=0 states.
+        even.extend([energy, energy])
+        odd.append(low + energy)
+    if CUTOFF >= 2:
+        even.append(low + 2*energy)
+    first, second = sorted(even)[:2]
+    return max(abs(atomic["singlet"] - first), abs(atomic["excited"] - second),
+               abs(atomic["doublet"] - min(odd)))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--profile", choices=tuple(PROFILES), default="quick")
     parser.add_argument("--output", type=Path, help="output directory (default: runs/examples/01_subgap_states/<profile>)")
     args = parser.parse_args(argv)
+    if JUNCTION["field"] != 0. or JUNCTION.get("rho_ws", 0.) != 0.:
+        parser.error("this scan assumes a degenerate doublet; set field=0 and rho_ws=0")
     settings = PROFILES[args.profile]
     output = args.output or ROOT/"runs"/"examples"/HERE.name/args.profile
     output.mkdir(parents=True, exist_ok=True)
@@ -82,14 +115,11 @@ def main(argv=None):
     # At zero field the doublet is a spin-1/2 multiplet: the S_z = -1/2 partner is degenerate.
     partner = solve(model(), CUTOFF, Sector(1, -1), SolverOptions(eigenpairs=1)).energies[0]
 
-    # 2. Phase scan: the doublet becomes the ground state around phi = pi, where |Gamma_phi| is small.
+    # 2. Phase scan: look for changes of the ground-state parity.
     phases = np.linspace(0., 2*np.pi, settings["phases"])
     by_phase = scan("phi", phases)
     gap = by_phase["doublet"] - by_phase["singlet"]
-    # Bracket the first sign change of E_D - E_S on the scan, then refine it with Brent's method.
-    first = int(np.flatnonzero(np.diff(np.sign(gap)) != 0)[0])
-    critical = brentq(lambda phi: (lambda r: r["doublet"] - r["singlet"])(subgap(phi=phi)),
-                      phases[first], phases[first + 1], xtol=1e-13)
+    crossings = parity_crossings(phases, gap)
     at_pi = subgap(phi=np.pi)
 
     # 3. Detuning scan at the reference phase; the reference junction is particle-hole symmetric in epsilon.
@@ -108,14 +138,7 @@ def main(argv=None):
             deviation = max(deviation, abs(slope - here["current_" + state]))
             checks.append(dict(phi=float(phi), state=state, finite_difference=slope))
 
-    # 5. Atomic limit Gamma = 0: E_|0> = U/2 - epsilon, E_|2> = U/2 + epsilon, E_|sigma> = 0. The decoupled
-    # Hamiltonian is diagonal with highly degenerate levels and an exactly zero doublet energy, a case that
-    # plain ARPACK gets wrong; the solver's shifted iteration handles it (see docs/numerics.md).
-    atomic = subgap(gamma=0.)
-    u, epsilon = JUNCTION["u"], JUNCTION["detuning"]
-    atomic_deviation = max(abs(atomic["singlet"] - (u/2 - epsilon)), abs(atomic["excited"] - (u/2 + epsilon)),
-                           abs(atomic["doublet"]))
-
+    # 5. Include the atomic check at Gamma = 0, where unshifted ARPACK can miss the zero mode.
     values = dict(
         singlet_energy=point["singlet"],
         excited_energy=point["excited"] - point["singlet"],
@@ -125,18 +148,18 @@ def main(argv=None):
         current_singlet=point["current_singlet"],
         current_doublet=point["current_doublet"],
         current_deviation=float(deviation),
-        critical_phase=float(critical),
+        critical_phase=crossings[0] if crossings else None,
         ground_parity_pi=int(at_pi["doublet"] < at_pi["singlet"]),
         doublet_energy_pi=at_pi["doublet"] - at_pi["singlet"],
         doublet_energy_half_filling=half_filling["doublet"] - half_filling["singlet"],
         particle_hole_asymmetry=asymmetry,
-        atomic_deviation=float(atomic_deviation),
+        atomic_deviation=float(atomic_error()),
     )
     for key, value in values.items():
-        print(f"{key:28s} {value:.10g}")
+        print(f"{key:28s} {value:.10g}" if value is not None else f"{key:28s} no crossing resolved")
     record = dict(tutorial=HERE.name, profile=args.profile, values=values,
                   parameters=dict(JUNCTION, bath=BATH, cutoff=CUTOFF),
-                  phase_scan=dict(phi=phases.tolist(), **{k: v.tolist() for k, v in by_phase.items()}),
+                  phase_scan=dict(phi=phases.tolist(), crossings=crossings, **{k: v.tolist() for k, v in by_phase.items()}),
                   detuning_scan=dict(detuning=detunings.tolist(), **{k: v.tolist() for k, v in by_detuning.items()}),
                   current_checks=checks)
     (output/"results.json").write_text(json.dumps(record, indent=1) + "\n")
@@ -154,7 +177,7 @@ def plot(record, path):
         print("matplotlib is not installed; skipping the figure")
         return
     blue, orange, aqua, gray = "#2a78d6", "#eb6834", "#1baf7a", "#898781"
-    critical = record["values"]["critical_phase"]/np.pi
+    crossings = np.array(record["phase_scan"]["crossings"])/np.pi
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.1), layout="constrained")
     for axis, (name, data) in zip(axes[:2], (("phi", record["phase_scan"]), ("detuning", record["detuning_scan"])),
                                   strict=True):
@@ -167,11 +190,11 @@ def plot(record, path):
         axis.plot(x, excited - ground, color=blue, ls="--", label=r"excited singlet $S^*$")
         axis.plot(x, doublet - ground, color=orange, label=r"doublet $D$")
         axis.set(xlim=(x[0], x[-1]), ylim=(-.05, 1.6), ylabel=r"$E-E_{\mathrm{ground}}$ ($\Delta$)")
-    for value in (critical, 2 - critical):
+    for value in crossings:
         axes[0].axvline(value, color=gray, lw=.8, ls=":")
     axes[0].set_xlabel(r"phase $\phi/\pi$")
     axes[0].legend(frameon=False, fontsize=8, loc="center left")
-    axes[1].set_xlabel(r"detuning $\epsilon/\Delta$  ($\phi=0.8$)")
+    axes[1].set_xlabel(r"detuning $\epsilon/\Delta$  ($\phi=%g$)" % record["parameters"]["phi"])
     data = record["phase_scan"]
     x = np.array(data["phi"])/np.pi
     axis = axes[2]
@@ -186,7 +209,7 @@ def plot(record, path):
         rows = [r for r in record["current_checks"] if r["state"] == state]
         axis.plot([r["phi"]/np.pi for r in rows], [r["finite_difference"] for r in rows], "o", ms=3.5, mfc="none",
                   mew=.9, color=gray, label=r"$\partial E/\partial\phi$" if state == "singlet" else None)
-    for value in (critical, 2 - critical):
+    for value in crossings:
         axis.axvline(value, color=gray, lw=.8, ls=":")
     axis.set(xlim=(x[0], x[-1]), xlabel=r"phase $\phi/\pi$",
              ylabel=r"current $I$ ($2e\Delta/\hbar$)")
@@ -194,6 +217,7 @@ def plot(record, path):
     for axis, label in zip(axes, "abc", strict=True):
         axis.set_title(f"({label})", loc="left", fontsize=10)
     fig.savefig(path, dpi=110)
+    plt.close(fig)
     print(f"Saved {path}")
 
 

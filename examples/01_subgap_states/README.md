@@ -33,11 +33,13 @@ E_{S,S^*}=\frac U2\mp\sqrt{\epsilon^2+\Gamma_\phi^2},\qquad E_D=0 .
 ```
 
 The ground state is a singlet when $\sqrt{\epsilon^2+\Gamma_\phi^2}>U/2$ and a doublet
-otherwise. Since $\lvert\Gamma_\phi\rvert$ is smallest at $\phi=\pi$, the phase drives the
+for the reverse inequality. At equality the two are degenerate.
+Since $\lvert\Gamma_\phi\rvert$ is smallest at $\phi=\pi$, the phase can drive a
 singlet–doublet transition. For $\Delta$ comparable with $U$ and $\Gamma$, quasiparticles of the
 leads also take part in the bound states, so these formulas are only qualitative; the
-calculation below includes them. The continuum begins one quasiparticle above the ground
-state, at $E_{\mathrm{ground}}+\Delta$.
+calculation below includes them. The shading starts at the lowest continuum edge
+across sectors, $E_{\mathrm{ground}}+\Delta$. The even and odd edges are
+$E_D+\Delta$ and $E_S+\Delta$, respectively.
 
 The supercurrent follows from the phase dependence of the energy (Hellmann–Feynman),
 
@@ -135,9 +137,10 @@ The full profile reproduces the subgap spectrum of section “Subgap states: sin
 - **Large-gap limit.** The formulas above predict the transition at $\phi_c\approx0.82$, while the
   finite-gap calculation gives $1.84$. At $\Delta=1$ virtual quasiparticle excitations of the leads
   lower the singlet more than the doublet, which moves the transition to larger phases.
-- **Atomic limit.** At $\Gamma=0$ the energies are exactly $U/2-\epsilon$, $U/2+\epsilon$ and $0$.
-  The decoupled Hamiltonian is diagonal with highly degenerate levels and an exactly zero doublet
-  energy. Plain ARPACK cannot converge an exactly zero eigenvalue; the solver iterates with a
+- **Atomic limit.** At $\Gamma=0$ the **dot** energies are $U/2-\epsilon$, $U/2+\epsilon$ and $0$.
+  The check orders them by energy and includes free bath excitations, which can
+  enter the lowest levels when the parameters change. Unshifted ARPACK can miss
+  the zero-energy doublet; the solver iterates with a
   shifted operator and checks the result against a bound from the diagonal elements
   ([numerics](../../docs/numerics.md#qp-diagonalization)), so the default method reproduces the
   atomic energies to rounding error.
@@ -147,12 +150,26 @@ The full profile reproduces the subgap spectrum of section “Subgap states: sin
 
 ## Try next
 
-- Set `detuning=0.` in `JUNCTION` and follow $\phi_c$; then try `u=2.` and see whether a
-  singlet ground state survives at $\phi=0$.
+- In `run.py`, insert `JUNCTION.update(detuning=0.)` after `JUNCTION` is defined.
+  Then try `JUNCTION.update(detuning=0., u=2.)`. The doublet now wins at
+  every sampled phase, including zero. `phase_scan.crossings` lists all
+  sign changes resolved on the grid in radians. `values.critical_phase` is the
+  first, or `null` for an empty list. Refine the grid to resolve narrow intervals;
+  touching levels without a parity change do not count as crossings.
 - Raise `CUTOFF` to 3, or the number of bath `pairs` to 6 or 8, and watch how
   $E_D-E_S$ changes: QP-cutoff and bath convergence must be checked separately.
-- Add a Zeeman field (`field=0.02`) and compare `Sector(1, 1)` and `Sector(1, -1)`: the doublet
-  splits, and the global ground state needs both spin projections.
+- Keep the phase scan at zero field. To see the splitting at a positive
+  Zeeman field, compare both spin projections with the even sector separately:
+
+  ```python
+  from qdjj_solver import Sector, cosh_grid, reference_model, solve
+
+  h = reference_model(cosh_grid(4, bandwidth=10.), u=1., gamma=.5, detuning=.2,
+                      phi=.8, field=.02, symmetry=False, compress=False)
+  energies = [solve(h, cutoff=2, sector=s).energies[0]
+              for s in (Sector(0, 0), Sector(1, 1), Sector(1, -1))]
+  print(energies, min(energies))
+  ```
 - Evaluate the large-gap energies $U/2\mp\sqrt{\epsilon^2+\Gamma_\phi^2}$ along the phase scan and
   compare them with panel (a).
 - Measure the singlet and doublet [local orbital density matrices](../../docs/interfaces.md#local-orbital-density-matrices).
@@ -165,13 +182,14 @@ The full profile reproduces the subgap spectrum of section “Subgap states: sin
 | File | Content |
 |---|---|
 | [`run.py`](run.py) | The calculation: reference point, phase and detuning scans, current check and the figure |
+| [`input/reference.json`](input/reference.json) | Shared zero-field junction, bath and cutoff; leave unchanged for reference runs |
 | [`reference/quick.json`](reference/quick.json), [`reference/full.json`](reference/full.json) | Expected values and tolerances |
 | [`expected.png`](expected.png) | Figure of the full profile |
 
 The script builds the junction with `reference_model` and a `cosh_grid` bath, solves the even
 and odd sectors with `solve(h, cutoff, Sector(...), SolverOptions(eigenpairs=...))`, reads
-`result.observables["phase_derivative"]` for the currents and locates $\phi_c$ with Brent's
-method on $E_D-E_S$.
+`result.observables["phase_derivative"]` for the currents and refines each sign
+change of $E_D-E_S$ with Brent's method.
 
 ## See also
 

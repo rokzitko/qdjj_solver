@@ -30,13 +30,13 @@ In the junction the doublet is a correlated state of the dot spin and the leads.
 doublet the impurity spin is proportional to the total spin, $\mathbf S_d=(g_{\mathrm{eff}}/g)\mathbf S$
 (Wigner–Eckart theorem), with
 $g_{\mathrm{eff}}/g=2\lvert\langle D_\downarrow\vert S^z_d\vert D_\downarrow\rangle\rvert\le1$. The
-relation is exact at zero field. In a field the polarizations of the two Zeeman levels differ at
-linear order in $B$; the script quotes that of the lower level. Both the Zeeman and the Rabi
-splitting are renormalized by this factor:
+relation is exact at zero field. In a field the magnitudes of the two polarizations differ at
+linear order in $B$; the script quotes that of the lower level. To leading order in the
+fields, the same zero-field factor renormalizes the Zeeman and resonant Rabi splittings:
 
 ```math
 Z\simeq\frac{g_{\mathrm{eff}}}{g}\,B,\qquad
-\delta=b\,\bigl\lvert\langle D_\uparrow\vert S^x_d\vert D_\downarrow\rangle\bigr\rvert=\frac{g_{\mathrm{eff}}}{g}\,\frac b2 .
+\delta\simeq b\,\bigl\lvert\langle D_\uparrow\vert S^x_d\vert D_\downarrow\rangle\bigr\rvert\simeq\frac{g_{\mathrm{eff}}}{g}\,\frac b2 .
 ```
 
 Near resonance the two dressed doublet states are split, in the rotating frame, by
@@ -174,9 +174,12 @@ on probing the driven spin, panel (d) to the $g$-factor scan of its ESR chapter:
 The built-in `reference_model` has no transverse field, so the script builds the junction with
 `make_model` and an `Impurity` whose operator adds $b S^x_d$ (`hermitian_pair(X)` is $X+X^\dagger$):
 
-<!-- docs-test: setup import numpy as np; from qdjj_solver import Impurity, annihilate, cosh_grid, create, hermitian_pair, make_model; GAMMA, FIELD = .3, .02 -->
-
 ```python
+import numpy as np
+from qdjj_solver import Impurity, annihilate, cosh_grid, create, hermitian_pair, make_model
+
+GAMMA, FIELD = .3, .02
+
 def esr_model(transverse=0., gamma=GAMMA, u=1., detuning=0., field=FIELD, phi=.8, pairs=4, bandwidth=10.):
     bath = cosh_grid(pairs=pairs, delta=1., bandwidth=bandwidth)
     anderson = Impurity.anderson(u, detuning, field)
@@ -185,12 +188,12 @@ def esr_model(transverse=0., gamma=GAMMA, u=1., detuning=0., field=FIELD, phi=.8
     hopping = np.sqrt(gamma/(np.pi*bath.rho*2))*np.eye(2)
     return make_model(impurity, [bath, bath], [hopping, hopping], phases=[-phi/2, phi/2],
                       phase_velocities=[-.5, .5])
+
+h = esr_model(transverse=.004)
 ```
 
-<!-- docs-test: setup esr_model(transverse=.004) -->
-
 `PeriodicHamiltonian.from_parameters` then drives the parameter `transverse`, and `solve_floquet`
-with `selection="all"` in the static eigenbasis gives all Floquet states of the odd sector.
+with `selection="all"` gives the Floquet states of the retained odd-sector eigenbasis.
 `FloquetStates.matrix_elements` with the probes `"spin_x"` and `"spin_z"` and
 `FloquetTransitions.lines` out of `dressed_state(0)` give the probe lines.
 

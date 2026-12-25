@@ -141,7 +141,11 @@ class Eigenstates:
         return np.array([[bra.overlap(ket) for ket in other.states] for bra in self.states])
 
     def matrix_elements(self, operator, ket=None):
-        """All ``<self_i|operator|ket_j>`` in common prepared coordinates."""
+        """All ``<self_i|operator|ket_j>`` for an explicit canonical operator.
+
+        Use ``h.probe(name)`` to resolve a probe. The prepared coordinates must
+        match; symmetry-forbidden contractions can give zero.
+        """
         ket = self if ket is None else ket
         self._check_coordinates(ket)
         return self.prepared.matrix_elements(operator, self.states, ket.states)

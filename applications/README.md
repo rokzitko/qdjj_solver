@@ -4,6 +4,11 @@ Ten worked investigations of published superconducting Anderson-model results.
 Each directory contains the physical parameters, literature references,
 calculation and plotting scripts, numerical results, and a scientific report.
 
+For numerical studies across solver settings, see the
+[QP cutoff and bath convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+(Git checkout only), [large hybridization](../large_Gamma/README.md) and
+[NRG comparisons](../NRG_comparisons/README.md).
+
 | Application | Published result | Physics and numerical methods |
 |---|---|---|
 | [Impurity Knight shift](zitko_2023_knight_shift/README.md) | Pavešić et al., SciPost Phys. **15**, 070 (2023), Figs. 9(b), 10(a) | Doublet Zeeman response, spin screening, phase dependence, perturbation theory and NRG |

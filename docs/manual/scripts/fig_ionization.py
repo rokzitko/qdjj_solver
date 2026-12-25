@@ -185,10 +185,11 @@ def plot():
     exact = record["exact"]
     edges = np.array(exact["edges"])
     axis.plot(exact["curve"], exact["exact"], color=mc.INK, lw=1.2, label="exact continuum")
-    for key, color, text in ((f"10-{EXACT['twists'][0]}", mc.MUTED, "one bath, 10 pairs"),
-                             (f"5-{EXACT['twists'][-1]}", mc.ORANGE, f"5 pairs, {EXACT['twists'][-1]} twists"),
-                             (f"10-{EXACT['twists'][-1]}", mc.BLUE, f"10 pairs, {EXACT['twists'][-1]} twists")):
-        axis.stairs(exact["histograms"][key], edges, color=color, lw=1., label=text)
+    coarse, medium, _ = record["exact_parameters"]["pairs"]
+    count = record["exact_parameters"]["twists"][-1]
+    for pairs, twists, color in ((medium, 1, mc.MUTED), (coarse, count, mc.ORANGE), (medium, count, mc.BLUE)):
+        text = f"$L={pairs}$, " + ("one bath" if twists == 1 else f"{twists} twists")
+        axis.stairs(exact["histograms"][f"{pairs}-{twists}"], edges, color=color, lw=1., label=text)
     axis.set_xlim(edges[0] - .05, edges[-1])
     axis.set_xlabel(r"probe frequency $\omega/\Delta$")
     axis.set_ylabel(r"$S_{\tau_z}(\omega)$, $U=0$")
@@ -236,7 +237,8 @@ def quoted(record):
     above = [p for p in decay["points"] if p["omega"] > decay["threshold"] + .1]   # beyond the steep onset
     ratios = np.array([p["fwhm"]/p["golden"] for p in above])
     below = [p for p in decay["points"] if p["omega"] < onset]
-    twists, pairs = EXACT["twists"], EXACT["pairs"]
+    twists, pairs = record["exact_parameters"]["twists"], record["exact_parameters"]["pairs"]
+    drive = record["decay_parameters"]
     return {
         "pairs": (record["junction_parameters"]["pairs"], "d"),
         "twists": (record["junction_parameters"]["twists"], "d"),
@@ -260,19 +262,19 @@ def quoted(record):
         "exact_pairs": (pairs[1], "d"),
         "exact_pairs_coarse": (pairs[0], "d"),
         "exact_twists": (twists[-1], "d"),
-        "decay_amplitude": (DECAY["amplitude"], ".1f"),
-        "decay_u": (DECAY["u"], ".0f"),
-        "decay_gamma": (DECAY["gamma"], ".1f"),
+        "decay_amplitude": (drive["amplitude"], ".1f"),
+        "decay_u": (drive["u"], ".0f"),
+        "decay_gamma": (drive["gamma"], ".1f"),
         "decay_threshold": (decay["threshold"], ".2f"),
         "decay_ratio_min": (float(ratios.min()), ".2f"),
         "decay_ratio_max": (float(ratios.max()), ".2f"),
         "decay_below": (power(max(p["fwhm"] for p in below)), None),
         "decay_onset": (onset, ".2f"),
         "decay_ratio_from": (min(p["omega"] for p in above), ".1f"),
-        "decay_twists": (DECAY["twists"], "d"),
-        "decay_pairs": (DECAY["pairs"], "d"),
-        "decay_cutoff": (DECAY["cutoff"], "d"),
-        "decay_basis": (DECAY["basis_states"], "d"),
+        "decay_twists": (drive["twists"], "d"),
+        "decay_pairs": (drive["pairs"], "d"),
+        "decay_cutoff": (drive["cutoff"], "d"),
+        "decay_basis": (drive["basis_states"], "d"),
     }
 
 

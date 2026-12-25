@@ -18,22 +18,24 @@ The impurity carries a static Zeeman energy $B\Sz_d$ and a transverse drive,
 \end{equation}
 The field acts on the dot only, as for a $g$-factor that is large on the dot and small in the
 leads. The transverse term couples different $S_z$ values, so the calculation is done in the odd
-sector with all spin projections, \code{Sector(1, None)}. A model constructor with a
-\code{transverse} parameter implements this drive:
+sector with all spin projections, \code{Sector(1, None)}. We use \code{bath} from
+\cref{sec:first-calculation} and add a \code{transverse} parameter for the drive:
 
 \begin{lstlisting}
 from qdjj_solver import Impurity, annihilate, create, hermitian_pair, make_model
 
 def esr_model(transverse=0., gamma=.3, u=1., detuning=0., field=.02, phi=.8):
     anderson = Impurity.anderson(u, detuning, field)
-    operator = anderson.operator + hermitian_pair(.5*transverse*create(0)*annihilate(1))  # b S_x
+    operator = anderson.operator + hermitian_pair(
+        .5*transverse*create(0)*annihilate(1))  # b S_x
     impurity = Impurity(1, operator, metadata=dict(kind="anderson-transverse"))
     t = np.sqrt(gamma/(np.pi*bath.rho*2))*np.eye(2)
     return make_model(impurity, [bath, bath], [t, t], phases=[-phi/2, phi/2],
                       phase_velocities=[-.5, .5])
 
-esr = PeriodicHamiltonian.from_parameters(esr_model, dict(transverse=0., gamma=.3),
-                                          ParameterDrive.cosine("transverse", .004), omega=.0173)
+esr = PeriodicHamiltonian.from_parameters(
+    esr_model, dict(transverse=0., gamma=.3),
+    ParameterDrive.cosine("transverse", .004), omega=.0173)
 \end{lstlisting}
 
 \section{Rabi splitting and the effective \texorpdfstring{$g$}{g}-factor}
@@ -45,14 +47,15 @@ total spin, $\bm S_d=(g_{\mathrm{eff}}/g)\,\bm S$, by the Wigner--Eckart theorem
 \begin{equation}\label{eq:geff}
   \frac{g_{\mathrm{eff}}}{g}=2\abs{\matel{D_\dn}{\Sz_d}{D_\dn}}\le1 .
 \end{equation}
-The relation is exact at zero field. In a field the polarizations of the two Zeeman levels
-differ at linear order in $B$; we quote that of the lower level $D_\dn$, and the transverse
-element $2\abs{\matel{D_\up}{S^x_d}{D_\dn}}$ equals their mean.
-Both the Zeeman splitting and the Rabi splitting are therefore renormalized by the same
-factor:
+The relation is exact at zero field. In a field the magnitudes of the two
+polarizations differ at linear order in $B$; we quote that of the lower level
+$D_\dn$. Their mean and the transverse element
+$\abs{\matel{D_\up}{S^x_d}{D_\dn}}$ agree up to corrections of order $B^2$.
+To leading order in the static and driving fields, the same zero-field factor
+renormalizes the Zeeman and resonant Rabi splittings:
 \begin{equation}\label{eq:esr-renorm}
   E_{D_\up}-E_{D_\dn}\simeq\frac{g_{\mathrm{eff}}}g\,B,\qquad
-  \delta_{\mathrm{Rabi}}=b\,\abs{\matel{D_\up}{S^x_d}{D_\dn}}=\frac{g_{\mathrm{eff}}}g\,\frac b2 .
+  \delta_{\mathrm{Rabi}}\simeq b\,\abs{\matel{D_\up}{S^x_d}{D_\dn}}\simeq\frac{g_{\mathrm{eff}}}g\,\frac b2 .
 \end{equation}
 The reduction of the effective $g$-factor of a quantum-dot junction with increasing coupling
 is the impurity Knight shift~\cite{pavesic2023impurity}.
@@ -83,7 +86,8 @@ probe $S^x_d$ acts on the pumped transition itself, and a longitudinal probe $\S
 modulation of the static field, connects the two dressed states. \Cref{fig:esr-probe} shows
 both for $\Gamma=\q{esr_probe.gamma}$, $b=\q{esr_probe.amplitude}$, starting from the dressed
 continuation of the lower Zeeman level. The Zeeman splitting is $Z=\q{esr_probe.zeeman}$ and
-the resonant Rabi splitting is $\delta=\q{esr_probe.rabi}=\q{esr_probe.ratio}\,Z$.
+the rotating-wave estimate of the resonant splitting is
+$\delta=\q{esr_probe.rabi}=\q{esr_probe.ratio}\,Z$.
 
 The transverse probe, panels (a) and (b), shows the Mollow pattern of \cref{sec:mollow}:
 two lines that avoid each other at resonance and follow the rotating-wave prediction

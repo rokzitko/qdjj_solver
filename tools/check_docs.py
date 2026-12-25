@@ -127,10 +127,15 @@ def check_links(root=ROOT):
         for line, href, kind in page.links:
             where = f"{name}:{line}"
             url = urlsplit(href)
+            checkout_only = False
             if href.startswith(SELF_URL):
                 target_name = unquote(href[len(SELF_URL):].split("#")[0])
                 target = root/target_name
                 fragment = url.fragment
+                # Kept external by github_markdown.py. Validate its anchors in a checkout.
+                checkout_only = target_name == "convergence/README.md"
+                if checkout_only and not (root/"convergence").exists() and not (root/".git").exists():
+                    continue
             elif url.scheme or url.netloc:
                 continue
             elif not url.path:
@@ -149,7 +154,7 @@ def check_links(root=ROOT):
                 problems.append(f"{where}: missing {kind} target: {href}")
                 continue
             if target.suffix == ".md":
-                if name in site and target_name not in site:
+                if name in site and target_name not in site and not checkout_only:
                     problems.append(f"{where}: links a Markdown page that is not part of the site: {href}")
                     continue
                 if fragment:
@@ -167,6 +172,39 @@ def check_headings(root=ROOT):
     pages, _ = _pages(root)
     return [f"{name}:{line}: mathematics in a heading: {text}"
             for name, page in pages.items() for line, text in page.headings if "$" in text]
+
+
+INLINE_SPAN = re.compile(r"\$`[^`\n]+`\$|(?P<ticks>`+).*?(?P=ticks)|\\\$|\$[^$\n]+\$|(?P<bad>\\[()\[\]]|\$)")
+
+
+def check_math(root=ROOT):
+    """Flag unsupported GitHub math and Markdown escapes, ignoring code examples."""
+    problems = []
+    for name in site_pages(root):
+        for token in _parser().parse((root/name).read_text()):
+            display = token.type == "inline" and token.content.startswith("$$\n") and token.content.endswith("\n$$")
+            if display or (token.type == "fence" and token.info.strip() == "math"):
+                if r"\operatorname" in token.content:
+                    problems.append(f"{name}:{token.map[0]+1}: use \\mathrm instead of \\operatorname")
+            elif token.type == "inline":
+                for match in INLINE_SPAN.finditer(token.content):
+                    if match["ticks"] or match[0] == r"\$":
+                        continue
+                    line = token.map[0]+1+token.content.count("\n", 0, match.start())
+                    formula = match[0]
+                    if match["bad"]:
+                        problems.append(f"{name}:{line}: unmatched or unsupported math delimiter: {formula}")
+                        continue
+                    if r"\operatorname" in formula:
+                        problems.append(f"{name}:{line}: use \\mathrm instead of \\operatorname")
+                    if not formula.startswith("$`") and re.search(r"\\[{},_;:!%]", formula):
+                        problems.append(f"{name}:{line}: protect escaped punctuation with $`...`$: {formula}")
+                    if formula[1].isspace() or formula[-2].isspace():
+                        problems.append(f"{name}:{line}: whitespace inside inline math delimiters: {formula}")
+                    if ((match.start() and token.content[match.start()-1].isalpha())
+                            or token.content[match.end():match.end()+1].isalpha()):
+                        problems.append(f"{name}:{line}: separate inline math from adjacent words: {formula}")
+    return problems
 
 
 SECTIONING = re.compile(r"\\(?:chapter|section|subsection)\*?(?:\[[^\]]*\])?\{")
@@ -255,6 +293,7 @@ FIELD_STYLE = re.compile(r"\||:\w+:`")
 def check_docstrings(root=ROOT):
     """Public objects have docstrings; field docstrings are plain text with ``literals`` only."""
     problems = []
+    public_dataclasses = set()
     for module_name in PUBLIC_MODULES:
         module = importlib.import_module(module_name)
         for name in module.__all__:
@@ -262,17 +301,27 @@ def check_docstrings(root=ROOT):
             if name.startswith("__") or not (inspect.isclass(obj) or inspect.isfunction(obj)):
                 continue
             doc = obj.__doc__ or ""
+            if dataclasses.is_dataclass(obj):
+                public_dataclasses.add(obj)
             generated = dataclasses.is_dataclass(obj) and doc.startswith(f"{obj.__name__}(")
             if not doc.strip() or generated:
                 problems.append(f"{module_name}.{name}: missing docstring")
     generator = _tool(root, "gen_docs")
-    for _, _, relative, cls in generator.OPTION_CLASSES + generator.RESULT_CLASSES + generator.MODEL_CLASSES:
-        for field in generator.dataclass_fields(root/"src"/"qdjj_solver"/relative, cls):
+    documented = set()
+    for _, qualified, relative, cls in generator.OPTION_CLASSES + generator.RESULT_CLASSES + generator.MODEL_CLASSES:
+        obj = generator.resolve_object(qualified)
+        documented.add(obj)
+        fields = generator.dataclass_fields(root/"src"/"qdjj_solver"/relative, cls)
+        if [f.name for f in fields] != [f.name for f in dataclasses.fields(obj)]:
+            problems.append(f"src/qdjj_solver/{relative}: field inventory differs from {qualified}")
+        for field in fields:
             where = f"src/qdjj_solver/{relative}:{field.line}"
             if not field.doc:
                 problems.append(f"{where}: {cls}.{field.name} has no field docstring")
             elif FIELD_STYLE.search(field.doc):
                 problems.append(f"{where}: {cls}.{field.name}: use plain text and ``literals`` (no | or roles)")
+    for obj in public_dataclasses - documented:
+        problems.append(f"tools/gen_docs.py: missing field table for {obj.__module__}.{obj.__name__}")
     for module_name in PUBLIC_MODULES:
         module = importlib.import_module(module_name)
         for name in module.__all__:
@@ -469,7 +518,7 @@ def check_quoted(root=ROOT):
     return problems
 
 
-CHECKS = {"links": check_links, "headings": check_headings, "labels": check_labels,
+CHECKS = {"links": check_links, "headings": check_headings, "math": check_math, "labels": check_labels,
           "generated": check_generated, "docstrings": check_docstrings, "tutorials": check_tutorials,
           "quoted": check_quoted, "latex": check_latex}
 

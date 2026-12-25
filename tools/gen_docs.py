@@ -199,6 +199,9 @@ def models_page():
         for name, parameter in signature.parameters.items():
             if name in ("self", "cls"):
                 continue
+            if parameter.kind == inspect.Parameter.VAR_KEYWORD:
+                lines += [f"### `**{name}`", "", entry["parameters"][name], ""]
+                continue
             default = "required" if parameter.default is inspect.Parameter.empty else repr(parameter.default)
             lines += [f"### `{name}`", "", f"Default: `{default}`. {entry['parameters'][name]}", ""]
     for title, qualified, relative, cls in MODEL_CLASSES:
@@ -251,7 +254,8 @@ def cli_page():
     lines = [NOTICE, "", "# Command-line reference", "",
              "Generated from the argument parsers of both programs. Calculation files are described in",
              "[Input files and terminal commands](../interfaces.md#input-files-and-terminal-commands). Both",
-             "programs return exit status 0 on success and 2 when a calculation fails.", ""]
+             "programs return 2 for recognized errors. Exit 0 can accompany unconverged DMRG states or",
+             "Lanczos spectra; check the [saved diagnostics](../troubleshooting.md).", ""]
     for program, module, parser in (("qdjj-solver", "qdjj_solver.cli", unified()),
                                     ("qpsolver", "qdjj_solver.qp_solver.cli", legacy())):
         lines += [f"## `{program}`", "", f"{parser.description}. Module: `{module}`.", "",
@@ -261,7 +265,10 @@ def cli_page():
         for name, command in subparsers.choices.items():
             lines += [f"### `{program} {name}`", "", f"{helps[name][0].upper()}{helps[name][1:]}.", "",
                       "| Argument | Values | Default | Meaning |", "|---|---|---|---|", *_argument_rows(command), ""]
-    lines += ["`qpsolver` is the legacy QP-only program; `qdjj-solver` is the unified interface.", ""]
+    lines += ["For basis counts use Python [`dimension()`](../qp_workflow.md#estimate-the-basis-dimension-before-allocating-memory).",
+              "The legacy QP-only `qpsolver` rejects `backend` and defaults to `compress=true`",
+              "for reference models. For example, `qpsolver dimension examples/qp_legacy.json`",
+              "reads the [legacy input](../../examples/qp_legacy.json).", ""]
     return "\n".join(lines)
 
 
@@ -278,8 +285,9 @@ def observables_page():
              "| Name | Definition | Availability | Units |", "|---|---|---|---|"]
     lines += [f"| `{name}` | {d} | {a} | {u} |" for name, (d, a, u) in OBSERVABLE_DOCS.items()]
     lines += ["", "## Probes", "",
-              "Probe names accepted by `matrix_elements` and by `Hamiltonian.probe` and",
-              "`PeriodicHamiltonian.probe` (`PROBE_DOCS` in `src/qdjj_solver/common/probes.py`). The",
+              "QP and Floquet `matrix_elements` accept the names resolved by `Hamiltonian.probe`",
+              "and `PeriodicHamiltonian.probe` (`PROBE_DOCS` in `src/qdjj_solver/common/probes.py`).",
+              "For DMRG pass the operator explicitly, for example `mps.matrix_elements(h.probe(\"charge\"))`. The",
               "spin-flip and single-electron probes, and `charge` and `spin_z` when `orbital` is given, act on",
               "one impurity orbital (`orbital`, default 0) and need an uncompressed model; any other name",
               "selects a model observable.", "",
@@ -630,6 +638,10 @@ def handbook_outputs():
     rows += [f"| `{key}` | {item['value']:.10g} | {item['description']} |" for key, item in recorded.items()]
     def snippet(path, name):
         return "<!-- docs-test: skip -->\n```python\n"+excerpt(path, name)+"\n```"
+    dmrg = "examples/11_dmrg_convergence/run.py"
+    ladder = "\n\n".join([excerpt(dmrg, "dmrg-imports"),
+                          'profile = "quick"\noutput = Path("runs/dmrg-ladder")\n'
+                          'output.mkdir(parents=True, exist_ok=True)', excerpt(dmrg, "dmrg-ladder")])
     regions = {
         "docs/getting_started.md": {"quickstart": quick},
         "docs/interfaces.md": {"interface-setup": quick},
@@ -639,7 +651,7 @@ def handbook_outputs():
             "static-results": "\n".join(rows)},
         "docs/workflows.md": {"scan-example": snippet("examples/handbook/scan.py", "scan")},
         "docs/custom_models.md": {"custom-example": snippet("examples/handbook/custom.py", "custom")},
-        "docs/dmrg.md": {"dmrg-example": snippet("examples/11_dmrg_convergence/run.py", "dmrg-ladder")},
+        "docs/dmrg.md": {"dmrg-example": f"<!-- docs-test: requires dmrg -->\n```python\n{ladder}\n```"},
     }
     output = {name: fill_regions(ROOT/name, content) for name, content in regions.items()}
     bath = {k: v for k, v in config["bath"].items() if k != "kind"}

@@ -238,26 +238,30 @@ patterns~\cite{shevchenko2010landau,oliver2005mach,sillanpaa2006continuous,ivakh
 
 \section{Floquet states coupled to a continuum}\label{sec:continuum}
 
-The subgap states of a junction are discrete, but the continuum begins at
-$E_{\mathrm{ground}}+\Delta$. A replica $\ket a\otimes\ket{\bar N+m}$ of a bound state that
-falls into the continuum, $E_a+m\Omega>E_{\mathrm{ground}}+\Delta$, is degenerate with
-continuum states. In an infinite system it acquires a decay rate given by the golden rule,
+Across all sectors the lowest continuum starts at $E_{\mathrm{ground}}+\Delta$.
+For a drive that preserves parity, the residual complex after emission of one
+quasiparticle has parity opposite to that of $\ket a$ (\cref{sec:subgap}).
+For example, the singlet can decay into a doublet plus a quasiparticle once
+$E_S+m\Omega>E_D+\Delta$, subject to spin and other selection rules. A replica
+$\ket a\otimes\ket{\bar N+m}$ embedded in an allowed continuum can then decay
+if the coupling is nonzero. At weak coupling the golden rule gives a rate
 $2\pi\abs{V}^2\rho_c$, with $V$ the drive matrix element and $\rho_c$ the density of
 continuum states. Physically, the drive can excite quasiparticles out of the bound state,
 the analogue of the multiphoton ionization of an atom. The Floquet state then becomes a
 resonance with a finite lifetime~\cite{chu2004beyond,moiseyev2011non}.
 
 In a finite bath the continuum is a set of discrete levels. The replicas of these levels
-cross the bound state as a parameter is varied, and every crossing becomes a narrow avoided
+cross the bound state as a parameter is varied. A nonzero coupling opens an avoided
 crossing. As the bath is refined, the crossings become denser and narrower; their positions
 and gaps depend on the discretization. Hone, Ketzmerick and Kohn analysed this generic
 behaviour of Floquet spectra with dense sets of levels, and the related absence of a strict
 adiabatic limit~\cite{hone1997time,hone2009statistical}.
 
-The lifetime is recovered by averaging over a family of baths whose levels move through the
-band as a twist parameter is varied (\cref{sec:continuum-spectra}). Each crossing then sweeps
-past the bound state, and the twist-averaged spectral function of the dressed state becomes a
-Lorentzian. Its centre is the AC Stark shift and its width is the decay rate, which at weak
+To estimate the lifetime, average over a family of baths whose levels move through the
+band as a twist parameter is varied (\cref{sec:continuum-spectra}). For an isolated resonance
+with a self-energy varying slowly across the peak, the spectral function is approximately
+Lorentzian. Its centre relative to $E_a$ is the AC Stark shift and its full width at
+half maximum is the decay rate, which at weak
 drive equals the golden-rule rate~\eqref{eq:decay-golden}. \Cref{ch:ex-ionization} computes
 this rate for a gate-driven junction.
 

@@ -51,6 +51,11 @@ parameter inputs, including the seven final finite baths. Raw NRG outputs,
 checkpoints and historical run directories remain excluded. These study assets
 are not included in wheels.
 
+The [odd-doublet convergence study](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md)
+is a separate checkout-only study. Its `convergence/` tree is excluded from
+both source distributions and wheels. The handbook links directly to the
+online report so that the published manuals can still build from the source archive.
+
 ## Publication boundary
 
 `pyproject.toml` and `tools/check_distribution.py` contain matching explicit NRG

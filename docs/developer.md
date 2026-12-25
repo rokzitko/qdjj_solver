@@ -10,15 +10,16 @@ are defined in the physics manual and summarized in the
 
 | Location | Responsibility |
 |---|---|
-| `src/qdjj_solver/common/` | Backend-independent physics: fermionic algebra (`algebra.py`), reservoirs (`baths.py`), models and observables (`models.py`), Hamiltonians and sectors (`problem.py`), periodic drives (`floquet.py`), probes (`probes.py`), spectra (`spectra.py`), configuration files and records (`io.py`) |
-| `src/qdjj_solver/qp_solver/` | Finite-Fock-space QP diagonalization (`solver.py`, `basis.py`), Floquet methods (`floquet.py`), Floquet matrix elements (`transitions.py`), persistence and the legacy command line |
+| `src/qdjj_solver/common/` | Backend-independent physics: fermionic algebra (`algebra.py`), reservoirs (`baths.py`), models and observables (`models.py`), orbital density matrices (`density.py`), Hamiltonians and sectors (`problem.py`), periodic drives (`floquet.py`), probes (`probes.py`), spectra (`spectra.py`), configuration files and records (`io.py`) |
+| `src/qdjj_solver/qp_solver/` | Fock basis and diagonalization (`basis.py`, `solver.py`), reusable calculations (`workspace.py`), progress and cancellation (`execution.py`), Floquet states and matrix elements (`floquet.py`, `transitions.py`), twisted-bath calculations (`continuum.py`), comparisons with supplied NRG data (`nrg.py`), legacy DMRG references (`reference.py`), persistence and the legacy command line |
 | `cpp/core.cpp` | Native C++17/pybind11 Fock basis and operator action, used by `qp_solver` |
-| `src/qdjj_solver/dmrg_solver/` | TeNPy MPO/MPS calculations, excited states, residuals and checkpoints |
+| `src/qdjj_solver/dmrg_solver/` | MPS layout and MPO compilation (`mpo.py`), TeNPy optimization and residuals (`solver.py`), bond refinement and state comparisons (`convergence.py`), checkpoints (`io.py`) and legacy references (`legacy.py`) |
 | `src/qdjj_solver/api.py`, `cli.py` | Backend dispatch (`solve`, `save_result`, `load_result`) and the unified command line |
 | `src/qpsolver/` | Compatibility imports and the legacy `qpsolver` command; keep this façade working |
 | `tests/` | Numerical, interface, persistence, packaging and documentation checks |
 | `examples/` | Tutorials (`examples/NN_topic/`) and small interface examples |
-| `applications/`, `large_Gamma/`, `NRG_comparisons/` | Literature reproductions and research studies |
+| `applications/` | [Literature reproductions](../applications/README.md) with inputs, references and reports |
+| `convergence/`, `large_Gamma/`, `NRG_comparisons/` | [QP and bath errors](https://github.com/rokzitko/qdjj_solver/blob/main/convergence/README.md) (checkout only), [large hybridization](../large_Gamma/README.md) and [NRG comparisons](../NRG_comparisons/README.md) |
 | `docs/`, `docs/manual/`, `tools/` | User and developer manual, physics manual, generators and checks |
 
 ## Design rules
@@ -75,17 +76,47 @@ in all three places ([documentation](documentation.md)). Typical cases:
   `PROBE_DOCS`, in the same order. Map an observable probe to its model observable in
   `OBSERVABLE_PROBES`; for an electron operator, add the name to `ELECTRON_PROBES` and the
   operator to `electron_probe`.
-- **A drivable parameter.** Any builder keyword can be driven with `ParameterDrive`, provided
-  the canonical coordinates stay fixed during the period; `PeriodicHamiltonian` rejects
-  drives that move them.
+- **A drivable parameter.** Supply the undriven value in `base`. `ParameterDrive`
+  accepts a real scalar or, with `index`, one element of a real one-dimensional
+  array. To drive a complex hopping, for example, expose its real amplitude
+  and phase as separate builder keywords. Keep canonical coordinates fixed
+  throughout the period. Compare the sampled harmonics with a known modulation
+  and refine the samples for both Hamiltonian and observables.
 - **A reservoir representation.** Return a `DiscreteBath` whose weights represent the
   normal-state measure, and document its parameters and convergence in
-  [bath representations](bath_representations.md).
+  [bath representations](bath_representations.md). For JSON support register
+  the kind in `common.io.bath_from_config` and document it in `docs/formats.toml`.
+  Test the kernel against the intended band and compare Python and JSON bath records.
+- **A spectrum estimator.** Keep state preparation and operator projection in
+  `qp_solver/continuum.py`, and evaluation from saved poles or fractions in
+  `common/spectra.py`. Check a small dense spectrum, a degenerate multiplet
+  and a zero probe. For CLI support update `SPECTRUM_KEYS`, `spectrum_from_config`
+  and `cli.spectrum_main` together. Test the restored record on a second grid.
 - **An option or result field.** Add the dataclass field with a docstring (plain text and
   double-backtick literals), validate it in `__post_init__`, then run
   `python tools/gen_docs.py` to regenerate the reference pages.
 - **A user-facing error message.** Add an entry to `docs/troubleshooting.toml`;
   the generator checks that the quoted message occurs in the code.
+
+### Exposing an extension
+
+1. Export a public name in the appropriate `__init__.py` and `__all__`.
+   Check imports with the base installation and preserve the `qpsolver` façade.
+   Add any newly supported constructor to `docs/parameters.toml`. The
+   [API reference](reference/api.md) also lists selected submodule functions
+   from `API_HELPERS` in `tools/gen_docs.py`.
+2. Keep backend dispatch in `api.py`. For a new calculation option, check
+   direct solves and, where applicable, `QPWorkspace.solve`. Include settings
+   that affect a reused result in the corresponding cache key. Compare fresh
+   and reused results after varying the setting.
+3. If persisted data change, update writers, loaders, validation and
+   `docs/formats.toml`. Round-trip complex results and test old and unsupported
+   versions. For changes to physical coordinates or MPS layout, test that
+   incompatible saved states are rejected.
+4. Regenerate the references, run the focused numerical tests and follow
+   the [documentation checks](documentation.md#checks). For shipped assets,
+   check the source archive and installed wheel as described in
+   [validation](validation.md#local-checks).
 
 ## Native extension
 

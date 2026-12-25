@@ -36,14 +36,17 @@ phase offsets, for example by a gate electrode that also couples capacitively to
 
 \begin{incode}
 \begin{lstlisting}[frame=none,backgroundcolor={},aboveskip=0pt,belowskip=0pt]
-from qdjj_solver import Harmonic, ParameterDrive, PeriodicHamiltonian, reference_model
+from qdjj_solver import (Harmonic, ParameterDrive, PeriodicHamiltonian,
+                         reference_model)
 from qdjj_solver.qp_solver import solve_floquet
-drives = [ParameterDrive.cosine("phi", .3),                      # phi0 + 0.3 cos(Omega t)
-          ParameterDrive("detuning", (Harmonic(1, .02, np.pi/2),  # two harmonics
+drives = [ParameterDrive.cosine("phi", .3),
+          ParameterDrive("detuning", (Harmonic(1, .02, np.pi/2),
                                       Harmonic(2, .01)))]
-periodic = PeriodicHamiltonian.from_parameters(reference_model, model, drives, omega=.5)
+periodic = PeriodicHamiltonian.from_parameters(
+    reference_model, model, drives, omega=.5)
 \end{lstlisting}
-The model constructor, here \code{reference_model}, is evaluated at equally spaced times
+Here \code{model} is the dictionary of \cref{sec:first-calculation}.
+The model constructor, \code{reference_model}, is evaluated at equally spaced times
 over one period (\code{samples}, default 64), and every operator coefficient is Fourier
 transformed (\cref{sec:sampling}). \code{from_callable(f, omega)} accepts any function
 \code{f(t)} that returns a \code{Hamiltonian}.
@@ -121,7 +124,7 @@ $A_\eps\ll\Omega$. Floquet engineering and the strong-driving phenomena of
 
 \section{Fixed canonical coordinates}\label{sec:fixed-coordinates}
 
-The QP basis is built from the Bogoliubov quasiparticles of the isolated reservoirs, which
+For the drives considered here we use the quasiparticles of the isolated reservoirs, which
 depend on $\Delta_l$ and on the bath levels $\xi_{li}$ and remain fixed as $\eps$, $U$, $B$,
 $\Gamma_l$ or $\phi_l$ vary. All drives of the latter parameters therefore act on a fixed Fock
 space, and the Sambe construction applies directly. If the coordinates themselves varied
@@ -130,7 +133,8 @@ the additional term $\ii(\partial_tW)W\dg$ of \cref{eq:gauge}. The implemented m
 use fixed coordinates: \pkg{} checks that those of every sampled Hamiltonian
 coincide with those of the undriven model, and rejects drives that change them. The eta
 representation and paired-mode compression depend on $\eps$ and $\phi$, so driven models
-are built with \code{symmetry=False, compress=False}.
+are built with \code{symmetry=False, compress=False}. If a coupled reservoir
+vacuum is used, check that the drive leaves its transformation fixed as well.
 
 \section{Selection rules}\label{sec:selection}
 

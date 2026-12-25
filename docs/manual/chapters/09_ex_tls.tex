@@ -9,7 +9,8 @@ Autler--Townes doublets, the Bloch--Siegert shift and multiphoton resonances. Th
 built directly as a \code{Hamiltonian},
 
 \begin{lstlisting}
-from qdjj_solver import Hamiltonian, Impurity, PeriodicHamiltonian, Sector, create, hermitian_pair
+from qdjj_solver import (Hamiltonian, Impurity, PeriodicHamiltonian, Sector,
+                         create, hermitian_pair)
 from qdjj_solver.qp_solver import rwa_model, solve_floquet
 
 def proximitized(detuning, pairing, u=1.):

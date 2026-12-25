@@ -25,6 +25,9 @@ def rewrite_line(line, directory):
             return match.group(0)
         if match.group("math") is not None:
             return "$" + match.group("math") + "$"
+        # This research study lives outside the site and the source distribution.
+        if match.group("path") == "convergence/README.md":
+            return match.group(0)
         target = posixpath.relpath(match.group("path"), directory or ".")
         return "](" + target + (match.group("anchor") or "") + ")"
     return INLINE.sub(replace, line)
