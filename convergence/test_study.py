@@ -13,8 +13,9 @@ from qdjj_solver import DiscreteBath, Sector, cosh_grid, reference_model, solve
 from qdjj_solver.common.io import fingerprint, json_value, numerical_environment, write_json
 from qdjj_solver.qp_solver import ProjectedOperator, SolverOptions, solve as qp_solve
 from . import references, run
-from .report import (analyze, arrays, components, cost_ratios, free_spectrum, render, render_components,
-                     render_cost, report, table)
+from .report import (accuracy_points, analyze, arrays, components, cost_ratios, first_cutoffs, free_spectrum,
+                     frontier, render, render_accuracy, render_cancellation, render_components, render_cost,
+                     render_cutoffs, render_weights, report, table)
 from .study import HERE, free_energies, measure, plan, tasks
 
 
@@ -233,11 +234,15 @@ def test_report_from_archive_regenerates_only_derived_files(tmp_path):
         assert (tmp_path/path.name).read_text() == path.read_text()
 
 
-def test_cost_crossover_uses_matched_wall_times(tmp_path):
+@pytest.fixture(scope="module")
+def archived_cases(tmp_path_factory):
     pytest.importorskip("matplotlib")
-    cases = []
-    for source in sorted((HERE/"output").glob("gamma*")):
-        cases.append(archived_report(source, tmp_path/source.name))
+    target = tmp_path_factory.mktemp("reports")
+    return [archived_report(source, target/source.name) for source in sorted((HERE/"output").glob("gamma*"))]
+
+
+def test_cost_crossover_uses_matched_wall_times(tmp_path, archived_cases):
+    cases = archived_cases
     qp, higher_bond = cost_ratios(cases)
     assert qp.shape == (4, 9, 14) and higher_bond.shape == (4, 14)
     for i, case in enumerate(cases):
@@ -263,6 +268,95 @@ def test_cost_crossover_uses_matched_wall_times(tmp_path):
     render_cost(tmp_path/"cost_crossover", cases)
     svg = (tmp_path/"cost_crossover.svg").read_text()
     for label in ("Wall time relative to DMRG", "128", "192", "K=6", "K=7", "K=8", "K=9"):
+        assert label in svg
+
+
+def test_frontier_handles_ties_and_missing_points():
+    times = np.array([[2., 1., 3., np.nan], [2., 4., 5., 6.]])
+    errors = np.array([[.4, .5, .3, .01], [.3, .4, .2, np.nan]])
+    t, e = frontier(times, errors)
+    assert_allclose(t, [1., 2., 5.], rtol=0, atol=0)
+    assert_allclose(e, [.5, .3, .2], rtol=0, atol=0)
+
+
+def test_accuracy_at_fixed_time_budget(tmp_path, archived_cases):
+    (t, error), (td, ed) = accuracy_points(archived_cases)
+    assert np.isfinite(error).sum() == np.isfinite(t).sum() == 110
+    levels, cutoffs = archived_cases[0]["levels"], archived_cases[0]["cutoffs"]
+    # Compute each sum per hybridization from the signed components. The largest
+    # bath error need not occur at the largest QP or bond error.
+    bath = np.array([c["bath"] for c in archived_cases])
+    q = np.stack([c["qp"] for c in archived_cases])
+    for j, n in enumerate(levels):
+        assert td[j] == max(c["dmrg_times"][n, 128] for c in archived_cases)
+        assert ed[j] == max(c["bond_step"][j]+abs(c["bath"][j]) for c in archived_cases)
+        for i in range(len(cutoffs)):
+            if np.isfinite(t[i, j]):
+                assert t[i, j] == max(c["times"][i, j] for c in archived_cases)
+                assert error[i, j] == max(abs(c["qp"][i, j])+abs(c["bath"][j]) for c in archived_cases)
+    for target, k, n in ((1e-6, 7, 18), (1e-7, 7, 22)):
+        i, j = np.unravel_index(np.argmin(np.where(error <= target, t, np.inf)), t.shape)
+        assert (cutoffs[i], levels[j]) == (k, n)
+    assert np.nanmin(error) > 1e-8
+    assert levels[np.argmin(np.where(ed <= 1e-8, td, np.inf))] == 22
+    assert np.asarray(levels)[ed <= 1e-10].tolist() == [30, 32]
+    # Cancellation would make (7,20) appear to meet the 1e-7 target.
+    i, j = cutoffs.index(7), levels.index(20)
+    assert max(abs(q[:, i, j]+bath[:, j])) < 1e-7 < error[i, j]
+    render_accuracy(tmp_path/"accuracy_time", archived_cases)
+    svg = (tmp_path/"accuracy_time.svg").read_text()
+    for label in ("(7,18)", "6.8 s", "(7,22)", "38.3 s", "N=22", "58.9 s", "N=30,32"):
+        assert label in svg
+
+
+def test_first_cutoffs_require_strict_inequality_and_resolved_bath():
+    case = dict(cutoffs=[3, 4], qp=np.array([[.1, .2, .5, .01], [.02, .1, np.nan, 0.]]),
+                bath=np.array([-.1, .1, -.2, -.01]), resolution=.01)
+    assert_allclose(first_cutoffs(case), [4, 0, 0, np.nan], rtol=0, atol=0, equal_nan=True)
+
+
+def test_cutoff_map_and_unresolved_baths(tmp_path, archived_cases):
+    grid = np.stack([first_cutoffs(c) for c in archived_cases])
+    assert grid.shape == (4, 14)
+    assert np.isnan(grid).sum() == 11 and (grid == 0).sum() == 10
+    for c, row in zip(archived_cases, grid, strict=True):
+        for j, b in enumerate(c["bath"]):
+            if abs(b) <= c["resolution"]:
+                assert np.isnan(row[j])
+            else:
+                below = [k for k, q in zip(c["cutoffs"], c["qp"][:, j], strict=True) if abs(q) < abs(b)]
+                assert row[j] == min(below, default=0)
+    render_cutoffs(tmp_path/"cutoff_map", archived_cases)
+    svg = (tmp_path/"cutoff_map.svg").read_text()
+    assert "No measured cutoff suffices" in svg and "Bath error unresolved" in svg
+
+
+def test_cancellation_at_successive_cutoffs(tmp_path, archived_cases):
+    c = archived_cases[0]
+    assert c["gamma"] == .4
+    j = c["levels"].index(16)
+    b = c["bath"][j]
+    q5, q6 = (c["qp"][c["cutoffs"].index(k), j] for k in (5, 6))
+    assert b < -1e-7 < q5+b < 0 < q6 < 1e-7 < q5
+    assert round(q5/q6) == 127 and round((q6+b)/(q5+b)) == 15
+    render_cancellation(tmp_path/"cancellation", c)
+    svg = (tmp_path/"cancellation.svg").read_text()
+    for v in (b, q5, q5+b, q6, q6+b):
+        assert f"{v*1e7:+.4f}".replace("-", "−") in svg
+
+
+def test_bath_qp_distribution_at_one_fixed_cutoff(tmp_path, archived_cases):
+    tails = []
+    for c in archived_cases:
+        weights = c["weights"][18, 9]
+        assert len(weights) == 10 and min(weights) > 0
+        assert_allclose(sum(weights), 1., atol=1e-9, rtol=0)
+        tails.append(sum(weights[7:]))
+    assert np.all(np.diff(tails) > 0)
+    assert round(tails[-1]/tails[0], -2) == 3500
+    render_weights(tmp_path/"qp_weights", archived_cases)
+    svg = (tmp_path/"qp_weights.svg").read_text()
+    for label in ("Probability", "N=18", "K=9", "Excluded at $K=6$"):
         assert label in svg
 
 

@@ -348,15 +348,17 @@ def render_components(path, cases):
     plt.close(fig)
 
 
+def dmrg_times(cases, chi):
+    """Two-start times on the QP baths, excluding the N=40 reference."""
+    return np.array([[c["dmrg_times"][n, chi] for n in c["levels"]] for c in cases])
+
+
 def cost_ratios(cases):
     """Relative times indexed by (Gamma, K, N) for QP and (Gamma, N) for DMRG."""
-    def dmrg(chi):
-        return np.array([[c["dmrg_times"][n, chi] for n in c["levels"]] for c in cases])
-
     # Match both N and Gamma before taking any medians.
-    baseline = dmrg(128)
+    baseline = dmrg_times(cases, 128)
     qp = np.stack([c["times"] for c in cases])
-    return qp/baseline[:, None, :], dmrg(192)/baseline
+    return qp/baseline[:, None, :], dmrg_times(cases, 192)/baseline
 
 
 def render_cost(path, cases):
@@ -397,6 +399,177 @@ def render_cost(path, cases):
         ax.plot(x, median, color=colour, lw=1.25, marker=marker, ms=4.5, mec="white", mew=.45)
         ax.annotate(rf"QP $K={k}$", xy=(x[0], median[0]), xytext=(-5, 0), textcoords="offset points",
                     va="center", ha="right", color=colour, bbox=dict(facecolor="white", lw=0, pad=.5))
+    save_plot(fig, path)
+    plt.close(fig)
+
+
+def accuracy_points(cases):
+    """Worst time and worst sum of error magnitudes for one setting at all gammas."""
+    # Add the two contributions at the same Gamma, then maximize. NaNs exclude
+    # settings missing at any hybridization. The longest solve can be at another Gamma.
+    bath = np.abs([c["bath"] for c in cases])
+    qp = np.abs([c["qp"] for c in cases]) + bath[:, None, :]
+    dmrg = np.array([c["bond_step"] for c in cases]) + bath
+    times = np.stack([c["times"] for c in cases])
+    return (times.max(axis=0), qp.max(axis=0)), (dmrg_times(cases, 128).max(axis=0), dmrg.max(axis=0))
+
+
+def frontier(times, errors):
+    """Keep strictly improving measurements, taking the best error first at equal cost."""
+    measured = np.isfinite(times) & np.isfinite(errors)
+    t, e = times[measured], errors[measured]
+    order = np.lexsort((e, t))
+    best = np.minimum.accumulate(e[order])
+    keep = order[np.diff(best, prepend=np.inf) < 0]
+    return t[keep], e[keep]
+
+
+def render_accuracy(path, cases):
+    """Minimum measured error at each wall-time budget, without error cancellation."""
+    plt = plot_style()
+    qp, dmrg = accuracy_points(cases)
+    floor = max(c["resolution"] for c in cases)
+    fig, ax = plt.subplots(figsize=(7.1, 3.65))
+    fig.subplots_adjust(left=.105, right=.985, bottom=.15, top=.975)
+    ax.set(xscale="log", yscale="log", ylim=(floor/6, 2.4),
+           xlabel="Longest solve time (s)", ylabel=r"Largest sum of error magnitudes in units of $\Delta$")
+    ax.margins(x=.03)
+    ax.xaxis.set_major_formatter("{x:g}")
+    ax.set_yticks(10.**np.array([-10, -8, -7, -6, -4, -2, 0]))
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color="#dce1e7", linewidth=.5)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.axhspan(ax.get_ylim()[0], floor, color="#f0f3f6", lw=0, zorder=-1)
+    ax.text(.025, floor/2.5, "Below reference resolution", transform=ax.get_yaxis_transform(),
+            color="#536476", fontsize=7, va="center")
+
+    for (times, errors), colour, marker, label in (
+            (qp, COLOURS[0], "o", r"QP $(K,N)$"), (dmrg, COLOURS[2], "s", r"DMRG, $\chi_{\max}=128$")):
+        resolved = errors > floor
+        ax.plot(times[resolved], errors[resolved], ls="none", marker=marker, ms=3.6,
+                color=colour, alpha=.25, mew=0)
+        t, e = frontier(times[resolved], errors[resolved])
+        ax.step(t, e, where="post", lw=1.15, color=colour, marker=marker, ms=4.2,
+                mec="white", mew=.4, label=label, zorder=3)
+        below = times[errors <= floor]
+        ax.plot(below, np.full_like(below, floor), ls="none", marker="x", color=colour, ms=4, mew=.9)
+    ax.legend(loc="lower left", bbox_to_anchor=(0, .09), frameon=False)
+
+    levels, cutoffs = cases[0]["levels"], cases[0]["cutoffs"]
+    for k, n in ((5, 8), (6, 12), (6, 16), (7, 18), (7, 22)):
+        i, j = cutoffs.index(k), levels.index(n)
+        t = qp[0][i, j]
+        label = rf"$({k},{n})$" + (f": {t:.1f} s" if k == 7 else "")
+        ax.annotate(label, (t, qp[1][i, j]), xytext=(-3, -7),
+                    textcoords="offset points", ha="right", va="top", fontsize=7.5,
+                    color=COLOURS[0], bbox=dict(facecolor="white", lw=0, pad=.5))
+    j = levels.index(22)
+    ax.annotate(rf"$N=22$: {dmrg[0][j]:.1f} s", (dmrg[0][j], dmrg[1][j]), xytext=(-8, -6),
+                textcoords="offset points", ha="right", va="top", fontsize=7.5, color=COLOURS[2])
+    unresolved = np.asarray(levels)[dmrg[1] <= floor]
+    if unresolved.size:
+        ax.text(.975, floor/2.5, r"$N=" + ",".join(map(str, unresolved)) + "$",
+                transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=7, color=COLOURS[2])
+    save_plot(fig, path)
+    plt.close(fig)
+
+
+def first_cutoffs(case):
+    """First K below the bath error, 0 if none measured, NaN for an unresolved bath."""
+    bath = abs(case["bath"])
+    below = abs(case["qp"]) < bath
+    first = np.asarray(case["cutoffs"])[below.argmax(axis=0)]
+    return np.where(bath <= case["resolution"], np.nan, np.where(below.any(axis=0), first, 0))
+
+
+def render_cutoffs(path, cases):
+    """Map the onset of bath-dominated errors on the measured grid."""
+    from matplotlib.patches import Rectangle
+
+    plt = plot_style()
+    levels = cases[0]["levels"]
+    grid = np.stack([first_cutoffs(c) for c in cases])
+    fig, ax = plt.subplots(figsize=(7.1, 1.82))
+    fig.subplots_adjust(left=.095, right=.985, bottom=.29, top=.79)
+    ax.set(xlim=(-.5, len(levels)-.5), ylim=(len(cases)-.5, -.5),
+           xlabel=r"Signed levels per lead $N$", ylabel=r"$\Gamma/\Delta$")
+    ax.set_xticks(range(len(levels)), levels)
+    ax.set_yticks(range(len(cases)), [f"{c['gamma']:g}" for c in cases])
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0)
+    ax.set_title(r"Smallest $K$ with $|q_{K,N}|<|b_N|$", loc="left", fontsize=9)
+    ax.set_title("—  No measured cutoff suffices       ×  Bath error unresolved", loc="right", fontsize=7.5)
+    for (i, j), k in np.ndenumerate(grid):
+        if np.isnan(k):
+            label, fill, ink = "×", "#edf0f4", "#536476"
+        elif k == 0:
+            label, fill, ink = "—", "#fcf0cf", "#765519"
+        else:
+            label, fill = f"{k:g}", plt.cm.Blues(np.interp(k, [1, 3, 7, 9], [.02, .16, .92, 1.]))
+            ink = "white" if k >= 6 else "#102a43"
+        ax.add_patch(Rectangle((j-.5, i-.5), 1, 1, facecolor=fill, edgecolor="white", lw=.9))
+        ax.text(j, i, label, ha="center", va="center", color=ink, fontsize=8.5)
+    save_plot(fig, path)
+    plt.close(fig)
+
+
+def render_cancellation(path, case):
+    """Compare successive cutoffs at fixed bath, with a common signed linear scale."""
+    plt = plot_style()
+    n = 16
+    j = case["levels"].index(n)
+    b = case["bath"][j]
+    fig, axes = plt.subplots(1, 2, sharey=True, figsize=(5.9, 1.85))
+    fig.subplots_adjust(left=.1, right=.985, top=.82, bottom=.3, wspace=.12)
+    for ax, k in zip(axes, (5, 6), strict=True):
+        q = case["qp"][case["cutoffs"].index(k), j]
+        values = np.array([q, b, q+b])*1e7
+        colours = (COLOURS[0], COLOURS[2], "#303841")
+        ax.set_title(rf"$K={k}$", fontsize=9)
+        ax.set(xlim=(-2.2, 2.2), xticks=range(-2, 3), ylim=(2.5, -.5))
+        ax.set_yticks(range(3), ["QP", "Bath", "Total"])
+        ax.tick_params(axis="y", length=0)
+        ax.spines[["top", "right", "left"]].set_visible(False)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", color="#dce1e7", linewidth=.5)
+        ax.axvline(0, color="#303841", lw=.65, zorder=0)
+        ax.barh(range(3), values, height=.62, color=colours)
+        for i, value in enumerate(values):
+            if abs(value) > 1:
+                x, align, ink = value/2, "center", "white"
+            else:
+                x, align, ink = value+np.sign(value)*.08, "left" if value >= 0 else "right", colours[i]
+            ax.text(x, i, f"{value:+.4f}".replace("-", "−"), va="center", ha=align, color=ink, fontsize=7.5)
+    fig.supxlabel(r"Signed energy difference ($10^{-7}\Delta$)"
+                  rf"      $N={n},\ \Gamma/\Delta={case['gamma']:g}$", y=.03, fontsize=8)
+    save_plot(fig, path)
+    plt.close(fig)
+
+
+def render_weights(path, cases):
+    """Bath QP-number probabilities from one fixed cutoff and bath at each Gamma."""
+    plt = plot_style()
+    n, k = 18, 9
+    fig, ax = plt.subplots(figsize=(5.9, 2.95))
+    fig.subplots_adjust(left=.125, right=.98, bottom=.17, top=.88)
+    ax.set_title(r"Bath quasiparticle distribution", loc="left", fontsize=9)
+    ax.set_title(rf"$N={n},\ K={k}$", loc="right", fontsize=9)
+    ax.set(yscale="log", xlim=(-.5, k+.5), ylim=(5e-17, 3), xticks=range(k+1),
+           xlabel=r"Number of bath quasiparticles $n$", ylabel=r"Probability $w_n$")
+    ax.set_yticks(10.**np.arange(-16, 1, 4))
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", color="#dce1e7", linewidth=.5)
+    ax.axvspan(6.5, k+.5, color="#fcf0cf", lw=0, zorder=-1)
+    ax.text(8, .03, r"Excluded at $K=6$", ha="center", va="center", fontsize=7.5, color="#765519")
+    for i, (case, colour, marker) in enumerate(zip(cases, COLOURS, ("o", "s", "^", "D"), strict=True)):
+        # Separate overlapping symbols only at low n; keep the tails aligned.
+        x = np.arange(k+1, dtype=float)
+        x[:4] += (i-1.5)*.13
+        ax.plot(x, case["weights"][n, k], lw=1, color=colour, marker=marker, ms=4,
+                mec="white", mew=.4, label=f"{case['gamma']:g}")
+    ax.legend(title=r"$\Gamma/\Delta$", loc="lower left", facecolor="white", edgecolor="none",
+              framealpha=1, handlelength=1.65, ncol=2)
     save_plot(fig, path)
     plt.close(fig)
 
@@ -532,6 +705,8 @@ def report(data, extra, directory, *, archive=False):
           f"E={summary['reference']:.13f}, resolution {summary['resolution']:.3g}", flush=True)
     return dict(gamma=summary["gamma"], levels=levels, cutoffs=cutoffs, qp=truncation,
                 bath=bath, qp_resolution=local, resolution=summary["resolution"],
+                weights={key: row["qp_weights"] for key, row in qp.items()},
+                bond_step=np.array([row["bond_step"] for row in summary["bath"]]),
                 times=times, dmrg_times={key: row["seconds"] for key, row in dmrg.items()})
 
 
@@ -562,6 +737,10 @@ def main():
     if args.profile == "full" and args.gamma is None:
         render_components(output/"error_components", cases)
         render_cost(output/"cost_crossover", cases)
+        render_accuracy(output/"accuracy_time", cases)
+        render_cutoffs(output/"cutoff_map", cases)
+        render_cancellation(output/"cancellation", next(c for c in cases if c["gamma"] == .4))
+        render_weights(output/"qp_weights", cases)
 
 
 if __name__ == "__main__":

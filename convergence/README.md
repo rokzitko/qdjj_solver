@@ -9,10 +9,10 @@ resulting QP doublet energy by $E_{K,N}$.
 
 ## Separating the two errors
 
-For each $N$, let $D_N$ be the DMRG doublet energy on exactly the bath used
-by the QP solver, without a QP cutoff. We use $E_{\mathrm{ref}}=D_{40}$ as
-the continuum estimate. The two signed differences in gap units add to the
-total discrepancy:
+For each $N$, let $D_N$ be the DMRG doublet energy at $\chi_{\max}=192$ on
+the same bath as the QP solver, without a QP cutoff. We use
+$E_{\mathrm{ref}}=D_{40}$ as the continuum estimate. The two signed
+differences in gap units add to the total discrepancy:
 
 ```math
 \begin{aligned}
@@ -37,14 +37,21 @@ region lies below the empirical resolution of $D_{40}$. Symbols within a
 column are offset horizontally for visibility.
 [Vector figure](output/error_components.svg).
 
-**Which parameter should I increase?** At $N=18$ the bath error is negative
-at all four hybridizations. Its magnitude first exceeds the QP truncation
-error at $K=6$ for $\Gamma/\Delta=0.4,0.8$ and at $K=7$ for
-$\Gamma/\Delta=1.2,1.6$. Beyond that point, increasing $K$ brings the energy
-closer to $D_{18}$ but farther from $D_{40}$. Refining the bath then matters
-more. The QP errors in (a) are also representative of finer baths: for
-$K=1,\ldots,6$, changing $N$ from 18 to 32 changes $q_{K,N}$ by less than
-0.03% at each hybridization.
+### Which parameter should I increase?
+
+![First cutoff at which the QP error falls below the bath error, for each bath size and hybridization](output/cutoff_map.png)
+
+Each number gives the first measured $K$ with $\lvert q_{K,N}\rvert < \lvert b_N\rvert$.
+Below it, increase $K$. At or above it, check convergence in $N$. A dash
+means that QP truncation still dominates at the largest measured $K$.
+A cross means that the bath error is too small to resolve.
+[Vector figure](output/cutoff_map.svg).
+
+At $N=18$ the bath error is negative throughout. Once it dominates, increasing
+$K$ brings the energy closer to $D_{18}$ but farther from $D_{40}$ as the
+two errors [cease to cancel](#why-a-qp-energy-can-lie-below-the-reference).
+For $K=1,\ldots,6$, changing $N$ from 18 to 32 changes $q_{K,N}$ by less
+than 0.03% at each hybridization.
 
 The tables retain the signs and flag unresolved values with a dagger.
 The links in the first column open the complete reports, including the
@@ -76,26 +83,43 @@ the ratio ranges from 0.68 to 1.12. At $K=6$ QP remains faster
 through $N=32$. All 440 QP solves took less time than the corresponding
 DMRG solve at $\chi_{\max}=192$.
 
-**Accuracy before crossover.** In all 32 cases with $N\le20$, the $K=7$
-solve took less than one third of the baseline time and gave
-$\lvert q_{7,N}\rvert < \lvert b_N\rvert$. For $N>20$, only 3 of the 13
-cases with a resolved bath error met this accuracy criterion at any
-measured $K$.
+**Accuracy before crossover.** Through $N=20$, $K=7$ brings the QP error
+below the bath error at less than one third of the baseline time in all
+32 cases. On finer baths, only 3 of 13 resolved cases reach this condition
+within the measured grid.
 
 ## Accuracy at comparable cost
 
-For an accuracy target of $10^{-6}\Delta$, $(K,N)=(7,18)$ suffices for
-all four hybridizations in this study. The largest sum of magnitudes
-$\lvert q_{7,18}\rvert+\lvert b_{18}\rvert$ is $3.44\times10^{-7}$, with
-QP solve times of 4.2–6.8 s.
+![Smallest measured sum of error magnitudes for each time budget, comparing QP with two-start DMRG at bond dimension 128](output/accuracy_time.png)
 
-At all four hybridizations, $(K,N)=(7,24)$ gives a smaller absolute
-discrepancy than $(6,32)$ at comparable wall time. The largest discrepancy
-falls from $5.20\times10^{-6}\Delta$ to $9.33\times10^{-8}\Delta$.
-The improvement persists if we compare $\lvert q_{K,N}\rvert+\lvert b_N\rvert$
-to exclude cancellation. At $N=32$ the bath change is below the reference
-resolution throughout. At $N=24$ its contribution is visible. Times $t$ are
-for the QP solve alone.
+**One setting for all four hybridizations.** The fastest measured QP
+choices for targets of $10^{-6}\Delta$ and $10^{-7}\Delta$ are
+$(K,N)=(7,18)$ and $(7,22)$, respectively. At $10^{-8}\Delta$, DMRG
+at $N=22$ meets the target. No measured QP setting does.
+
+To avoid cancellation we add magnitudes at each hybridization:
+$\lvert q_{K,N}\rvert+\lvert b_N\rvert$ for QP and $c_N+\lvert b_N\rvert$
+for two-start DMRG at $\chi_{\max}=128$. Here $c_N$ is the absolute energy
+change in gap units on increasing $\chi_{\max}$ to 192.
+
+Each point gives the longest solve time and the largest such sum across
+the four hybridizations. The steps trace the lowest resolved sum within
+each time budget. Pale points show the remaining settings. The crosses
+at $N=30,32$ overlap at the [empirical resolution](#resolution-used-in-the-figures).
+[Vector figure](output/accuracy_time.svg).
+
+At $(7,20)$ and $\Gamma/\Delta=1.6$,
+[partial cancellation](#why-a-qp-energy-can-lie-below-the-reference)
+brings the absolute discrepancy below $10^{-7}\Delta$ even though the
+sum of magnitudes exceeds the target.
+
+<details>
+<summary>Numerical comparison at similar QP solve times</summary>
+
+At $(K,N)=(7,18)$ the largest sum of magnitudes is $3.44\times10^{-7}$
+and the solve times are 4.2–6.8 s. At longer times, $(7,24)$ improves on
+$(6,32)$ at every hybridization, both in absolute discrepancy and in the
+sum of magnitudes. At $N=32$ the bath error is unresolved throughout.
 
 | $\Gamma/\Delta$ | $\delta_{6,32}$ | $t_{6,32}$ (s) | $q_{7,24}$ | $b_{24}$ | $\delta_{7,24}$ | $t_{7,24}$ (s) |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -104,23 +128,19 @@ for the QP solve alone.
 | 1.2 | +1.14e-06 | 69.1 | +1.47e-08 | +4.28e-09 | +1.89e-08 | 58.4 |
 | 1.6 | +5.20e-06 | 79.0 | +8.51e-08 | +8.21e-09 | +9.33e-08 | 70.3 |
 
-All 384 increases of $K$ at fixed $N$ lowered the computed energy.
-All 412 resolved QP truncation differences are positive. Of the 28
-unresolved differences, six are negative by at most $8.49\times10^{-14}\Delta$.
+</details>
 
-At $\Gamma/\Delta=0.4$, the six $N=32$ energies reproduce Table I to every
-printed digit. The largest difference from the [full-precision QP
-archive](../docs/benchmarks/qp_convergence/README.md) over both $N=24$ and
-$N=32$ was $1.98\times10^{-13}\Delta$.
+## How hybridization changes the QP distribution
 
-Refining $N$ from 32 to 40 changed the DMRG energy by at most
-$1.07\times10^{-11}\Delta$. Increasing $\chi_{\max}$ from 128 to 192 at
-these two bath sizes changed it by at most $3.37\times10^{-13}\Delta$.
-All four references reached the empirical reporting floor of
-$10^{-10}\Delta$. This resolves the $K=6$ discrepancy at $N=32$ left
-unresolved in Table I. At this resolution, 11 of the 56 bath differences
-and only one of the 440 total discrepancies are unresolved. The latter
-occurs at $(7,26)$ for $\Gamma/\Delta=0.4$.
+![Bath quasiparticle probabilities at K = 9 and N = 18, highlighting the sectors omitted at K = 6](output/qp_weights.png)
+
+Each curve gives the probability $w_n$ of exactly $n$ bath quasiparticles
+in a single normalized $K=9$ doublet at $N=18$. Symbols at $n<4$ are
+offset for visibility. The shaded sectors are absent at $K=6$. Their
+combined weight $w_7+w_8+w_9$ grows by a factor of about 3500 as
+$\Gamma/\Delta$ rises from 0.4 to 1.6. This helps explain why stronger
+hybridization requires larger cutoffs. The [weights](../docs/qp_convergence.md#qp-weights-are-useful-diagnostics)
+alone give no bound on the energy error. [Vector figure](output/qp_weights.svg).
 
 ## Physical parameters
 
@@ -155,14 +175,39 @@ than the QP contribution. White dots mark these cases in the total-error
 maps. White contours interpolate logarithms between adjacent measurements
 and stop at missing cells.
 
-The two errors can nearly cancel. At $\Gamma/\Delta=0.4$ and $(K,N)=(5,16)$, the
-[QP error](output/gamma0.4/qp_error.md) is $+1.8152\times10^{-7}$ and the
-[bath error](output/gamma0.4/bath_error.md) is $-1.9467\times10^{-7}$.
-Their sum is only $-1.315\times10^{-8}$. Judging the calculation by the sum
-alone would suggest accuracy better than $10^{-7}$ even though each error
-exceeds that target.
+![Signed QP and bath errors nearly cancel at cutoff five. At cutoff six the QP error shrinks and the total discrepancy grows in magnitude.](output/cancellation.png)
+
+At $N=16$ and $\Gamma/\Delta=0.4$, both errors exceed $10^{-7}\Delta$
+in magnitude at $K=5$, yet their sum lies well within that target.
+Increasing $K$ to 6 reduces the [QP error](output/gamma0.4/qp_error.md)
+by a factor of 127. The [bath error](output/gamma0.4/bath_error.md)
+then dominates and the absolute discrepancy grows nearly fifteenfold.
+[Vector figure](output/cancellation.svg).
 
 ## Reference and accuracy checks
+
+<details>
+<summary>Variational ordering, agreement with Table I and reference resolution</summary>
+
+All 384 increases of $K$ at fixed $N$ lowered the computed energy.
+All 412 resolved QP truncation differences are positive. Of the 28
+unresolved differences, six are negative by at most $8.49\times10^{-14}\Delta$.
+
+At $\Gamma/\Delta=0.4$, the six $N=32$ energies reproduce Table I to every
+printed digit. The largest difference from the [full-precision QP
+archive](../docs/benchmarks/qp_convergence/README.md) over both $N=24$ and
+$N=32$ was $1.98\times10^{-13}\Delta$.
+
+Refining $N$ from 32 to 40 changed the DMRG energy by at most
+$1.07\times10^{-11}\Delta$. Increasing $\chi_{\max}$ from 128 to 192 at
+these two bath sizes changed it by at most $3.37\times10^{-13}\Delta$.
+All four references reached the empirical reporting floor of
+$10^{-10}\Delta$. This resolves the $K=6$ discrepancy at $N=32$ left
+unresolved in Table I. At this resolution, 11 of the 56 bath differences
+and only one of the 440 total discrepancies are unresolved. The latter
+occurs at $(7,26)$ for $\Gamma/\Delta=0.4$.
+
+</details>
 
 At each hybridization we run two-site DMRG independently at both
 $\chi_{\max}=128,192$ for every even $N$ from 6 to 32 and for $N=40$.
@@ -333,7 +378,8 @@ nice -n 15 python -B -m convergence.report --profile full
 `quick` checks the workflow on small baths at $\Gamma/\Delta=0.4$.
 Its $N=6$ reference serves only this test. The additional $N=8,10$ baths
 use the full bond dimensions. Use `--gamma 0.8`, for example, to isolate one
-parameter set. Omit `--gamma` on the full report to draw both summary figures.
+parameter set. Omit `--gamma` on the full report to draw all six summary
+figures in PNG and SVG formats.
 
 The first calculation saves the timed grid and the reference ladder.
 [references.py](references.py) adds only the missing baths. A lock prevents
