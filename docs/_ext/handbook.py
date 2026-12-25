@@ -77,11 +77,12 @@ def prepare(app, doctree, docname):
         path = posixpath.normpath(path).lstrip("/")
         node.replace_self(nodes.reference("", "", *node.children,
                                          refuri=source_url(app.config.handbook_source_ref, path)))
-    # The complete two-orbital JSON example fits on one page. Keep its frame
-    # together: splitting it after the input-field table can overfill the first
-    # fragment when framed.sty adds the continuation label.
+    # The JSON inputs and short Floquet examples each fit on one page. Keep
+    # their frames together: framed.sty's continuation label can overfill the
+    # first fragment when a listing splits near the bottom of a page.
     for block in list(doctree.findall(nodes.literal_block)):
-        if node_document(block, docname, Path(app.srcdir)) == "docs/interfaces" and block.get("language") == "json":
+        origin = node_document(block, docname, Path(app.srcdir))
+        if (origin, block.get("language")) in {("docs/interfaces", "json"), ("docs/floquet", "python")}:
             parent, index = block.parent, block.parent.index(block)
             parent.insert(index, nodes.raw("", r"\begingroup\sphinxverbatimwithminipagetrue", format="latex"))
             parent.insert(index + 2, nodes.raw("", r"\endgroup", format="latex"))

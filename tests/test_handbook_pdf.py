@@ -107,6 +107,25 @@ def test_reference_table_print_adaptation_preserves_cells():
     assert "chi_max" in tree.astext() and "Maximum MPS bond dimension" in tree.astext()
 
 
+@pytest.mark.parametrize(("page", "language"), [("floquet", "python"), ("interfaces", "json")])
+def test_handbook_keeps_examples_together_without_affecting_later_blocks(page, language):
+    from docutils import nodes
+    from docutils.utils import new_document
+    extension = module("docs/_ext/handbook.py")
+    tree = new_document("fixture")
+    example = nodes.literal_block("", "example", language=language)
+    example.source = str(ROOT/f"docs/{page}.md")
+    following = nodes.literal_block("", "long listing", language="python")
+    following.source = str(ROOT/"docs/dmrg.md")
+    tree += example
+    tree += following
+    app = SimpleNamespace(builder=SimpleNamespace(format="latex"), srcdir=ROOT,
+                          env=SimpleNamespace(toctree_includes={}))
+    extension.prepare(app, tree, "fixture")
+    assert [node.astext() for node in tree] == [
+        r"\begingroup\sphinxverbatimwithminipagetrue", "example", r"\endgroup", "long listing"]
+
+
 def test_release_manuals_require_complete_inputs(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT/"tools"))
     builder = module("tools/build_manuals.py")
